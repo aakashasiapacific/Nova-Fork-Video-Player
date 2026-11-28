@@ -159,7 +159,7 @@ class TmdbClient(
                 if (match != null) return movie(match.id)
             }
         }
-        return null
+        return parsed.withYearInTitle()?.let { findMovie(it) }
     }
 
     /** Same as [findMovie] for the show of a parsed episode (uses parsed.title / parsed.year). */
@@ -186,8 +186,15 @@ class TmdbClient(
                 if (match != null) return tv(match.summary.id)
             }
         }
-        return null
+        return parsed.withYearInTitle()?.let { findShow(it) }
     }
+
+    /**
+     * "Scam 1992 S01E01" reads as the show "Scam" from 1992. When that finds nothing, the year
+     * may be part of the name, so the last try searches "Scam 1992" with no year.
+     */
+    private fun ParsedName.withYearInTitle(): ParsedName? =
+        year?.let { copy(title = "${title.trim()} $it", year = null) }
 
     /** Calls /configuration; success means the key works. */
     suspend fun testCredentials(): Result<Unit> =
