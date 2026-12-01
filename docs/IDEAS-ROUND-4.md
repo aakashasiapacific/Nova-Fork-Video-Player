@@ -1,8 +1,12 @@
 # Round 4 ideas (offered 1 December 2026, not yet picked)
 
-The owner has not chosen from these yet. Ask for the numbers before building. Built on 1 December:
-UI 48 (speed pill blue off 1.0×) and UI 3 (rounded tip on watched lines). Already in the app before
-this list: hold for 2× speed, save queue as playlist, Top Songs, per-file subtitle delay.
+The owner has not chosen from these yet; ask for the numbers before building more. On the night of
+1 December the owner asked for a sensible batch to be built: those are marked **(built)**. Items marked
+**(already in the app)** turned out to exist before this list.
+
+Built that night (builds 273–281): UI 3, 48, 51; features 9 (Surprise Me), 21 (A–B repeat, in the
+Speed panel), 25 (Volume Boost, Preferences › Player), 39 (track names), 53 (Shuffle Albums),
+65 (Shortest Song, Preferences › Music).
 
 ## 100 UI ideas
 
@@ -12,7 +16,7 @@ this list: hold for 2× speed, save queue as playlist, Top Songs, per-file subti
 3. Continue Watching's progress line gets rounded ends. **(built)**
 4. A "See All" card at the end of each Home row.
 5. New episodes in Up Next say "New" in blue in the caption.
-6. Home's Library counts roll when they change.
+6. Home's Library counts roll when they change. **(already in the app)**
 7. An empty Home row shows a quiet "Nothing here yet" card instead of vanishing.
 8. Tablet wide cards: a deeper shade under the title written over the picture.
 9. Hero dots shrink to a short line for far pages, as iOS does with many pages.
@@ -63,9 +67,9 @@ this list: hold for 2× speed, save queue as playlist, Top Songs, per-file subti
 46. The buffered part of the seek bar in lighter grey for network videos.
 47. Chapter marks grow a little as your finger passes them.
 48. The speed pill turns blue when not at 1.0×. **(built)**
-49. Double-tap seeking adds up: +10, +20, +30 on repeated taps.
+49. Double-tap seeking adds up: +10, +20, +30 on repeated taps. **(already in the app)**
 50. The rotate button turns 90° as the screen rotates.
-51. The episode code in grey before the episode name in the title.
+51. The episode code in grey before the episode name in the title. **(built)**
 52. Lock: a small padlock shows briefly in the corner, then fades.
 53. Controls keep clear of the camera cut-out in landscape.
 54. Stream stats in a glass card.
@@ -76,7 +80,7 @@ this list: hold for 2× speed, save queue as playlist, Top Songs, per-file subti
 
 ### Audio
 59. Now Playing's cover shadow takes the cover's colour.
-60. "Disc 1 / Disc 2" headings on multi-disc albums.
+60. "Disc 1 / Disc 2" headings on multi-disc albums. **(already in the app)**
 61. Track numbers in a fixed-width grey column.
 62. Artist pages split Albums from Singles & EPs.
 63. Lyrics: three pulsing dots during instrumental gaps.
@@ -109,7 +113,7 @@ this list: hold for 2× speed, save queue as playlist, Top Songs, per-file subti
 86. Tablet Now Playing: lyrics beside the cover.
 87. Right-click opens the "…" menu.
 88. The mouse pointer turns into a hand over cards.
-89. A Keyboard Shortcuts page in Preferences.
+89. A Keyboard Shortcuts page in Preferences. **(already in the app)**
 90. Tablet player: chapters as a side strip of thumbnails.
 
 ### Motion and text
@@ -128,14 +132,14 @@ this list: hold for 2× speed, save queue as playlist, Top Songs, per-file subti
 
 ### Library and metadata
 1. Smart Lists: saved filters (genre, year, 4K, unwatched) chosen with pickers, pinnable to Home.
-2. A Watch History page: everything played, by day.
+2. A Watch History page: everything played, by day. **(already in the app)**
 3. Your own 1–5 star ratings, with a sort by your rating.
 4. A private note on any title.
 5. Missing Episodes: a season shows which episode numbers you don't have.
 6. More Like This: similar titles from your own library on a details page.
 7. Filter the library by genre, year, resolution and length.
 8. Not Interested: hide a show from Up Next without unwatching it.
-9. Surprise Me: plays a random unwatched movie from a filter you choose.
+9. Surprise Me: plays a random unwatched movie from a filter you choose. **(built)**
 10. A Year in Review page: your top titles, hours and genres.
 11. Original language on details, plus a filter for it.
 12. A region picker for age ratings and release dates.
@@ -149,11 +153,11 @@ this list: hold for 2× speed, save queue as playlist, Top Songs, per-file subti
 20. Hidden folders locked behind your fingerprint.
 
 ### Video player
-21. A–B repeat: loop part of a video.
-22. Frame-by-frame stepping while paused.
+21. A–B repeat: loop part of a video. **(built)**
+22. Frame-by-frame stepping while paused. **(already in the app)**
 23. Hold the screen for 2× speed. **(already in the app)**
 24. Free zoom and pan beyond Fill.
-25. Volume boost up to 200%.
+25. Volume boost up to 200%. **(built)**
 26. Picture adjustment: brightness, contrast, saturation and gamma.
 27. A sharpen filter.
 28. Mirror the picture.
@@ -162,12 +166,12 @@ this list: hold for 2× speed, save queue as playlist, Top Songs, per-file subti
 31. Load subtitle fonts from a .ttf file.
 32. Save a short clip from a video.
 33. Play on an external display (HDMI or DeX), with the phone as the remote.
-34. Keyboard controls: space, arrows, F, M, and [ ] for speed.
+34. Keyboard controls: space, arrows, F, M, and [ ] for speed. **(already in the app)**
 35. Mouse wheel for volume and seeking.
 36. Compact controls when the player has half the screen in split view.
 37. Subtitle tap-sync: tap the moment a line is heard to fix the timing.
 38. Subtitle delay remembered for each file. **(already in the app)**
-39. Cleaner audio track names ("English · 5.1 · Dolby").
+39. Cleaner audio track names ("English · 5.1 · Dolby"). **(built)**
 40. Long-press next or previous to jump by chapter.
 41. Jump back: the last five places you seeked from in this video.
 42. An extra dimmer below the phone's lowest brightness, for night viewing.
@@ -175,18 +179,18 @@ this list: hold for 2× speed, save queue as playlist, Top Songs, per-file subti
 ### Music
 43. Crossfade between songs, 0–12 seconds.
 44. Gapless playback for live albums.
-45. ReplayGain volume levelling from tags.
+45. ReplayGain volume levelling from tags. **(already in the app)**
 46. A music equalizer with presets.
 47. Lyrics timing offset, remembered per song.
-48. Browse by Genre.
+48. Browse by Genre. **(already in the app)**
 49. Browse by Decade.
 50. Browse by Composer.
 51. Favourite albums and artists.
 52. Save the queue as a playlist. **(already in the app)**
-53. Shuffle by album.
+53. Shuffle by album. **(built)**
 54. Sample rate and bit depth on Now Playing for hi-res files.
-55. Audiobook mode: position remembered per long file, 30-second skips, speed control.
-56. Car mode: a big-button Now Playing.
+55. Audiobook mode: position remembered per long file, 30-second skips, speed control. **(already in the app)**
+56. Car mode: a big-button Now Playing. **(already in the app)**
 57. Top Songs: your most played, as a list. **(already in the app)**
 58. Love or dislike songs, which steers shuffle.
 59. A choice of fade length for the sleep timer.
@@ -195,12 +199,12 @@ this list: hold for 2× speed, save queue as playlist, Top Songs, per-file subti
 62. Sort by album artist or track artist.
 63. Compilations grouped together.
 64. Exclude music folders (WhatsApp audio, ringtones).
-65. A minimum song length, to skip short clips.
+65. A minimum song length, to skip short clips. **(built)**
 66. Queue history: songs played earlier this session, above the current one.
 
 ### App, sources and system
-67. A Quick Settings tile to resume the last video or song.
-68. A home-screen widget for Continue Watching, with frames.
+67. A Quick Settings tile to resume the last video or song. **(already in the app)**
+68. A home-screen widget for Continue Watching, with frames. **(already in the app)**
 69. The lock screen shows the video's frame as the media artwork.
 70. Share a video from Files into Nova Fork to play it.
 71. Share a subtitle file into Nova Fork to attach it to the playing video.
