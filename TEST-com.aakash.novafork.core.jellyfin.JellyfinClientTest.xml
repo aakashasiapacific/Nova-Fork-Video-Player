@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.aakash.novafork.core.jellyfin.JellyfinClientTest" tests="21" skipped="0" failures="0" errors="0" timestamp="2026-12-01T20:56:13.602Z" hostname="runnervm3lb7s" time="0.894">
+  <properties/>
+  <testcase name="newerJellyfinRoutesAreTriedWhenTheOldOnesAreGone" classname="com.aakash.novafork.core.jellyfin.JellyfinClientTest" time="0.37"/>
+  <testcase name="aServerThatDoesNotAnswerGivesAReadableMessage" classname="com.aakash.novafork.core.jellyfin.JellyfinClientTest" time="0.213"/>
+  <testcase name="aServerThatIsOffGivesAReadableMessage" classname="com.aakash.novafork.core.jellyfin.JellyfinClientTest" time="0.013"/>
+  <testcase name="anUnknownHostGivesAReadableMessage" classname="com.aakash.novafork.core.jellyfin.JellyfinClientTest" time="0.003"/>
+  <testcase name="embyGetsItsPrefixAndTokenHeader" classname="com.aakash.novafork.core.jellyfin.JellyfinClientTest" time="0.003"/>
+  <testcase name="somethingElseAtTheAddressIsNotTakenForAServer" classname="com.aakash.novafork.core.jellyfin.JellyfinClientTest" time="0.005"/>
+  <testcase name="anAddressCopiedFromTheWebClientStillWorks" classname="com.aakash.novafork.core.jellyfin.JellyfinClientTest" time="0.002"/>
+  <testcase name="signedInRequestsCarryTheToken" classname="com.aakash.novafork.core.jellyfin.JellyfinClientTest" time="0.004"/>
+  <testcase name="imageAndStreamUrls" classname="com.aakash.novafork.core.jellyfin.JellyfinClientTest" time="0.002"/>
+  <testcase name="playbackIsReportedInTicks" classname="com.aakash.novafork.core.jellyfin.JellyfinClientTest" time="0.015"/>
+  <testcase name="tokensAreKeptOutOfLogs" classname="com.aakash.novafork.core.jellyfin.JellyfinClientTest" time="0.004"/>
+  <testcase name="itemsArePagedUntilTheTotal" classname="com.aakash.novafork.core.jellyfin.JellyfinClientTest" time="0.093"/>
+  <testcase name="pagingStopsAtAShortPageWhenTheServerGivesNoTotal" classname="com.aakash.novafork.core.jellyfin.JellyfinClientTest" time="0.045"/>
+  <testcase name="aFailedGetIsRetriedButAPostIsNot" classname="com.aakash.novafork.core.jellyfin.JellyfinClientTest" time="0.049"/>
+  <testcase name="anEmbyAddressEndingInEmbyIsNotPrefixedTwice" classname="com.aakash.novafork.core.jellyfin.JellyfinClientTest" time="0.002"/>
+  <testcase name="aRefusedTokenIsA401" classname="com.aakash.novafork.core.jellyfin.JellyfinClientTest" time="0.004"/>
+  <testcase name="anApiKeyStandsInForTheFirstAdministrator" classname="com.aakash.novafork.core.jellyfin.JellyfinClientTest" time="0.045"/>
+  <testcase name="aWrongPasswordIsReportedAsSuch" classname="com.aakash.novafork.core.jellyfin.JellyfinClientTest" time="0.003"/>
+  <testcase name="anEpisodeDecodesWithWhatScansNeed" classname="com.aakash.novafork.core.jellyfin.JellyfinClientTest" time="0.006"/>
+  <testcase name="datesOfEitherServerAreRead" classname="com.aakash.novafork.core.jellyfin.JellyfinClientTest" time="0.004"/>
+  <testcase name="signingInSendsTheClientIdentityAndReturnsTheToken" classname="com.aakash.novafork.core.jellyfin.JellyfinClientTest" time="0.004"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[Dec 01, 2026 8:56:14 PM okhttp3.mockwebserver.MockWebServer$SocketHandler handle
+WARNING: MockWebServer[52973] connection from /127.0.0.1 didn't make a request
+]]></system-err>
+</testsuite>

@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.aakash.novafork.core.opensubtitles.OpenSubtitlesClientTest" tests="30" skipped="0" failures="0" errors="0" timestamp="2026-12-01T20:56:14.531Z" hostname="runnervm3lb7s" time="1.287">
+  <properties/>
+  <testcase name="throttledDownloadWithQuotaDetailsIsTheQuota" classname="com.aakash.novafork.core.opensubtitles.OpenSubtitlesClientTest" time="0.052"/>
+  <testcase name="anOldTokenIsRenewed" classname="com.aakash.novafork.core.opensubtitles.OpenSubtitlesClientTest" time="0.213"/>
+  <testcase name="episodesUseTheShowIdsAndNumbers" classname="com.aakash.novafork.core.opensubtitles.OpenSubtitlesClientTest" time="0.009"/>
+  <testcase name="withoutAHashTheIdsThenTheTitleAreTried" classname="com.aakash.novafork.core.opensubtitles.OpenSubtitlesClientTest" time="0.044"/>
+  <testcase name="quotaMessageFormats" classname="com.aakash.novafork.core.opensubtitles.OpenSubtitlesClientTest" time="0.016"/>
+  <testcase name="networkFailuresBecomeReadable" classname="com.aakash.novafork.core.opensubtitles.OpenSubtitlesClientTest" time="0.026"/>
+  <testcase name="otherErrorsCarryTheServerMessage" classname="com.aakash.novafork.core.opensubtitles.OpenSubtitlesClientTest" time="0.002"/>
+  <testcase name="answerWithoutALinkIsUnreadable" classname="com.aakash.novafork.core.opensubtitles.OpenSubtitlesClientTest" time="0.004"/>
+  <testcase name="searchDoesNotLogIn" classname="com.aakash.novafork.core.opensubtitles.OpenSubtitlesClientTest" time="0.003"/>
+  <testcase name="quotaReachedNamesTheResetTime" classname="com.aakash.novafork.core.opensubtitles.OpenSubtitlesClientTest" time="0.002"/>
+  <testcase name="loginTokenIsUsedForDownloadsAndKept" classname="com.aakash.novafork.core.opensubtitles.OpenSubtitlesClientTest" time="0.168"/>
+  <testcase name="serverErrorsAreRetriedThenReported" classname="com.aakash.novafork.core.opensubtitles.OpenSubtitlesClientTest" time="0.104"/>
+  <testcase name="missingKeyFailsWithoutARequest" classname="com.aakash.novafork.core.opensubtitles.OpenSubtitlesClientTest" time="0.002"/>
+  <testcase name="entriesWithoutFilesAreSkipped" classname="com.aakash.novafork.core.opensubtitles.OpenSubtitlesClientTest" time="0.003"/>
+  <testcase name="refusedKeyIsReported" classname="com.aakash.novafork.core.opensubtitles.OpenSubtitlesClientTest" time="0.002"/>
+  <testcase name="wrongPasswordIsReportedAndNotRetried" classname="com.aakash.novafork.core.opensubtitles.OpenSubtitlesClientTest" time="0.044"/>
+  <testcase name="tooLargeFileIsRefused" classname="com.aakash.novafork.core.opensubtitles.OpenSubtitlesClientTest" time="0.044"/>
+  <testcase name="searchSendsKeyUserAgentAndSortedLowerCaseParameters" classname="com.aakash.novafork.core.opensubtitles.OpenSubtitlesClientTest" time="0.007"/>
+  <testcase name="resultsAreParsed" classname="com.aakash.novafork.core.opensubtitles.OpenSubtitlesClientTest" time="0.002"/>
+  <testcase name="stillThrottledIsReported" classname="com.aakash.novafork.core.opensubtitles.OpenSubtitlesClientTest" time="0.042"/>
+  <testcase name="throttledRequestIsRetriedOnceAfterRetryAfter" classname="com.aakash.novafork.core.opensubtitles.OpenSubtitlesClientTest" time="0.044"/>
+  <testcase name="garbageIsUnreadable" classname="com.aakash.novafork.core.opensubtitles.OpenSubtitlesClientTest" time="0.002"/>
+  <testcase name="expiredLinkIsNotFound" classname="com.aakash.novafork.core.opensubtitles.OpenSubtitlesClientTest" time="0.004"/>
+  <testcase name="invalidHashIsLeftOut" classname="com.aakash.novafork.core.opensubtitles.OpenSubtitlesClientTest" time="0.002"/>
+  <testcase name="anonymousDownloadFetchesTheLinkWithoutTheKey" classname="com.aakash.novafork.core.opensubtitles.OpenSubtitlesClientTest" time="0.045"/>
+  <testcase name="nothingToSearchWithSendsNothing" classname="com.aakash.novafork.core.opensubtitles.OpenSubtitlesClientTest" time="0.002"/>
+  <testcase name="aServerErrorThatGoesAwayIsHidden" classname="com.aakash.novafork.core.opensubtitles.OpenSubtitlesClientTest" time="0.054"/>
+  <testcase name="fallsBackFromIdsToTheHashToTheTitle" classname="com.aakash.novafork.core.opensubtitles.OpenSubtitlesClientTest" time="0.169"/>
+  <testcase name="aRefusedTokenGetsOneFreshLogin" classname="com.aakash.novafork.core.opensubtitles.OpenSubtitlesClientTest" time="0.168"/>
+  <testcase name="stopsAtTheFirstTryThatFindsSomething" classname="com.aakash.novafork.core.opensubtitles.OpenSubtitlesClientTest" time="0.003"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

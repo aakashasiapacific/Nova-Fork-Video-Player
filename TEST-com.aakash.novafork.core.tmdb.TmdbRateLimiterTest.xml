@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.aakash.novafork.core.tmdb.TmdbRateLimiterTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-12-01T20:56:19.529Z" hostname="runnervm3lb7s" time="0.025">
+  <properties/>
+  <testcase name="zeroTurnsTheLimitOff" classname="com.aakash.novafork.core.tmdb.TmdbRateLimiterTest" time="0.017"/>
+  <testcase name="requestWaitsForTheOldestToLeaveTheWindow" classname="com.aakash.novafork.core.tmdb.TmdbRateLimiterTest" time="0.001"/>
+  <testcase name="concurrentCallersShareTheLimit" classname="com.aakash.novafork.core.tmdb.TmdbRateLimiterTest" time="0.005"/>
+  <testcase name="spacedRequestsNeverWait" classname="com.aakash.novafork.core.tmdb.TmdbRateLimiterTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>
