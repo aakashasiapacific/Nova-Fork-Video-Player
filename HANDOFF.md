@@ -3,6 +3,23 @@
 Nova Fork is an Android video player in the spirit of VLC, with a TMDB poster and backdrop library and
 separate phone and tablet UIs. This file is for a new Claude session picking the project up.
 
+## Update, 1 December 2026 (read first)
+
+- **State:** builds 240–272 added round 3 (features and polish picked from a 200-idea list) and a
+  fine-tuning pass over every screen (seams, spacing, icons, capitalisation, tablet tab bar). The
+  latest APK link below always holds the newest green build.
+- **Next:** `docs/IDEAS-ROUND-4.md` holds 100 UI ideas and 100 features the owner has not picked
+  from yet. Ask the owner for numbers before building them.
+- **Owner's standing rules** (keep them):
+  - no pop-ups or toasts; no deleting anything; no auto-skip of intros/recaps; no Start Over;
+  - tabs only change colour (no pill, no bounce); the phone's large titles keep their rubber stretch;
+  - tablet: tab bar on the right side, no rubber bounce;
+  - change icons only inside Preferences;
+  - choices as pickers or switches, never typed lists;
+  - Video, Search and Preferences use iOS blue; Audio uses Apple Music red; AMOLED black only;
+  - work solo; helper agents only when the owner says "Ultracode"; the owner is usage-conscious;
+  - give the arm64 APK link after every green build.
+
 ## Where things are
 
 - **Repo:** `aakashasiapacific/Nova-Fork-Video-Player`
