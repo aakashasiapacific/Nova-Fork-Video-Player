@@ -251,6 +251,27 @@ class MainViewModel(app: Application) : AndroidViewModel(app), AppActions {
     /** The library as last shown, for what a long-press menu saves (an episode saves its show). */
     @Volatile private var latestIndex: LibraryIndex? = null
 
+    /**
+     * The Watchlist and Favorites in the sort picked for the library: by title, year or rating;
+     * any other sort keeps the order they were saved in (newest first).
+     */
+    private fun sortedSaved(items: List<LibraryItemUi>, sort: LibrarySort): List<LibraryItemUi> = when (sort) {
+        LibrarySort.TITLE -> items.sortedBy { it.title.lowercase(Locale.ROOT) }
+        LibrarySort.YEAR -> items.sortedByDescending { savedYear(it) ?: Int.MIN_VALUE }
+        LibrarySort.RATING -> items.sortedByDescending { savedRating(it) ?: -1f }
+        else -> items
+    }
+
+    private fun savedYear(item: LibraryItemUi): Int? = when (item) {
+        is LibraryItemUi.Video -> item.card.year
+        is LibraryItemUi.Show -> item.card.year
+    }
+
+    private fun savedRating(item: LibraryItemUi): Float? = when (item) {
+        is LibraryItemUi.Video -> item.card.rating
+        is LibraryItemUi.Show -> item.card.rating
+    }
+
     /** Surprise Me's pick: a random movie not watched yet, or any movie once all are watched. */
     fun randomMovieId(): Long? {
         val movies = latestIndex?.videos.orEmpty().filter { it.kind == MediaKind.MOVIE }
@@ -485,8 +506,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app), AppActions {
                 ),
             ),
             library = when (user.filter) {
-                LibraryFilter.WATCHLIST -> LibraryUi(filter = user.filter, sort = user.sort, items = watchlistMemo[index to saved])
-                LibraryFilter.FAVORITES -> LibraryUi(filter = user.filter, sort = user.sort, items = favoritesMemo[index to starred])
+                LibraryFilter.WATCHLIST -> LibraryUi(filter = user.filter, sort = user.sort, items = sortedSaved(watchlistMemo[index to saved], user.sort))
+                LibraryFilter.FAVORITES -> LibraryUi(filter = user.filter, sort = user.sort, items = sortedSaved(favoritesMemo[index to starred], user.sort))
                 LibraryFilter.DUPLICATES -> LibraryUi(filter = user.filter, sort = user.sort, items = duplicatesMemo[index])
                 else -> withSourceFilter(index, libraryMemo[Triple(index, user.filter, user.sort)], user.librarySource)
             },
