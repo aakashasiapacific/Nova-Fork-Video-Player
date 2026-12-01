@@ -251,6 +251,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app), AppActions {
     /** The library as last shown, for what a long-press menu saves (an episode saves its show). */
     @Volatile private var latestIndex: LibraryIndex? = null
 
+    /** Surprise Me's pick: a random movie not watched yet, or any movie once all are watched. */
+    fun randomMovieId(): Long? {
+        val movies = latestIndex?.videos.orEmpty().filter { it.kind == MediaKind.MOVIE }
+        val fresh = movies.filter { !it.video.watched }
+        return (fresh.ifEmpty { movies }).randomOrNull()?.video?.id
+    }
+
     /** Watchlist keys, most recently added first. */
     private val watchlist: StateFlow<List<String>> =
         graph.music.observeWatchlist().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())

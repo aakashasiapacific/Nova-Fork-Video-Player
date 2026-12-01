@@ -132,6 +132,10 @@ class MainActivity : ComponentActivity() {
                 startActivity(PlayerIntents.forVideo(this@MainActivity, videoId, startOver), growFromTouch())
             }
 
+            override fun surpriseMe() {
+                viewModel.randomMovieId()?.let { play(it, false) }
+            }
+
             override fun playUrl(url: String) {
                 val link = url.trim()
                 if (!InputRules.isStreamUrl(link)) {

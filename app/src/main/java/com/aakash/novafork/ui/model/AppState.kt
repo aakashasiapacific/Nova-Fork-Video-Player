@@ -585,6 +585,9 @@ interface AppActions {
     /** Saves a CSV list of every title in the library. */
     fun exportLibrary() {}
 
+    /** Home › Library › Surprise Me: plays a movie picked at random, one not watched yet when there are any. */
+    fun surpriseMe() {}
+
     /** Shows only one source's titles in the library (null = every source). */
     fun setLibrarySource(sourceId: Long?) {}
 
