@@ -786,6 +786,9 @@ private fun playerGroups(settings: Settings, actions: AppActions): List<Settings
             choiceRow("crossfade", R.drawable.ic_music_notes, "Crossfade", CrossfadeChoices, settings.crossfadeSeconds) { seconds ->
                 actions.updateSettings { it.copy(crossfadeSeconds = seconds) }
             },
+            choiceRow("shortest-song", R.drawable.ic_timer, "Shortest Song", ShortestSongs, settings.minSongSeconds) { seconds ->
+                actions.updateSettings { it.copy(minSongSeconds = seconds) }
+            },
             switchRow("music-autoplay", R.drawable.ic_repeat, "Autoplay", settings.musicAutoplay, tile = IosPalette.Pink) { on ->
                 actions.updateSettings { it.copy(musicAutoplay = on) }
             },
@@ -810,6 +813,7 @@ private fun playerGroups(settings: Settings, actions: AppActions): List<Settings
 ) + subtitleDownloadGroups(settings, actions)
 
 /** Off, then one to eight seconds. */
+private val ShortestSongs = listOf(Option(0, "Keep All"), Option(10, "10 seconds"), Option(30, "30 seconds"), Option(60, "1 minute"))
 private val CrossfadeChoices = listOf(Option(0, "Off")) + (1..8).map { Option(it, if (it == 1) "1 second" else "$it seconds") }
 
 // Appearance

@@ -76,6 +76,7 @@ class PrefsSettingsStore(context: Context) : SettingsStore {
             putBoolean(KEY_FETCH_MISSING_SUBTITLES, s.fetchMissingSubtitles)
             putFloat(KEY_GLASS_TINT, s.glassTint)
             putInt(KEY_CROSSFADE_SECONDS, s.crossfadeSeconds)
+            putInt(KEY_MIN_SONG_SECONDS, s.minSongSeconds)
             putBoolean(KEY_MUSIC_AUTOPLAY, s.musicAutoplay)
             putBoolean(KEY_AUTOPLAY_ALBUMS, s.autoplayAlbums)
             putBoolean(KEY_SOUND_CHECK, s.soundCheck)
@@ -154,6 +155,7 @@ class PrefsSettingsStore(context: Context) : SettingsStore {
         /** "_v2": the default moved to Tinted (owner), so a value saved under the old default is dropped. */
         const val KEY_GLASS_TINT = "glass_tint_v2"
         const val KEY_CROSSFADE_SECONDS = "crossfade_seconds"
+        const val KEY_MIN_SONG_SECONDS = "min_song_seconds"
         const val KEY_MUSIC_AUTOPLAY = "music_autoplay"
         const val KEY_AUTOPLAY_ALBUMS = "autoplay_albums"
         const val KEY_SOUND_CHECK = "sound_check"
@@ -227,6 +229,7 @@ class PrefsSettingsStore(context: Context) : SettingsStore {
             KEY_FETCH_MISSING_SUBTITLES to SettingType.BOOLEAN,
             KEY_GLASS_TINT to SettingType.FLOAT,
             KEY_CROSSFADE_SECONDS to SettingType.INT,
+            KEY_MIN_SONG_SECONDS to SettingType.INT,
             KEY_MUSIC_AUTOPLAY to SettingType.BOOLEAN,
             KEY_AUTOPLAY_ALBUMS to SettingType.BOOLEAN,
             KEY_SOUND_CHECK to SettingType.BOOLEAN,
@@ -318,6 +321,7 @@ class PrefsSettingsStore(context: Context) : SettingsStore {
                 fetchMissingSubtitles = prefs.boolean(KEY_FETCH_MISSING_SUBTITLES, defaults.fetchMissingSubtitles),
                 glassTint = prefs.float(KEY_GLASS_TINT, defaults.glassTint).coerceIn(0f, 1f),
                 crossfadeSeconds = prefs.int(KEY_CROSSFADE_SECONDS, defaults.crossfadeSeconds).coerceIn(0, 8),
+                minSongSeconds = prefs.int(KEY_MIN_SONG_SECONDS, defaults.minSongSeconds).coerceIn(0, 120),
                 musicAutoplay = prefs.boolean(KEY_MUSIC_AUTOPLAY, defaults.musicAutoplay),
                 autoplayAlbums = prefs.boolean(KEY_AUTOPLAY_ALBUMS, defaults.autoplayAlbums),
                 soundCheck = prefs.boolean(KEY_SOUND_CHECK, defaults.soundCheck),

@@ -65,6 +65,8 @@ class MusicRepository(
     private val now: () -> Long = System::currentTimeMillis,
     /** Runs after every scan: a restored backup's song entries are applied then (see AppGraph). */
     private val afterScan: suspend () -> Unit = {},
+    /** The shortest song the library shows, in ms (0 shows all); songs of unknown length always show. */
+    private val minSongMs: Flow<Long> = kotlinx.coroutines.flow.flowOf(0L),
 ) {
     private val songDao = database.songDao()
     private val playlistSongDao = database.playlistSongDao()
@@ -82,7 +84,10 @@ class MusicRepository(
 
     /** Shown songs grouped for the Audio tab; regrouped off the main thread on every change. */
     fun observeLibrary(): Flow<MusicLibraryData> =
-        kotlinx.coroutines.flow.combine(songDao.observeShown(), names.changes) { songs, _ -> MusicLibrary.build(songs.map(names::apply)) }
+        kotlinx.coroutines.flow.combine(songDao.observeShown(), names.changes, minSongMs) { songs, _, minMs ->
+            val kept = if (minMs <= 0L) songs else songs.filter { (it.durationMs ?: Long.MAX_VALUE) >= minMs }
+            MusicLibrary.build(kept.map(names::apply))
+        }
             .flowOn(Dispatchers.Default)
 
     /** Names fixed in the app, shown instead of the file's tags (the files are never changed). */

@@ -37,6 +37,8 @@ import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import okhttp3.OkHttpClient
 
 /** Hand-wired dependencies, one per process (see NovaApp). */
@@ -149,6 +151,7 @@ class AppGraph(val app: Application) {
                 val pending = PendingRestore(app, database)
                 if (pending.exists()) pending.apply(library, identify = false)
             },
+            minSongMs = settings.settings.map { it.minSongSeconds * 1000L }.distinctUntilChanged(),
         ).also { it.watchSources() }
     }
 
