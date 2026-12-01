@@ -552,6 +552,12 @@ class LibraryRepositoryImpl(
             ServerMetadata.isServerKey(old.metadataKey) -> updated.withParse(parseName(file.fileName, file.parentFolders))
             // A renamed file (same MediaStore id) may now be something else entirely.
             file.fileName != old.fileName -> updated.withParse(parseName(file.fileName, file.parentFolders))
+            // Nothing found for it yet: a newer parser may read the name better ("www.1TamilMV.cz - Leo"
+            // is now "Leo"), and then it gets a fresh lookup. Matched videos are left as they are.
+            old.matchState == MatchState.UNMATCHED || old.matchState == MatchState.PENDING ->
+                parseName(file.fileName, file.parentFolders).let { parsed ->
+                    if (updated.readsDifferently(parsed)) updated.withParse(parsed) else updated
+                }
             else -> updated
         }
     }
@@ -1433,6 +1439,17 @@ private fun VideoEntity.withParse(parsed: ParsedName): VideoEntity {
         matchState = if (kind == VideoKind.VIDEO) MatchState.UNMATCHED else MatchState.PENDING,
         matchAttemptAt = null,
     )
+}
+
+/** True when [parsed] names another title, year or kind than this video was stored with. */
+private fun VideoEntity.readsDifferently(parsed: ParsedName): Boolean {
+    val kind = when (parsed.kind) {
+        ParsedKind.MOVIE -> VideoKind.MOVIE
+        ParsedKind.EPISODE -> VideoKind.EPISODE
+        ParsedKind.UNKNOWN -> VideoKind.VIDEO
+    }
+    // Episode numbers are left out: a lookup may have moved an absolute number into a season.
+    return kind != this.kind || parsed.title != parsedTitle || parsed.year != parsedYear
 }
 
 private class EpisodeNumbers(val season: Int?, val episode: Int?, val episodeEnd: Int?)

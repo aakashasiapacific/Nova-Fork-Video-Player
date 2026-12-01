@@ -69,6 +69,9 @@ internal object ReleaseTokens {
         "web[ .-]?dl", "web[ .-]?rip", "blu[ .-]?ray", "b[dr][ .-]?rip", "bd[ .-]?remux", "remux", "bd(?:25|50)",
         "hdtv(?:rip)?", "pdtv", "sdtv", "dvd[ .-]?(?:rip|scr|r)", "dvd[59]?", "hd[ .-]?rip", "hd[ .-]?cam", "hd[ .-]?ts",
         "telesync", "telecine", "amzn", "dsnp", "hmax", "atvp", "pcok", "pmtp",
+        // Indian rips and streaming services: "PreDVD", "S-Print", "CAMRip", "HDTC", Zee5, Hotstar…
+        "pre[ .-]?dvd(?:[ .-]?rip)?", "s[ .-]?print", "cam[ .-]?rip", "hd[ .-]?tc",
+        "zee5", "hotstar", "jio[ .-]?(?:cinema|hotstar)", "sony[ .-]?liv", "alt[ .-]?balaji", "mxplayer",
         // Video codec
         "[xh][ .]?26[45]", "hevc", "avc", "av1", "xvid", "divx", "vp9", "1[02][ .-]?bits?", "hi10p?",
         // Audio
@@ -86,13 +89,16 @@ internal object ReleaseTokens {
         "director['’]?s?[ .]?cut", "imax", "theatrical(?:[ .]cut)?", "special[ .]edition", "criterion",
         "proper", "repack", "rerip", "internal", "limited", "readnfo", "dubbed", "subbed", "hardsubs?",
         "multi(?:[ .-]?subs?)?", "dual[ .-]?audio", "dual",
-        "hindi", "tamil", "telugu", "malayalam", "kannada", "bengali", "eng", "ita", "vostfr", "truefrench",
+        "hindi", "tamil", "telugu", "malayalam", "kannada", "bengali", "marathi", "punjabi", "bhojpuri",
+        "eng", "ita", "vostfr", "truefrench",
+        // "Hin-Eng", "ORG" (original audio), "HQ", "ESubs": common on Indian releases.
+        "hin", "org", "hq", "esubs?",
     )
 
     // "Opus" and "8-Bit" are real title words ("Mr. Holland's Opus", "8-Bit Christmas").
     private val WEAK: Pattern = alternatives(
         "web", "cam", "ts", "nf", "dv", "hulu", "opus", "8[ .-]?bits?",
-        "french", "german", "spanish", "italian", "japanese", "korean", "chinese", "russian",
+        "french", "german", "spanish", "italian", "japanese", "korean", "chinese", "russian", "english", "tvf",
     )
 
     private val YEAR: Pattern = Pattern.compile("\\d{4}$END")
@@ -104,6 +110,22 @@ internal object ReleaseTokens {
     private val PARENS = Regex("\\(([^()]*)\\)")
     private val SPACES = Regex("\\s+")
     private val GROUP_SUFFIX = Regex("^(.{2,}?)-([A-Z0-9]{2,})$")
+
+    /** "www.1TamilMV.cz - Leo (2023)…": a site name in front of the title, with or without "www.". */
+    private val SITE_PREFIX = Regex(
+        "^(?:www\\.[\\p{L}\\p{N}-]+(?:\\.[\\p{L}\\p{N}-]+)+\\s*[-–—|:]*|" +
+            "[\\p{L}\\p{N}-]+\\.(?:com|net|org|in|co|cz|app|xyz|to|cc|me|io|vip|life|lol|pics|world|site|online|club|" +
+            "fun|mx|ws|tv|link|cool|buzz|art|blue|ms|bz|nl|re|ph|lat|uno|win|ink|day|boo|top|pro|biz|info|one|mov)" +
+            "\\s+[-–—|:]+)\\s+",
+        RegexOption.IGNORE_CASE,
+    )
+
+    /**
+     * A Telegram channel tag in front of the title: "@MoviesHub Jawan 2023…" or "@BollyFlix_Stree.2.2024…".
+     * With spaces in the name the tag runs to the first space; otherwise to the first "_" or ".".
+     */
+    private val HANDLE_SPACED = Regex("^@[^\\s]+\\s+")
+    private val HANDLE_DOTTED = Regex("^@[\\p{L}\\p{N}]+[_.]")
 
     /** "[05]" / "[12v2]": an anime episode number in brackets, kept as " - 05 ". */
     private val BRACKET_EPISODE = Regex("\\d{1,3}(?:v\\d)?")
@@ -144,7 +166,7 @@ internal object ReleaseTokens {
      * underscores become spaces.
      */
     fun prepare(raw: String): Prepared {
-        val trimmed = raw.trim()
+        val trimmed = stripPrefixes(raw.trim())
         val leadingGroup = trimmed.startsWith("[") || trimmed.startsWith("【")
         var junk = false
         val withoutBrackets = BRACKETS.replace(trimmed) { match ->
@@ -169,8 +191,19 @@ internal object ReleaseTokens {
                 }
             }
         }
-        val text = withoutParens.replace('_', ' ').replace(SPACES, " ").trim()
+        val text = stripPrefixes(withoutParens.trim()).replace('_', ' ').replace(SPACES, " ").trim()
         return Prepared(text, junk, leadingGroup)
+    }
+
+    /** Drops a site name or a Telegram tag in front of the title, when something is left after it. */
+    private fun stripPrefixes(text: String): String {
+        var out = text
+        SITE_PREFIX.find(out)?.let { m -> out.substring(m.range.last + 1).takeIf { it.any(Char::isLetterOrDigit) }?.let { out = it } }
+        if (out.startsWith("@")) {
+            val handle = if (out.any { it == ' ' }) HANDLE_SPACED else HANDLE_DOTTED
+            handle.find(out)?.let { m -> out.substring(m.range.last + 1).takeIf { it.any(Char::isLetterOrDigit) }?.let { out = it } }
+        }
+        return out
     }
 
     private fun containsJunk(text: String): Boolean = tokenize(text).any { it.type == TokenType.JUNK }
