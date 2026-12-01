@@ -97,6 +97,8 @@ fun ProgressStrip(progress: Float?, modifier: Modifier = Modifier, height: Dp = 
             Modifier
                 .fillMaxWidth(progress.coerceIn(0f, 1f))
                 .fillMaxHeight()
+                // The watched part ends in a rounded tip instead of a square cut.
+                .clip(androidx.compose.foundation.shape.RoundedCornerShape(topEndPercent = 50, bottomEndPercent = 50))
                 .background(MaterialTheme.colorScheme.primary),
         )
     }

@@ -390,7 +390,16 @@ private fun SpeedPill(rate: Float, onClick: () -> Unit) {
                 .padding(horizontal = 8.dp),
             contentAlignment = Alignment.Center,
         ) {
-            Text("%.1fx".format(rate), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Color.White, maxLines = 1, softWrap = false)
+            // Blue while the video plays at any speed other than normal, so it is never missed.
+            val changed = kotlin.math.abs(rate - 1f) >= 0.01f
+            Text(
+                "%.1fx".format(rate),
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = if (changed) com.aakash.novafork.ui.theme.NovaColors.IosBlue else Color.White,
+                maxLines = 1,
+                softWrap = false,
+            )
         }
     }
 }
