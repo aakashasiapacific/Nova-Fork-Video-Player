@@ -445,6 +445,14 @@ private fun UpNextContent(item: UpNextUi, onPlayNow: () -> Unit, onCancel: () ->
                             modifier = Modifier.padding(top = 2.dp),
                         )
                     }
+                    // Apple TV's "Ends at": when the next one would finish if it started now.
+                    com.aakash.novafork.ui.common.rememberEndsAt(item.durationMs)?.let { endsAt ->
+                        Text(
+                            text = endsAt,
+                            style = MaterialTheme.typography.bodySmall.merge(TabularNumbers),
+                            color = Color.White.copy(alpha = 0.7f),
+                        )
+                    }
                 }
             }
             Row(

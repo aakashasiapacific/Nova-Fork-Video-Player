@@ -26,6 +26,8 @@ data class UpNextUi(
     val artwork: Artwork,
     /** Seconds until it starts by itself; null = waits for a tap. */
     val countdownSeconds: Int?,
+    /** Its length, for "Ends at 11:32 PM" on the card; null when not known. */
+    val durationMs: Long? = null,
 )
 
 /** What happens when the playing item ends; next/previous buttons are never affected. */

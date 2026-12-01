@@ -2758,6 +2758,7 @@ class PlayerController(
             subtitle = titles.subtitle,
             artwork = PlayerText.artworkFor(next, titles.title, settings.preferLocalArtwork),
             countdownSeconds = countdown,
+            durationMs = next.video.durationMs?.takeIf { it > 0 },
         )
         _state.update { it.copy(upNext = upNext) }
         if (countdown == null) return
