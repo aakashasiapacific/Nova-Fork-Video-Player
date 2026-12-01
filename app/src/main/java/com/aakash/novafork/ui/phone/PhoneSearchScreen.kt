@@ -514,14 +514,21 @@ private fun SearchField(
                     .focusRequester(focusRequester),
             )
         }
-        if (value.text.isNotEmpty()) {
-            IosIconButton(onClick = onClear) {
-                NovaIcon(R.drawable.ic_close, contentDescription = "Clear", tint = Color.White.copy(alpha = 0.6f))
-            }
-        } else if (onVoice != null) {
-            // Say a title or a phrase ("comedies under two hours").
-            IosIconButton(onClick = onVoice) {
-                NovaIcon(R.drawable.ic_mic, contentDescription = "Search by voice", tint = Color.White.copy(alpha = 0.6f))
+        // Clear and the microphone fade into each other as typing starts or the field empties.
+        androidx.compose.animation.Crossfade(
+            targetState = value.text.isNotEmpty(),
+            animationSpec = androidx.compose.animation.core.tween(150),
+            label = "searchFieldEnd",
+        ) { typed ->
+            if (typed) {
+                IosIconButton(onClick = onClear) {
+                    NovaIcon(R.drawable.ic_close, contentDescription = "Clear", tint = Color.White.copy(alpha = 0.6f))
+                }
+            } else if (onVoice != null) {
+                // Say a title or a phrase ("comedies under two hours").
+                IosIconButton(onClick = onVoice) {
+                    NovaIcon(R.drawable.ic_mic, contentDescription = "Search by voice", tint = Color.White.copy(alpha = 0.6f))
+                }
             }
         }
     }
