@@ -102,7 +102,7 @@ internal fun PhonePlayerControls(
                     onClick = actions::captureFrame,
                     modifier = Modifier
                         .align(Alignment.TopStart)
-                        .padding(start = 8.dp, top = PortraitCaptureTop)
+                        .padding(start = 8.dp, top = PortraitCaptureTop + if (state.subtitle?.let { EpisodeLine.containsMatchIn(it) } == true) EpisodeLineHeight else 0.dp)
                         .graphicsLayer { translationY = -(1f - shown()) * ControlsSlide.toPx() },
                 )
             }
@@ -128,6 +128,11 @@ private val ControlsSlide = 36.dp
 
 /** Where Capture sits below the title in portrait, as in Samsung's player. */
 private val PortraitCaptureTop = 76.dp
+/** The episode line's height under the title, which moves Capture down by as much. */
+private val EpisodeLineHeight = 20.dp
+
+/** An episode's line from the player's titles: "S2 · E3…" (a movie's is its year and size instead). */
+private val EpisodeLine = Regex("^S\\d+ · E")
 
 @Composable
 private fun PhoneTopBar(state: PlayerUiState, modifier: Modifier = Modifier) {
@@ -146,6 +151,16 @@ private fun PhoneTopBar(state: PlayerUiState, modifier: Modifier = Modifier) {
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
+        // An episode says which one, in grey under the show's name ("S2 · E3 · Who Is Alive?").
+        state.subtitle?.takeIf { EpisodeLine.containsMatchIn(it) }?.let { episode ->
+            Text(
+                text = episode,
+                style = MaterialTheme.typography.bodyMedium,
+                color = Color.White.copy(alpha = 0.78f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
         // Apple TV's "Ends at 10:42 PM", at the speed it is playing.
         val left = if (state.durationMs > 0L) ((state.durationMs - state.positionMs) / state.rate.coerceAtLeast(0.1f)).toLong() else null
         rememberEndsAt(left)?.let { endsAt ->
