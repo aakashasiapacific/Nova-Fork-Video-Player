@@ -573,6 +573,16 @@ private fun ArtistsPage(artists: List<Artist>, ctx: PageContext) {
 private fun AlbumsPage(title: String, albums: List<Album>, ctx: PageContext) {
     AudioPage(title) {
         header(title, ctx)
+        if (albums.size > 1) {
+            // Whole albums in a random order, each album's songs in its own order.
+            row("shuffle-albums") {
+                Row(Modifier.padding(vertical = 14.dp)) {
+                    GreyPill(R.drawable.ic_shuffle, "Shuffle Albums", Modifier.weight(1f)) {
+                        ctx.actions.play(albums.shuffled().flatMap { it.songs }, 0, false)
+                    }
+                }
+            }
+        }
         items(albums, key = { it.key }) { album -> AlbumTile(album, ctx) { ctx.onOpen(ALBUM + album.key) } }
     }
 }
