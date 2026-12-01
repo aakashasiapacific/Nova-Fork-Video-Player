@@ -1093,6 +1093,9 @@ private fun BigCover(player: MusicPlayerState) {
     )
     val shadow = animateDpAsState(if (player.isPlaying) 30.dp else 8.dp, Motion.content<Dp>(), label = "coverShadow")
     val sheet = LocalNowPlayingSheet.current
+    // The shadow takes the cover's own colour, a soft coloured glow under it as in Apple Music.
+    val coverTint = rememberCoverTint(player.nowPlaying?.artUri)
+    val glow = if (coverTint.alpha > 0f) coverTint.copy(alpha = 1f) else Color.Black
     // The flying cover starts from, and lands on, this one's size and shadow as they are at that
     // moment, so nothing jumps as the hand-over happens.
     DisposableEffect(sheet) {
@@ -1125,6 +1128,8 @@ private fun BigCover(player: MusicPlayerState) {
                     val flying = sheet?.flying == true
                     alpha = if (flying) 0f else 1f
                     shadowElevation = if (flying) 0f else shadow.value.toPx()
+                    spotColor = glow
+                    ambientColor = glow
                     shape = RoundedCornerShape(BIG_COVER_CORNER_DP.dp)
                 }
                 .clip(RoundedCornerShape(BIG_COVER_CORNER_DP.dp))
