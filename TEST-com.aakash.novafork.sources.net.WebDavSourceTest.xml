@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.aakash.novafork.sources.net.WebDavSourceTest" tests="6" skipped="0" failures="0" errors="0" timestamp="2026-12-01T21:00:42.401Z" hostname="runnervm3lb7s" time="0.056">
+  <properties/>
+  <testcase name="networkFailuresReadAsMessages" classname="com.aakash.novafork.sources.net.WebDavSourceTest" time="0.001"/>
+  <testcase name="scanWalksFoldersWithArtwork" classname="com.aakash.novafork.sources.net.WebDavSourceTest" time="0.032"/>
+  <testcase name="playbackAddsTheLoginAsUserInfo" classname="com.aakash.novafork.sources.net.WebDavSourceTest" time="0.003"/>
+  <testcase name="listShowsFoldersAndVideosInOrder" classname="com.aakash.novafork.sources.net.WebDavSourceTest" time="0.004"/>
+  <testcase name="aMissingSubfolderIsSkippedButARefusedLoginEndsTheScan" classname="com.aakash.novafork.sources.net.WebDavSourceTest" time="0.013"/>
+  <testcase name="aRefusedLoginFailsTheTestWithAMessage" classname="com.aakash.novafork.sources.net.WebDavSourceTest" time="0.003"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>
