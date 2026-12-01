@@ -109,6 +109,7 @@ internal fun TrackSheet(
                 else -> {
                     OptionHeader("Playback speed")
                     SpeedChips(rate = state.rate, onSelect = actions::setRate)
+                    LoopRow(state = state, onCycle = actions::cycleLoop)
                     OptionHeader("Aspect ratio")
                     AspectChips(aspect = state.aspect, onSelect = actions::setAspect)
                     // Also here so the "more" button reaches every timing setting without switching tabs.

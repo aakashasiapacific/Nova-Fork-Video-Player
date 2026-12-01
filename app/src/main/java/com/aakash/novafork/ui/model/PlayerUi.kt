@@ -176,6 +176,9 @@ data class PlayerUiState(
     /** The queue plays in a shuffled order ([queue] is listed in that order). */
     val shuffle: Boolean = false,
     val repeatMode: RepeatMode = RepeatMode.OFF,
+    /** A–B repeat: where the loop starts (A is set), and where it ends (looping once B is set too). */
+    val loopStartMs: Long? = null,
+    val loopEndMs: Long? = null,
     /**
      * The library videos queued, in play order, the playing one included. Empty for a link that
      * isn't in the library; one item for a single video (next/previous then follow the episodes).
@@ -217,6 +220,9 @@ data class PlayerUiState(
 interface PlayerActions {
     /** Samsung's Capture: the frame on screen saved as a picture. */
     fun captureFrame() {}
+
+    /** A–B repeat: the first tap marks A, the second marks B and loops between them, the third ends it. */
+    fun cycleLoop() {}
 
     fun togglePlay()
     fun play()

@@ -1559,6 +1559,29 @@ class PlayerController(
         reofferAfterEnd()
     }
 
+    override fun cycleLoop() {
+        if (released || !_state.value.seekable) return
+        val current = _state.value
+        val position = currentPositionMs()
+        val start = current.loopStartMs
+        when {
+            start == null -> {
+                _state.update { it.copy(loopStartMs = position, loopEndMs = null) }
+                showLabel("A: ${com.aakash.novafork.core.format.Formats.clock(position)}")
+            }
+            current.loopEndMs == null && position > start + MIN_LOOP_MS -> {
+                _state.update { it.copy(loopEndMs = position) }
+                showLabel("Looping ${com.aakash.novafork.core.format.Formats.clock(start)} – ${com.aakash.novafork.core.format.Formats.clock(position)}")
+                seekInternal(clampPosition(start))
+            }
+            else -> {
+                _state.update { it.copy(loopStartMs = null, loopEndMs = null) }
+                showLabel("A–B repeat off")
+            }
+        }
+        PlayerDiagnostics.record("user: loop ${if (_state.value.loopEndMs != null) "on" else if (_state.value.loopStartMs != null) "a" else "off"}")
+    }
+
     override fun cycleRepeat() {
         if (released) return
         val mode = when (_state.value.repeatMode) {
@@ -2169,6 +2192,14 @@ class PlayerController(
     }
 
     private fun onTimeChanged(timeMs: Long) {
+        // A–B repeat: past B, back to A.
+        val loop = _state.value
+        val loopStart = loop.loopStartMs
+        val loopEnd = loop.loopEndMs
+        if (loopStart != null && loopEnd != null && timeMs >= loopEnd) {
+            seekInternal(clampPosition(loopStart))
+            return
+        }
         val now = SystemClock.uptimeMillis()
         if (now - lastPositionUpdate < POSITION_UPDATE_INTERVAL_MS) return
         lastPositionUpdate = now
@@ -2919,6 +2950,9 @@ class PlayerController(
     }
 
     private fun showLabel(text: String) = showFeedback(GestureFeedback.Label(text), LABEL_MS)
+
+    /** The shortest A–B loop: B a second after A at least, so a double tap never makes an endless jump. */
+    private val MIN_LOOP_MS = 1_000L
 
     private fun showFeedback(feedback: GestureFeedback, hideAfterMs: Long?) {
         feedbackJob?.cancel()

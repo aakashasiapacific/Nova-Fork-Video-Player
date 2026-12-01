@@ -279,3 +279,40 @@ private fun <T> ChoiceChips(
         }
     }
 }
+
+/**
+ * A–B repeat, under the speeds: one button that marks A, then B (looping between them), then ends
+ * the loop; the line beside it says where the loop stands.
+ */
+@Composable
+internal fun LoopRow(state: com.aakash.novafork.ui.model.PlayerUiState, onCycle: () -> Unit, modifier: Modifier = Modifier) {
+    val start = state.loopStartMs
+    val end = state.loopEndMs
+    val clock = com.aakash.novafork.core.format.Formats::clock
+    val status = when {
+        start == null -> "Loop part of the video"
+        end == null -> "From ${clock(start)}: tap again at the end"
+        else -> "Looping ${clock(start)} – ${clock(end)}"
+    }
+    val label = when {
+        start == null -> "Set A"
+        end == null -> "Set B"
+        else -> "Stop"
+    }
+    Row(
+        modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(text = "A–B Repeat", style = MaterialTheme.typography.bodyLarge)
+            Text(
+                text = status,
+                style = MaterialTheme.typography.bodySmall.merge(TextStyle(fontFeatureSettings = "tnum")),
+                color = if (end != null) com.aakash.novafork.ui.theme.NovaColors.IosBlue else LocalContentColor.current.copy(alpha = 0.6f),
+            )
+        }
+        IosTextButton(onClick = onCycle, enabled = state.seekable) { Text(label) }
+    }
+}
