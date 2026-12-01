@@ -1128,8 +1128,8 @@ private fun BigCover(player: MusicPlayerState) {
                     val flying = sheet?.flying == true
                     alpha = if (flying) 0f else 1f
                     shadowElevation = if (flying) 0f else shadow.value.toPx()
-                    spotColor = glow
-                    ambientColor = glow
+                    spotShadowColor = glow
+                    ambientShadowColor = glow
                     shape = RoundedCornerShape(BIG_COVER_CORNER_DP.dp)
                 }
                 .clip(RoundedCornerShape(BIG_COVER_CORNER_DP.dp))
