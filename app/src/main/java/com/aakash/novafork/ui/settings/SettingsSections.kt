@@ -613,6 +613,7 @@ private val SubtitleOutlines = listOf(Option(0, "None"), Option(2, "Thin"), Opti
 
 private val DeinterlaceChoices = listOf(Option(-1, "Automatic"), Option(0, "Off"), Option(1, "On"))
 
+private val VolumeBoosts = listOf(Option(100, "Off"), Option(125, "125%"), Option(150, "150%"), Option(200, "200%"))
 private val DoubleTapZones = listOf(Option(25, "Narrow"), Option(33, "Normal"), Option(40, "Wide"), Option(50, "Half each"))
 
 /** Each player button's row shows that button's own glyph, as it looks in the player. */
@@ -691,6 +692,9 @@ private fun playerGroups(settings: Settings, actions: AppActions): List<Settings
             },
             choiceRow("double-tap-zone", R.drawable.ic_pref_touch, "Double-tap area", DoubleTapZones, settings.doubleTapZonePercent) { percent ->
                 actions.updateSettings { it.copy(doubleTapZonePercent = percent) }
+            },
+            choiceRow("volume-boost", R.drawable.ic_volume_up, "Volume Boost", VolumeBoosts, settings.volumeBoost) { percent ->
+                actions.updateSettings { it.copy(volumeBoost = percent) }
             },
         ),
         footer = "Software only can help when a video shows green frames or stutters. " +

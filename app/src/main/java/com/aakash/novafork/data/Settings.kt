@@ -176,6 +176,8 @@ data class Settings(
     val deinterlace: Int = -1,
     /** How much of the screen's width each side's double-tap seek zone takes, in percent. */
     val doubleTapZonePercent: Int = 33,
+    /** Preferences › Player › Volume Boost: the player's own volume, 100 (normal) to 200 percent. */
+    val volumeBoost: Int = 100,
     /** Player buttons the person has hidden (keys of PlayerButton), comma separated. */
     val hiddenPlayerButtons: String = "",
     /** Home's rows in the person's order (HomeRow keys, comma separated); "" = the default order. */

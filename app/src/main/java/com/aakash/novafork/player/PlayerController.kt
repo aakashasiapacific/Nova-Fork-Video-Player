@@ -377,7 +377,7 @@ class PlayerController(
             }
 
             override fun onDuck(ducked: Boolean) {
-                if (!released) mediaPlayer.setVolume(if (ducked) DUCKED_VOLUME else FULL_VOLUME)
+                if (!released) mediaPlayer.setVolume(if (ducked) DUCKED_VOLUME else fullVolume())
             }
 
             override fun onBecomingNoisy() {
@@ -438,6 +438,15 @@ class PlayerController(
                 if (_state.value.isPlaying) saveProgress()
             }
         }
+        // Volume Boost follows the setting at once, also mid-video (not while a sleep fade runs).
+        scope.launch {
+            graph.settings.settings
+                .map { it.volumeBoost }
+                .distinctUntilChanged()
+                .collect {
+                    if (!released && _state.value.sleepDim == 0f) mediaPlayer.setVolume(fullVolume())
+                }
+        }
         // The equaliser and night mode follow the settings as they change, also mid-video:
         // libVLC keeps them on the player for every video it opens after.
         scope.launch {
@@ -451,6 +460,9 @@ class PlayerController(
                 }
         }
     }
+
+    /** The player's full volume: 100, or more with Preferences › Player › Volume Boost. */
+    private fun fullVolume(): Int = graph.settings.settings.value.volumeBoost.coerceIn(FULL_VOLUME, MAX_BOOST_VOLUME)
 
     /** Current position for the activity's saved state. */
     val positionMs: Long get() = if (released) _state.value.positionMs else currentPositionMs()
@@ -2905,7 +2917,7 @@ class PlayerController(
         sleepAtEnd = minutes == SLEEP_END_OF_VIDEO
         // Turned off or changed mid-fade: the sound and the picture come straight back.
         if (_state.value.sleepDim > 0f) {
-            mediaPlayer.setVolume(FULL_VOLUME)
+            mediaPlayer.setVolume(fullVolume())
             _state.update { it.copy(sleepDim = 0f) }
         }
         when {
@@ -2939,13 +2951,13 @@ class PlayerController(
         for (step in 1..SLEEP_FADE_STEPS) {
             val shown = 1f - step.toFloat() / SLEEP_FADE_STEPS
             if (released) return
-            mediaPlayer.setVolume((FULL_VOLUME * shown).roundToInt())
+            mediaPlayer.setVolume((fullVolume() * shown).roundToInt())
             _state.update { it.copy(sleepDim = 1f - shown) }
             delay(SLEEP_FADE_MS / SLEEP_FADE_STEPS)
         }
         sleepJob = null
         pause()
-        if (!released) mediaPlayer.setVolume(FULL_VOLUME)
+        if (!released) mediaPlayer.setVolume(fullVolume())
         _state.update { it.copy(sleepTimer = null) }
     }
 
@@ -3015,6 +3027,8 @@ class PlayerController(
         val EXTERNAL_AUDIO_EXTENSIONS = setOf("mka", "ac3", "eac3", "dts", "thd", "aac", "flac", "opus")
         const val FULL_VOLUME = 100
         const val DUCKED_VOLUME = 30
+        /** libVLC's loudest: twice the file's own level. */
+        const val MAX_BOOST_VOLUME = 200
 
         /** The sleep timer's minutes left are refreshed this often; its fade lasts this long. */
         const val SLEEP_TICK_MS = 15_000L
