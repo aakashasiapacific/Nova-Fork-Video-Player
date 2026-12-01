@@ -4,9 +4,10 @@ The owner has not chosen from these yet; ask for the numbers before building mor
 1 December the owner asked for a sensible batch to be built: those are marked **(built)**. Items marked
 **(already in the app)** turned out to exist before this list.
 
-Built that night (builds 273–281): UI 3, 48, 51; features 9 (Surprise Me), 21 (A–B repeat, in the
-Speed panel), 25 (Volume Boost, Preferences › Player), 39 (track names), 53 (Shuffle Albums),
-65 (Shortest Song, Preferences › Music).
+Built that night (builds 273–285): UI 3, 42, 48, 51, 55, 59; features 9 (Surprise Me), 15 (Watchlist
+and Favorites follow the library's sort), 21 (A–B repeat, in the Speed panel), 25 (Volume Boost,
+Preferences › Player), 39 (track names), 53 (Shuffle Albums), 65 (Shortest Song, Preferences › Music).
+UI 68 (song lengths) was left out on purpose: Apple Music's own song lists don't show them.
 
 ## 100 UI ideas
 
@@ -58,7 +59,7 @@ Speed panel), 25 (Volume Boost, Preferences › Player), 39 (track names), 53 (S
 39. Each recent search shows its top result's tiny poster.
 40. The placeholder suggests a real title from your library.
 41. Song results show a round play mark on the cover when pressed.
-42. The clear (×) button fades in and out.
+42. The clear (×) button fades in and out. **(built)**
 43. Result section headings stay pinned while scrolling.
 44. The Top Hit card takes the title's tint colour.
 
@@ -73,13 +74,13 @@ Speed panel), 25 (Volume Boost, Preferences › Player), 39 (track names), 53 (S
 52. Lock: a small padlock shows briefly in the corner, then fades.
 53. Controls keep clear of the camera cut-out in landscape.
 54. Stream stats in a glass card.
-55. The Up Next card says when the next episode would end.
+55. The Up Next card says when the next episode would end. **(built)**
 56. The play disc pulses once when buffering ends.
 57. The scrub frame preview sits in a rounded glass frame.
 58. The volume pill shows the headphone name when connected.
 
 ### Audio
-59. Now Playing's cover shadow takes the cover's colour.
+59. Now Playing's cover shadow takes the cover's colour. **(built)**
 60. "Disc 1 / Disc 2" headings on multi-disc albums. **(already in the app)**
 61. Track numbers in a fixed-width grey column.
 62. Artist pages split Albums from Singles & EPs.
@@ -145,7 +146,7 @@ Speed panel), 25 (Volume Boost, Preferences › Player), 39 (track names), 53 (S
 12. A region picker for age ratings and release dates.
 13. A metadata language per title (for example, Japanese for anime).
 14. Choose a title's backdrop from TMDB's other images.
-15. Watchlist sorting by date added, release date or runtime.
+15. Watchlist sorting by date added, release date or runtime. **(built)**
 16. Import watched history from a Letterboxd or Trakt CSV export.
 17. Export your watch history as a CSV.
 18. Kids Mode: hides titles above a chosen age rating, with a PIN to leave.
