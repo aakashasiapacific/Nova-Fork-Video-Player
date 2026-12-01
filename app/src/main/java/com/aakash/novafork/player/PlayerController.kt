@@ -2336,7 +2336,7 @@ class PlayerController(
         return buildList {
             add(TrackUi(id = DISABLED_TRACK, name = "Disable", selected = selectedId == DISABLED_TRACK))
             for (track in real) {
-                val name = track.name?.takeIf { it.isNotBlank() } ?: "Track ${track.id}"
+                val name = track.name?.takeIf { it.isNotBlank() }?.let(::readableTrackName) ?: "Track ${track.id}"
                 add(TrackUi(id = track.id, name = name, selected = track.id == selectedId))
             }
         }
@@ -3148,3 +3148,20 @@ class PlayerController(
         }
     }
 }
+
+/**
+ * libVLC's track names, as people read them: "Track 1 - [English]" becomes "English", and
+ * "E-AC3 5.1 - [English]" or "Commentary - [English]" puts the language first: "English · E-AC3 5.1".
+ * Anything else is left as it is.
+ */
+internal fun readableTrackName(raw: String): String {
+    val name = raw.trim()
+    val language = name.substringAfterLast('[', "").substringBefore(']', "").trim()
+    if (language.isEmpty()) return name
+    val rest = name.substringBeforeLast('[').trim().removeSuffix("-").trim()
+    val plain = rest.isEmpty() || TRACK_NUMBER.matches(rest)
+    return if (plain) language else "$language · $rest"
+}
+
+/** libVLC's bare "Track 2" (no description of its own). */
+private val TRACK_NUMBER = Regex("Track \\d+")
