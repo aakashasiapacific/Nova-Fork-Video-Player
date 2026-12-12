@@ -21,6 +21,9 @@ object TitleMatcher {
     private const val POPULARITY_WEIGHT = 0.005
     private const val MAX_POPULARITY_BOOST = 0.03
 
+    /** Matching only the part before a ":" subtitle counts a little less than matching the whole title. */
+    private const val MAIN_TITLE_FACTOR = 0.95
+
     private val COMBINING_MARKS = Regex("\\p{Mn}+")
     private val SPACES = Regex("\\s+")
     private val ARTICLES = setOf("the", "a", "an")
@@ -123,8 +126,8 @@ object TitleMatcher {
         var bestScore = Double.NEGATIVE_INFINITY
         for (candidate in candidates) {
             val similarity = max(
-                normalizedSimilarity(normalizedQuery, normalize(title(candidate))),
-                originalTitle(candidate)?.let { normalizedSimilarity(normalizedQuery, normalize(it)) } ?: 0.0,
+                titleSimilarity(normalizedQuery, title(candidate)),
+                originalTitle(candidate)?.let { titleSimilarity(normalizedQuery, it) } ?: 0.0,
             )
             if (similarity < MIN_SIMILARITY) continue
             val score = similarity + yearScore(year, candidateYear(candidate)) + popularityBoost(popularity(candidate))
@@ -135,6 +138,17 @@ object TitleMatcher {
             }
         }
         return bestCandidate
+    }
+
+    /**
+     * Similarity to the whole title, or slightly less to the part before a ":" subtitle, so a file
+     * named "Scam 1992" still finds "Scam 1992: The Harshad Mehta Story".
+     */
+    private fun titleSimilarity(normalizedQuery: String, candidate: String): Double {
+        val whole = normalizedSimilarity(normalizedQuery, normalize(candidate))
+        val main = candidate.substringBefore(':', "").trim()
+        if (main.isEmpty()) return whole
+        return max(whole, normalizedSimilarity(normalizedQuery, normalize(main)) * MAIN_TITLE_FACTOR)
     }
 
     private fun yearScore(wanted: Int?, actual: Int?): Double {

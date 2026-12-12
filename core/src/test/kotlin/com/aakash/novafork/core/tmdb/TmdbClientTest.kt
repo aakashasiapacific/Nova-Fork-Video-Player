@@ -492,6 +492,24 @@ class TmdbClientTest {
     }
 
     @Test
+    fun findShowTriesTheYearAsPartOfTheName() = runBlocking<Unit> {
+        routes { request ->
+            val url = request.requestUrl!!
+            when {
+                url.encodedPath == "/3/search/tv" && url.queryParameter("query") == "Scam 1992" ->
+                    json(page("""{"id":111,"name":"Scam 1992: The Harshad Mehta Story","first_air_date":"2020-10-09"}"""))
+                url.encodedPath == "/3/tv/111" -> json("""{"id":111,"name":"Scam 1992: The Harshad Mehta Story","first_air_date":"2020-10-09"}""")
+                else -> null
+            }
+        }
+        val show = client.findShow(ParsedName(ParsedKind.EPISODE, "Scam", 1992, season = 1, episode = 1))
+        assertEquals(111, show?.id)
+        val searches = recorded().filter { it.requestUrl?.encodedPath == "/3/search/tv" }
+        assertEquals(listOf("Scam", "Scam", "Scam 1992"), searches.map { it.requestUrl?.queryParameter("query") })
+        assertNull(searches.last().requestUrl?.queryParameter("first_air_date_year"))
+    }
+
+    @Test
     fun findShowUsesTheYearFirst() = runBlocking<Unit> {
         routes { request ->
             val url = request.requestUrl!!

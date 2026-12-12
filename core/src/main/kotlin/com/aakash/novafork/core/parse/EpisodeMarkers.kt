@@ -26,9 +26,9 @@ internal object EpisodeMarkers {
     private const val A = "(?![\\p{L}\\p{N}])"
     private val I = RegexOption.IGNORE_CASE
 
-    /** S01E02, s1e2, S01.E02, S01E01E02, S01E01-E02, S01E01-02, and year-numbered seasons (S2024E05). */
-    private val SXXEYY = Regex("${B}s(\\d{1,2}|(?:19|20)\\d{2})[ ._-]?e(\\d{1,4})(?!\\d)((?:(?:[ ._-]?e|-e?)\\d{1,4}(?=$|[^\\p{L}\\p{N}]|e\\d))*)", I)
-    private val CHAIN_PART = Regex("(?:[ ._-]?e|-e?)(\\d{1,4})", I)
+    /** S01E02, S03EP01, s1e2, S01.E02, S01E01E02, S01E01-E02, S01E01-02, and year-numbered seasons (S2024E05). */
+    private val SXXEYY = Regex("${B}s(\\d{1,2}|(?:19|20)\\d{2})[ ._-]?ep?(\\d{1,4})(?!\\d)((?:(?:[ ._-]?ep?|-(?:ep?)?)\\d{1,4}(?=$|[^\\p{L}\\p{N}]|ep?\\d))*)", I)
+    private val CHAIN_PART = Regex("(?:[ ._-]?ep?|-(?:ep?)?)(\\d{1,4})", I)
 
     /** "Season 1 Episode 2", "Series 1 Ep 2". */
     private val WORDS = Regex(

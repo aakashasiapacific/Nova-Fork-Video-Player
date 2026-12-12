@@ -163,4 +163,18 @@ class TitleMatcherTest {
     fun bestKeepsAnExactTitleEvenWhenTheYearIsWrong() {
         assertEquals(7, best("Inception", 2012, Candidate(7, "Inception", year = 2010))?.id)
     }
+
+    @Test
+    fun aNameWithoutTheSubtitleStillMatches() {
+        val scam = Candidate(1, "Scam 1992: The Harshad Mehta Story", year = 2020)
+        assertEquals(1, best("Scam 1992", null, scam)?.id)
+    }
+
+    @Test
+    fun theWholeTitleBeatsTheSameWordsBeforeASubtitle() {
+        val avatar = Candidate(1, "Avatar", year = 2009, popularity = 80.0)
+        val sequel = Candidate(2, "Avatar: The Way of Water", year = 2022, popularity = 400.0)
+        assertEquals(1, best("Avatar", null, sequel, avatar)?.id)
+        assertEquals(2, best("Avatar", 2022, sequel, avatar)?.id)
+    }
 }
