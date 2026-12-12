@@ -5,8 +5,8 @@ The owner has not chosen from these yet; ask for the numbers before building mor
 **(already in the app)** turned out to exist before this list.
 
 Built that night (builds 273–285): UI 3, 42, 48, 51, 55, 59; features 9 (Surprise Me), 15 (Watchlist
-and Favorites follow the library's sort), 21 (A–B repeat, in the Speed panel), 25 (Volume Boost,
-Preferences › Player), 39 (track names), 53 (Shuffle Albums), 65 (Shortest Song, Preferences › Music).
+and Favorites follow the library's sort), 21 (A–B repeat, removed 12 Dec at his word), 25 (Volume Boost, removed 12 Dec at his word,
+Preferences › Player), 39 (track names, removed 12 Dec), 53 (Shuffle Albums), 65 (Shortest Song, Preferences › Music).
 UI 68 (song lengths) was left out on purpose: Apple Music's own song lists don't show them.
 
 ## 100 UI ideas
@@ -154,11 +154,11 @@ UI 68 (song lengths) was left out on purpose: Apple Music's own song lists don't
 20. Hidden folders locked behind your fingerprint.
 
 ### Video player
-21. A–B repeat: loop part of a video. **(built)**
+21. A–B repeat: loop part of a video. **(built 1 Dec, removed 12 Dec: he had declined it)**
 22. Frame-by-frame stepping while paused. **(already in the app)**
 23. Hold the screen for 2× speed. **(already in the app)**
 24. Free zoom and pan beyond Fill.
-25. Volume boost up to 200%. **(built)**
+25. Volume boost up to 200%. **(built 1 Dec, removed 12 Dec: he had declined it)**
 26. Picture adjustment: brightness, contrast, saturation and gamma.
 27. A sharpen filter.
 28. Mirror the picture.
@@ -172,7 +172,7 @@ UI 68 (song lengths) was left out on purpose: Apple Music's own song lists don't
 36. Compact controls when the player has half the screen in split view.
 37. Subtitle tap-sync: tap the moment a line is heard to fix the timing.
 38. Subtitle delay remembered for each file. **(already in the app)**
-39. Cleaner audio track names ("English · 5.1 · Dolby"). **(built)**
+39. Cleaner audio track names ("English · 5.1 · Dolby"). **(built 1 Dec, removed 12 Dec at his word)**
 40. Long-press next or previous to jump by chapter.
 41. Jump back: the last five places you seeked from in this video.
 42. An extra dimmer below the phone's lowest brightness, for night viewing.

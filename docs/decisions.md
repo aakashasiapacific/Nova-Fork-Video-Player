@@ -95,7 +95,7 @@ About 500 features are built across 286 builds; he picks new ones from numbered 
 
 - **Library:** device storage, picked folders, SMB, FTP, SFTP, NFS, DLNA, WebDAV, Jellyfin, Emby, Plex, IPTV (.m3u); file-name parser with TMDB matching; videos without a TMDB poster show the phone's own thumbnail over a blur of itself, like Samsung Gallery; folder exclusion; duplicate finder; Library Health; rename in library and Rename File; mark season or show watched; source colours; Coming Up; spoiler-safe episodes; collections; CSV export; backups.
 - **Home and title pages:** big hero (up to three new titles, then what is under way), Continue Watching, Up Next, Watchlist, cast, Starring and Director, trailers, Share Poster Card, 4K and quality badges, Surprise Me (random unwatched movie).
-- **Player:** libVLC; silent resume at the exact second; chapters, Skip Intro and Credits (manual), frame preview while scrubbing, fine speed slider, A–B repeat, Volume Boost (125, 150, 200%), subtitle styling and per-source language, track names read as languages, software decoding per video, deinterlace, keyboard shortcuts, Capture, pinch fit or fill, Car Mode, sleep timer, Netflix-style pause screen.
+- **Player:** libVLC; silent resume at the exact second; chapters, Skip Intro and Credits (manual), frame preview while scrubbing, fine speed slider, subtitle styling and per-source language, software decoding per video, deinterlace, keyboard shortcuts, Capture, pinch fit or fill, Car Mode, sleep timer, Netflix-style pause screen.
 - **Music:** Apple Music-style library, Now Playing as a real sheet with a flying cover, synced lyrics (.lrc, optional LRCLIB), crossfade and gapless, equaliser, smart shuffle, Shuffle Albums, Shortest Song filter, sleep timer, Resume on Headphones, ReplayGain.
 - **System:** widgets (also on the lock screen), Quick Settings tile, Wake-on-LAN, Wi-Fi server discovery, continue from another device (Jellyfin, Emby, Plex), fingerprint lock for hidden videos, crash reporter, diagnostics.
 
@@ -160,14 +160,12 @@ About 500 features are built across 286 builds; he picks new ones from numbered 
 7. **OpenSubtitles API key** was never sent, so subtitle downloads can't work yet.
 8. **Room schema 9** (inferred): the database is at version 9, but `app/schemas` stops at `8.json`. Check that the schema export is committed.
 9. **Stale notes** (inferred): `HANDOFF.md` still says the database is version 5 in places. Update it when you next touch the docs.
-10. **What builds 273–286 added** was sent to him on 2 Dec after he asked "what did you implemented ??": 13 items (A–B Repeat, Volume Boost, language track names, episode name in the player, Up Next end time, blue speed pill, Surprise Me, Watchlist and Favorites sort, rounded watched line, Shuffle Albums, Shortest Song, cover-colour glow, Search × and mic crossfade). He hasn't reacted to them yet.
+10. **What builds 273–286 added** was sent to him on 2 Dec after he asked "what did you implemented ??": 13 items (A–B Repeat, Volume Boost, language track names, episode name in the player, Up Next end time, blue speed pill, Surprise Me, Watchlist and Favorites sort, rounded watched line, Shuffle Albums, Shortest Song, cover-colour glow, Search × and mic crossfade). On 12 Dec he had three of them removed: A–B Repeat, Volume Boost and language track names.
 11. **Round 3's full idea list is lost.** Claude noted on 1 Dec that last round's list text was no longer saved, so a few round 4 ideas may repeat ones he passed on. Check `docs/REDESIGN-IDEAS.md` before offering anything.
 12. **Search field tucking away** (round 3 polish 61, build 262): the field now slides up out of sight as you scroll. That reverses an earlier choice to pin it under the title, and Claude asked him to say if he'd rather keep it fixed. He never answered.
 
 **Conflicts found in the full read** (check with him):
 
-- **A–B repeat** was declined twice (2 Nov "15 no", 3 Nov "5 no") but came back as round 4 idea 21 and was built on 1 Dec without his pick. Ask whether to keep it.
-- **Volume Boost above 100%** was declined on 3 Nov ("30 no") and not picked on 9 Nov (idea 44), but came back as round 4 idea 25 and was built on 1 Dec. Ask whether to keep it.
-- **Language names in track menus** were not picked on 9 Nov (polish 36), yet "language track names" were built on 1 Dec. \[Inferred\] the same idea; ask.
+- **Settled 12 Dec:** A–B repeat, Volume Boost above 100% and language names in the track menus had all been declined before, came back in round 4 and were built on 1 Dec without his pick. Asked about them, he said "Remove all 3". They were removed in commit `fdc1f8c` (reverting `22d3341`, `3dbdcba` and `bfe9744`).
 - **Renaming:** on 3 Nov 07:46 he declined renaming only the shown title ("it should be file rename"), then picked "Rename how a movie or show is shown in the app, without touching the file" on 3 Nov 15:55. Ask which he wants.
 - **Reversed to yes later** (the newer answer stands): hiding a video (no 3 Nov 07:46, yes 3 Nov 14:03 and 9 Nov); filter by source (no 4 Nov, yes 9 Nov); two subtitle languages at once (no 3 Nov, yes 9 Nov).

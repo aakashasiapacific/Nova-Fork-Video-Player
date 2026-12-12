@@ -36,6 +36,7 @@ Part of the Nova Fork context set: start at `CLAUDE.md`. Source: the Claude Doc 
 | Tilt-following glass shine | Not built | \[Decided\]: battery |
 | Haze frosted-glass library | Removed (build 109) | Crash on his Android 16 phone |
 | Termux study of the ChatGPT app's UI | Declined | \[Stated\] 3 Nov: "Nah too much hassle" |
+| A–B repeat, Volume Boost above 100%, language names in track menus | Built 1 Dec without his pick, removed 12 Dec (commit fdc1f8c) | \[Stated\] 12 Dec: "Remove all 3" (each had been declined before) |
 
 **Declined by number** (his answers to Claude's numbered idea lists; quotes are his). A later yes overrides an earlier no; those reversals are listed under Open issues.
 
