@@ -377,7 +377,7 @@ class PlayerController(
             }
 
             override fun onDuck(ducked: Boolean) {
-                if (!released) mediaPlayer.setVolume(if (ducked) DUCKED_VOLUME else fullVolume())
+                if (!released) mediaPlayer.setVolume(if (ducked) DUCKED_VOLUME else FULL_VOLUME)
             }
 
             override fun onBecomingNoisy() {
@@ -438,15 +438,6 @@ class PlayerController(
                 if (_state.value.isPlaying) saveProgress()
             }
         }
-        // Volume Boost follows the setting at once, also mid-video (not while a sleep fade runs).
-        scope.launch {
-            graph.settings.settings
-                .map { it.volumeBoost }
-                .distinctUntilChanged()
-                .collect {
-                    if (!released && _state.value.sleepDim == 0f) mediaPlayer.setVolume(fullVolume())
-                }
-        }
         // The equaliser and night mode follow the settings as they change, also mid-video:
         // libVLC keeps them on the player for every video it opens after.
         scope.launch {
@@ -460,9 +451,6 @@ class PlayerController(
                 }
         }
     }
-
-    /** The player's full volume: 100, or more with Preferences › Player › Volume Boost. */
-    private fun fullVolume(): Int = graph.settings.settings.value.volumeBoost.coerceIn(FULL_VOLUME, MAX_BOOST_VOLUME)
 
     /** Current position for the activity's saved state. */
     val positionMs: Long get() = if (released) _state.value.positionMs else currentPositionMs()
@@ -1571,29 +1559,6 @@ class PlayerController(
         reofferAfterEnd()
     }
 
-    override fun cycleLoop() {
-        if (released || !_state.value.seekable) return
-        val current = _state.value
-        val position = currentPositionMs()
-        val start = current.loopStartMs
-        when {
-            start == null -> {
-                _state.update { it.copy(loopStartMs = position, loopEndMs = null) }
-                showLabel("A: ${com.aakash.novafork.core.format.Formats.clock(position)}")
-            }
-            current.loopEndMs == null && position > start + MIN_LOOP_MS -> {
-                _state.update { it.copy(loopEndMs = position) }
-                showLabel("Looping ${com.aakash.novafork.core.format.Formats.clock(start)} – ${com.aakash.novafork.core.format.Formats.clock(position)}")
-                seekInternal(clampPosition(start))
-            }
-            else -> {
-                _state.update { it.copy(loopStartMs = null, loopEndMs = null) }
-                showLabel("A–B repeat off")
-            }
-        }
-        PlayerDiagnostics.record("user: loop ${if (_state.value.loopEndMs != null) "on" else if (_state.value.loopStartMs != null) "a" else "off"}")
-    }
-
     override fun cycleRepeat() {
         if (released) return
         val mode = when (_state.value.repeatMode) {
@@ -2204,14 +2169,6 @@ class PlayerController(
     }
 
     private fun onTimeChanged(timeMs: Long) {
-        // A–B repeat: past B, back to A.
-        val loop = _state.value
-        val loopStart = loop.loopStartMs
-        val loopEnd = loop.loopEndMs
-        if (loopStart != null && loopEnd != null && timeMs >= loopEnd) {
-            seekInternal(clampPosition(loopStart))
-            return
-        }
         val now = SystemClock.uptimeMillis()
         if (now - lastPositionUpdate < POSITION_UPDATE_INTERVAL_MS) return
         lastPositionUpdate = now
@@ -2336,7 +2293,7 @@ class PlayerController(
         return buildList {
             add(TrackUi(id = DISABLED_TRACK, name = "Disable", selected = selectedId == DISABLED_TRACK))
             for (track in real) {
-                val name = track.name?.takeIf { it.isNotBlank() }?.let(::readableTrackName) ?: "Track ${track.id}"
+                val name = track.name?.takeIf { it.isNotBlank() } ?: "Track ${track.id}"
                 add(TrackUi(id = track.id, name = name, selected = track.id == selectedId))
             }
         }
@@ -2918,7 +2875,7 @@ class PlayerController(
         sleepAtEnd = minutes == SLEEP_END_OF_VIDEO
         // Turned off or changed mid-fade: the sound and the picture come straight back.
         if (_state.value.sleepDim > 0f) {
-            mediaPlayer.setVolume(fullVolume())
+            mediaPlayer.setVolume(FULL_VOLUME)
             _state.update { it.copy(sleepDim = 0f) }
         }
         when {
@@ -2952,20 +2909,17 @@ class PlayerController(
         for (step in 1..SLEEP_FADE_STEPS) {
             val shown = 1f - step.toFloat() / SLEEP_FADE_STEPS
             if (released) return
-            mediaPlayer.setVolume((fullVolume() * shown).roundToInt())
+            mediaPlayer.setVolume((FULL_VOLUME * shown).roundToInt())
             _state.update { it.copy(sleepDim = 1f - shown) }
             delay(SLEEP_FADE_MS / SLEEP_FADE_STEPS)
         }
         sleepJob = null
         pause()
-        if (!released) mediaPlayer.setVolume(fullVolume())
+        if (!released) mediaPlayer.setVolume(FULL_VOLUME)
         _state.update { it.copy(sleepTimer = null) }
     }
 
     private fun showLabel(text: String) = showFeedback(GestureFeedback.Label(text), LABEL_MS)
-
-    /** The shortest A–B loop: B a second after A at least, so a double tap never makes an endless jump. */
-    private val MIN_LOOP_MS = 1_000L
 
     private fun showFeedback(feedback: GestureFeedback, hideAfterMs: Long?) {
         feedbackJob?.cancel()
@@ -3028,8 +2982,6 @@ class PlayerController(
         val EXTERNAL_AUDIO_EXTENSIONS = setOf("mka", "ac3", "eac3", "dts", "thd", "aac", "flac", "opus")
         const val FULL_VOLUME = 100
         const val DUCKED_VOLUME = 30
-        /** libVLC's loudest: twice the file's own level. */
-        const val MAX_BOOST_VOLUME = 200
 
         /** The sleep timer's minutes left are refreshed this often; its fade lasts this long. */
         const val SLEEP_TICK_MS = 15_000L
@@ -3149,20 +3101,3 @@ class PlayerController(
         }
     }
 }
-
-/**
- * libVLC's track names, as people read them: "Track 1 - [English]" becomes "English", and
- * "E-AC3 5.1 - [English]" or "Commentary - [English]" puts the language first: "English · E-AC3 5.1".
- * Anything else is left as it is.
- */
-internal fun readableTrackName(raw: String): String {
-    val name = raw.trim()
-    val language = name.substringAfterLast('[', "").substringBefore(']', "").trim()
-    if (language.isEmpty()) return name
-    val rest = name.substringBeforeLast('[').trim().removeSuffix("-").trim()
-    val plain = rest.isEmpty() || TRACK_NUMBER.matches(rest)
-    return if (plain) language else "$language · $rest"
-}
-
-/** libVLC's bare "Track 2" (no description of its own). */
-private val TRACK_NUMBER = Regex("Track \\d+")

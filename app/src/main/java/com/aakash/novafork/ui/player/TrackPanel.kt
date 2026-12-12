@@ -226,7 +226,6 @@ private fun TrackPanelList(
                 PlayerPanel.SPEED -> Column {
                     OptionHeader("Speed")
                     SpeedChips(rate = state.rate, onSelect = actions::setRate)
-                    LoopRow(state = state, onCycle = actions::cycleLoop)
                 }
                 PlayerPanel.ASPECT -> Column {
                     OptionHeader("Aspect ratio")
