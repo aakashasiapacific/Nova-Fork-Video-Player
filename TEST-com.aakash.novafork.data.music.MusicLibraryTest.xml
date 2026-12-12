@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.aakash.novafork.data.music.MusicLibraryTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-12-12T21:00:45.105Z" hostname="runnervm5g69j" time="0.065">
+  <properties/>
+  <testcase name="albumsPlayDiscThenTrackOrder" classname="com.aakash.novafork.data.music.MusicLibraryTest" time="0.017"/>
+  <testcase name="theLibraryIsSortedTheWayApplesIs" classname="com.aakash.novafork.data.music.MusicLibraryTest" time="0.017"/>
+  <testcase name="aCompilationWithoutAlbumArtistIsVariousArtists" classname="com.aakash.novafork.data.music.MusicLibraryTest" time="0.016"/>
+  <testcase name="albumArtIsTheCoverFileElseTheFirstSongsPicture" classname="com.aakash.novafork.data.music.MusicLibraryTest" time="0.015"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>
