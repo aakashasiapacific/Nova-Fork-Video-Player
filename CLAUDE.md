@@ -32,6 +32,8 @@ Context for Claude Code and any other agent working on Nova Fork, the owner's (A
 - His phone: Galaxy S21 FE, Android 16, One UI. He has no PC.
 
 **Working with him.**
+- "Hold" means hold: a timed reminder is not his go-ahead; wait for his word.
+- Ultracode sessions are time-boxed ("Ultracode for 10minutes and then hold"): helpers, check each change, push once, send the link, hold, then list what was built.
 - One agent at a time; helper agents only when he says "Ultracode". Respect his time boxes ("work for 45min and then pause").
 - Once he has picked: "keep building and dont ask me", "All in one go not in batches".
 - Offer ideas as numbered lists; he answers yes or no by number.
@@ -60,9 +62,9 @@ This is the single source of context for anyone, human or AI agent, working on N
 
 **Sources read (12 Dec 2026):** his 125 messages from the Claude Code chat "Nova Fork Fable 5.2" between 26 Oct and 16 Nov; his 57 messages from "Nova Fork Fable 5.1" (6 to 16 Oct); the repo's `HANDOFF.md`, `docs/REDESIGN-IDEAS.md`, `docs/IDEAS-ROUND-4.md`, `docs/ARCHITECTURE.md` and 373 commits on branch `ccr-987fc293-7gnds9` (to build 286, 1 Dec); the earlier feature map; and his saved notes on the project.
 
-**Update, 12 Dec:** the whole end of the Fable 5.2 chat has now been read, his messages and Claude's replies: 16 Nov (the last fine-tuning pass, builds 266–271) and the 1–2 Dec night session (builds 273–286). The chat was idle between those two dates.
+**Update, 12 Dec:** the Fable 5.2 chat is being read word for word, backward from the end, his messages and Claude's replies. Read in full so far: 9 Nov 11:50 UTC to 2 Dec (round 3 building on 9 Nov, the Ultracode sessions of 10 and 12 Nov, the 15–16 Nov fine-tuning pass, and the 1–2 Dec night session). The chat was idle 12–15 Nov and 16 Nov–1 Dec.
 
-**Still not read:** his messages from 16 to 26 Oct, Claude's replies from 16 Oct to 16 Nov, the idea lists he answered by number, and his screenshots. Reaching them means paging back through events that cover about three minutes each, which would take well over a thousand reads. His decisions for 16–26 Oct are recorded build by build in `docs/REDESIGN-IDEAS.md`, which this file uses.
+**Still to read:** everything before 9 Nov 11:50 UTC in the Fable 5.2 chat, which includes Claude's replies from 16 Oct to 9 Nov and his messages from 16 to 26 Oct. Each read covers only one to three minutes of the chat, so this continues with next week's free credit from the exact point saved in `RESUME-fable52-read.md` (project files, `nova-fork` folder). Until then, his decisions for 16–26 Oct come from `docs/REDESIGN-IDEAS.md`.
 
 ## Vision and the bar
 
@@ -202,6 +204,7 @@ Status words: **Confirmed** means he said it works on his phone. **Fixed (untest
 9. **Stale notes** (inferred): `HANDOFF.md` still says the database is version 5 in places. Update it when you next touch the docs.
 10. **What builds 273–286 added** was sent to him on 2 Dec after he asked "what did you implemented ??": 13 items (A–B Repeat, Volume Boost, language track names, episode name in the player, Up Next end time, blue speed pill, Surprise Me, Watchlist and Favorites sort, rounded watched line, Shuffle Albums, Shortest Song, cover-colour glow, Search × and mic crossfade). He hasn't reacted to them yet.
 11. **Round 3's full idea list is lost.** Claude noted on 1 Dec that last round's list text was no longer saved, so a few round 4 ideas may repeat ones he passed on. Check `docs/REDESIGN-IDEAS.md` before offering anything.
+12. **Search field tucking away** (round 3 polish 61, build 262): the field now slides up out of sight as you scroll. That reverses an earlier choice to pin it under the title, and Claude asked him to say if he'd rather keep it fixed. He never answered.
 
 ## Build and test workflow
 
@@ -216,6 +219,9 @@ Status words: **Confirmed** means he said it works on his phone. **Fixed (untest
 - **After every green build:** send him the direct link to the arm64 APK only. \[Stated\]: "I need this one only not the zip", "Only arm".
 - **Download link that works without Claude:** https://github.com/aakashasiapacific/Nova-Fork-Video-Player/raw/apk/NovaFork-latest-arm64-v8a.apk always holds the newest build that passed; a failed build never replaces it. He asked for this on 1 Dec, when his subscription was about to end ("find any way by which i can download the latest apk"). He may need to sign in to GitHub on the phone.
 - **Version:** Preferences › About shows "Version 1.0.\<build>", so he can tell which build he has.
+- **"Hold" means hold.** On 9 Nov he said "hold this task for next 5 hours"; when the timed reminder fired, Claude didn't restart on its own, because a reminder is not his word. Wait for him to say go ("go", "keep working").
+- **Ultracode sessions are short and end on hold:** "Ultracode for 5 minutes" (10 Nov) and "Ultracode for 10minutes and then hold" (12 Nov). Claude ran three helpers, checked each helper's change (one wouldn't have compiled), pushed once, sent the link and held. Afterwards he asked "What did you do in these 10 minutes?", so end with a plain list of what was built.
+- **Round 3 (9 Nov):** his picks from a numbered features and polish list were built across builds 230–265 (for example IPTV channels page, source colour dots, subtitle language per source, filter by source, folder bookmarks, Share Poster Card, focus rings, Home row stagger, Search tiles and grouped results). Items found already built were reported, not rebuilt.
 - **When the library looks wrong:** ask for the diagnostics in Settings › About first.
 - **Never claim a fix works on his phone** until he says so.
 
@@ -262,4 +268,4 @@ Status words: **Confirmed** means he said it works on his phone. **Fixed (untest
 
 ---
 
-**Sources and coverage.** Built on 12 Dec 2026 from his own messages in the Fable 5.1 chat (6–16 Oct) and the Fable 5.2 chat (26 Oct–2 Dec), Claude's replies in the Fable 5.2 chat from 16 Nov to 2 Dec, plus the repo's `HANDOFF.md`, `docs/REDESIGN-IDEAS.md`, `docs/IDEAS-ROUND-4.md`, `docs/ARCHITECTURE.md` and the commit log up to build 286. Not read: his messages from 16–26 Oct, Claude's replies from 16 Oct to 16 Nov, the numbered idea lists he answered by number, and his screenshots. Lines marked inferred came from the repo, not from his words.
+**Sources and coverage.** Built on 12 Dec 2026 from his own messages in the Fable 5.1 chat (6–16 Oct) and the Fable 5.2 chat (26 Oct–2 Dec), Claude's replies in the Fable 5.2 chat from 9 Nov to 2 Dec, plus the repo's `HANDOFF.md`, `docs/REDESIGN-IDEAS.md`, `docs/IDEAS-ROUND-4.md`, `docs/ARCHITECTURE.md` and the commit log up to build 286. Not read yet: his messages from 16–26 Oct, Claude's replies from 16 Oct to 9 Nov, and his screenshots. Lines marked inferred came from the repo, not from his words.
