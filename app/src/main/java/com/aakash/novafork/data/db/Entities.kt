@@ -216,7 +216,33 @@ data class MetadataEntity(
      */
     val collectionId: Int? = null,
     val collectionName: String? = null,
+    /** ISO 639-1 code of the language it was made in ("ko", version 10). Null = unknown. */
+    val originalLanguage: String? = null,
+    /** "tt0133093" (version 10), so a watched list naming titles by IMDb id finds them. */
+    val imdbId: String? = null,
 )
+
+/**
+ * What the user keeps on a movie, show or video (schema version 10): their own rating, a private
+ * note and the language its TMDB details are shown in. Kept apart from [MetadataEntity] and
+ * [VideoEntity], so no refresh, new match or file move loses it. A row with nothing set is deleted.
+ */
+@Entity(tableName = "title_notes")
+data class TitleNoteEntity(
+    /**
+     * [MetadataEntity.key] when the title is matched, else "video:<id>" or "show:<showKey>", as
+     * "Rename in Library" names titles (see com.aakash.novafork.data.TitleNotes).
+     */
+    @PrimaryKey val titleKey: String,
+    /** 1 to 5 stars. */
+    val rating: Int? = null,
+    val note: String? = null,
+    /** "hi-IN"; null = the language in Preferences. TMDB titles only. */
+    val language: String? = null,
+    val updatedAt: Long = 0,
+) {
+    val isEmpty: Boolean get() = rating == null && note.isNullOrBlank() && language.isNullOrBlank()
+}
 
 /**
  * A poster or backdrop the user picked for a movie or show in "Change artwork" (schema version 5).

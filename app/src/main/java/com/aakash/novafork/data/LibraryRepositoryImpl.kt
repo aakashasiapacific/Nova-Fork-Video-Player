@@ -1268,6 +1268,7 @@ class LibraryRepositoryImpl(
                                 matchAttemptAt = now,
                             ),
                         )
+                        savedItems.followTitle(current.metadataKey, metadata.key)
                         // The only episode of a "show" that turns out to be a film: its star goes along.
                         val show = current.showKey
                         if (show != null && videoDao.countPresent(show) == 0) savedItems.move(SavedItems.show(show), SavedItems.video(videoId))
@@ -1339,6 +1340,7 @@ class LibraryRepositoryImpl(
                 )
             }
             savedItems.followShows(targets.map { it.showKey to metadata.key })
+            if (video.kind != VideoKind.EPISODE) savedItems.followTitle(video.metadataKey, metadata.key)
             if (video.kind != VideoKind.EPISODE) savedItems.move(SavedItems.video(video.id), SavedItems.show(metadata.key))
             // Files of this show added later (same parsed title) join it by themselves.
             targets.filter { it.kind == VideoKind.EPISODE }

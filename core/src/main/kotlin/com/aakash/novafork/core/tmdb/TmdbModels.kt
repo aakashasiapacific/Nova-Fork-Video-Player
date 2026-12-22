@@ -67,6 +67,8 @@ data class TmdbMovieDetails(
     val credits: TmdbCredits = TmdbCredits(),
     /** The series of films it belongs to ("Dune Collection"), if TMDB groups it in one. */
     @SerialName("belongs_to_collection") val collection: TmdbCollectionRef? = null,
+    /** ISO 639-1 code of the language it was made in ("ko"). */
+    @SerialName("original_language") val originalLanguage: String? = null,
 ) {
     val year: Int? get() = releaseDate?.take(4)?.toIntOrNull()
 }
@@ -107,9 +109,16 @@ data class TmdbTvDetails(
     /** The title logo in the app's language ([TmdbImages.logo]), picked by [TmdbClient]. */
     @Transient val logoPath: String? = null,
     val credits: TmdbCredits = TmdbCredits(),
+    /** ISO 639-1 code of the language it was made in ("ko"). */
+    @SerialName("original_language") val originalLanguage: String? = null,
+    @SerialName("external_ids") val externalIds: TmdbExternalIds = TmdbExternalIds(),
 ) {
     val year: Int? get() = firstAirDate?.take(4)?.toIntOrNull()
 }
+
+/** A show's ids elsewhere; a movie's IMDb id is in its details. */
+@Serializable
+data class TmdbExternalIds(@SerialName("imdb_id") val imdbId: String? = null)
 
 @Serializable
 data class TmdbEpisode(

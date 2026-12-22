@@ -13,12 +13,15 @@ import com.aakash.novafork.data.ScannedVideo
 import com.aakash.novafork.data.Settings
 import com.aakash.novafork.data.SettingsStore
 import com.aakash.novafork.data.ThemeMode
+import com.aakash.novafork.data.TitleNotes
 import com.aakash.novafork.data.TmdbJson
 import com.aakash.novafork.data.TmdbSearchResult
 import com.aakash.novafork.data.awaitUntil
+import com.aakash.novafork.data.db.ArtworkChoiceEntity
 import com.aakash.novafork.data.db.MatchState
 import com.aakash.novafork.data.db.SourceEntity
 import com.aakash.novafork.data.db.SourceType
+import com.aakash.novafork.data.db.TitleNoteEntity
 import com.aakash.novafork.data.db.VideoEntity
 import com.aakash.novafork.data.db.VideoFavoriteEntity
 import com.aakash.novafork.data.db.WatchlistEntity
@@ -178,6 +181,65 @@ class BackupRestoreTest {
         assertNotNull(b.database.metadataDao().get("movie:${TmdbJson.INCEPTION_ID}"))
         assertEquals(RestoreCounts(), restorer.waiting())
         assertFalse(pendingFile.exists())
+    }
+
+    @Test
+    fun ratingsNotesLanguagesAndPickedArtworkComeAlong() = runBlocking<Unit> {
+        val a = fixture()
+        share(a, DUNE, SEVERANCE_1, CLIP)
+        val clip = TitleNotes.videoKey(a.videoAt(CLIP.uri).id)
+        a.titleNotes.save("movie:603", "", rating = 5, note = "Seen at the Regal")
+        a.titleNotes.save(clip, clip, rating = null, note = "Summer 2019")
+        a.titleNotes.save("show:name:severance", "", rating = 3, note = null)
+        a.database.titleNoteDao().upsert(TitleNoteEntity("tv:1396", language = "hi-IN", updatedAt = 9))
+        a.database.metadataDao().setArtworkChoice(ArtworkChoiceEntity("movie:603", null, "/mine.jpg"))
+        val text = exportText(manager(a), includeSecrets = true)
+
+        val b = fixture()
+        val dao = b.database.titleNoteDao()
+        // Rated here later than the backup: this rating stays, the backup's note fills in.
+        dao.upsert(TitleNoteEntity("movie:603", rating = 2, updatedAt = Long.MAX_VALUE))
+        val restorer = manager(b)
+        val report = restorer.restoreText(text)
+        assertEquals(2, dao.get("movie:603")?.rating)
+        assertEquals("Seen at the Regal", dao.get("movie:603")?.note)
+        assertEquals(3, dao.get("show:name:severance")?.rating)
+        assertEquals("hi-IN", dao.language("tv:1396"))
+        assertEquals("/mine.jpg", b.database.metadataDao().artworkChoices().single().backdropPath)
+
+        // A clip has no title of its own: its note waits for the file.
+        assertEquals(1, report.waiting.saved)
+        val source = requireNotNull(b.database.sourceDao().byId(report.addedSourceIds.single()))
+        b.shares.serve(source.location, CLIP)
+        b.repository.scanSource(source.id)
+        assertEquals("Summer 2019", dao.get(TitleNotes.videoKey(b.videoAt(CLIP.uri).id))?.note)
+        assertEquals(RestoreCounts(videos = 0), restorer.waiting())
+    }
+
+    @Test
+    fun watchProgressOnlyLeavesEverythingElseAlone() = runBlocking<Unit> {
+        val a = fixture()
+        val storeA = newDeviceSettings()
+        storeA.update { it.copy(seekStepSeconds = 30) }
+        share(a, DUNE, CLIP)
+        val dune = a.videoAt(DUNE.uri).id
+        a.repository.savePlayback(dune, 600_000L, 9_000_000L)
+        a.titleNotes.save("movie:603", "", rating = 5, note = "Mine")
+        a.repository.addToPlaylist(a.repository.createPlaylist("Road trip"), listOf(dune))
+        val text = exportText(manager(a, storeA), includeSecrets = true)
+
+        val storeB = newDeviceSettings()
+        val b = fixture()
+        val report = manager(b, storeB).let { it.restore(it.read(text.byteInputStream()), progressOnly = true) }
+        assertEquals(0, report.settings)
+        assertEquals(RestoreCounts(videos = 1), report.waiting)
+        assertEquals(Settings().seekStepSeconds, storeB.settings.value.seekStepSeconds)
+        assertTrue(b.database.sourceDao().all().isEmpty())
+        assertTrue(b.repository.observePlaylists().first().isEmpty())
+        assertTrue(b.database.titleNoteDao().all().isEmpty())
+
+        share(b, DUNE, CLIP)
+        assertEquals(600_000L, b.videoAt(DUNE.uri).positionMs)
     }
 
     @Test

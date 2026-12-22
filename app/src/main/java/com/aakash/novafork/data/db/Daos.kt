@@ -487,6 +487,10 @@ interface MetadataDao {
     @Query("UPDATE metadata SET castNames = '' WHERE `key` = :key AND castNames IS NULL")
     suspend fun markDetailsChecked(key: String)
 
+    /** Its videos point at a missing row then, which the next metadata pass fetches again, episodes included. */
+    @Query("DELETE FROM metadata WHERE `key` = :key")
+    suspend fun delete(key: String)
+
     @Query("SELECT * FROM artwork_choices")
     fun observeArtworkChoices(): Flow<List<ArtworkChoiceEntity>>
 
@@ -498,6 +502,27 @@ interface MetadataDao {
 
     @Query("DELETE FROM artwork_choices WHERE metadataKey = :metadataKey")
     suspend fun clearArtworkChoice(metadataKey: String)
+}
+
+@Dao
+interface TitleNoteDao {
+    @Query("SELECT * FROM title_notes")
+    fun observeAll(): Flow<List<TitleNoteEntity>>
+
+    @Query("SELECT * FROM title_notes")
+    suspend fun all(): List<TitleNoteEntity>
+
+    @Query("SELECT * FROM title_notes WHERE titleKey = :titleKey")
+    suspend fun get(titleKey: String): TitleNoteEntity?
+
+    @Query("SELECT language FROM title_notes WHERE titleKey = :titleKey")
+    suspend fun language(titleKey: String): String?
+
+    @Upsert
+    suspend fun upsert(note: TitleNoteEntity)
+
+    @Query("DELETE FROM title_notes WHERE titleKey = :titleKey")
+    suspend fun delete(titleKey: String)
 }
 
 @Dao

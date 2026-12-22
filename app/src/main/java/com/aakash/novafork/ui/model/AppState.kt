@@ -193,6 +193,19 @@ sealed interface DialogUi {
         val error: String? = null,
     ) : DialogUi
 
+    /** The sheet with the user's own stars and private note for a title. */
+    data class TitleNote(val title: String, val personal: TitlePersonalUi) : DialogUi
+
+    /** The sheet to pick the language of one title's details; [working] while TMDB is asked. */
+    data class TitleLanguage(
+        val title: String,
+        val personal: TitlePersonalUi,
+        /** The language in Preferences, what "Same as Preferences" means. */
+        val general: String,
+        val working: Boolean = false,
+        val error: String? = null,
+    ) : DialogUi
+
     /** "Add Network Source": picks the kind of server (SMB, FTP, SFTP, NFS, WebDAV, DLNA/UPnP, Jellyfin, Emby, Plex). */
     data object AddSource : DialogUi
 
@@ -412,6 +425,15 @@ interface AppActions {
 
     /** Back to TMDB's own poster and backdrop for [metadataKey]. */
     fun resetArtwork(metadataKey: String) {}
+
+    /** Saves the user's own stars (1 to 5, null = none) and private note for a title. */
+    fun saveTitleNote(personal: TitlePersonalUi, rating: Int?, note: String) {}
+
+    /** Shows one title's details in [language] ("hi-IN"; null = as in Preferences), fetching them from TMDB. */
+    fun setTitleLanguage(personal: TitlePersonalUi, language: String?) {}
+
+    /** Opens the language sheet for a title. */
+    fun chooseTitleLanguage(title: String, personal: TitlePersonalUi) {}
 
     /** The hero's "+": adds the item ([HeroUi.itemKey]) to the watchlist, or takes it off. */
     fun toggleWatchlist(itemKey: String) {}

@@ -647,6 +647,7 @@ object UiMappers {
             isMatched = meta != null,
             starring = meta?.castNames.nonBlank(),
             directedBy = meta?.directors.nonBlank(),
+            originalLanguage = languageName(meta?.originalLanguage),
             lastWatched = video.lastPlayedAt?.let { watchedLabel(it) },
             // An episode's page leaves it to its show's page.
             moreLikeThis = if (isMovie) moreLikeThis(index, meta, item.title) else emptyList(),
@@ -753,6 +754,7 @@ object UiMappers {
             moreLikeThis = moreLikeThis(index, show.meta, show.title),
             titleKey = show.titleKey,
             titleCustomised = show.titleCustomised,
+            originalLanguage = languageName(show.meta?.originalLanguage),
         )
     }
 

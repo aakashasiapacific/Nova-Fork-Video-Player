@@ -51,6 +51,7 @@ import com.aakash.novafork.ui.common.FolderBookmarks
 import com.aakash.novafork.ui.model.AppActions
 import com.aakash.novafork.ui.model.AppUiState
 import com.aakash.novafork.ui.model.BackupUi
+import com.aakash.novafork.ui.model.TitlePersonalUi
 import com.aakash.novafork.ui.model.VideoCardUi
 import com.aakash.novafork.ui.model.HomeUi
 import com.aakash.novafork.ui.model.UpcomingUi
@@ -352,8 +353,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app), AppActions {
         library.scanState,
         settingsStore.settings,
         local,
-        // The last input only makes the page rebuild when a rating or air date arrives (see TitleExtras).
-        combine(playlists, musicLibrary, watchlist, videoFavorites, graph.titleExtras.changes) { lists, music, saved, starred, _ ->
+        // The last input only makes the page rebuild when a rating or air date arrives (see TitleExtras)
+        // or the user rates a title or writes a note (see TitleNotes).
+        combine(playlists, musicLibrary, watchlist, videoFavorites, combine(graph.titleExtras.changes, graph.titleNotes.notes, ::Pair)) { lists, music, saved, starred, _ ->
             Saved(lists, music, saved, starred)
         },
     ) { index, scan, settings, user, extra ->
@@ -526,8 +528,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app), AppActions {
             },
             browse = browse,
             browseDir = (route as? Route.BrowseDir)?.let { browseDirFor(index, it, user.listings, scan) },
-            videoDetails = videoId?.let { withStreamBadges(index, it, withAgeRating(index, it, UiMappers.videoDetails(index, it))) },
-            showDetails = showKey?.let { withShowExtras(index, it, UiMappers.showDetails(index, it)) },
+            videoDetails = videoId?.let { withStreamBadges(index, it, withAgeRating(index, it, UiMappers.videoDetails(index, it)))?.withPersonal(index, graph.titleNotes.notes.value) },
+            showDetails = showKey?.let { withShowExtras(index, it, UiMappers.showDetails(index, it))?.withPersonal(graph.titleNotes.notes.value, index) },
             previewKey = previewKey,
             history = if (route == Route.History) UiMappers.history(index, user.historyHidden) else emptyList(),
             upcoming = if (route == Route.Upcoming) upcomingOf(index) else emptyList(),
@@ -955,7 +957,48 @@ class MainViewModel(app: Application) : AndroidViewModel(app), AppActions {
         launchSafely("Couldn't change the artwork") {
             graph.database.metadataDao().clearArtworkChoice(metadataKey)
             dismissDialog()
-            showMessage("Back to TMDB's artwork")
+        }
+    }
+
+    override fun saveTitleNote(personal: TitlePersonalUi, rating: Int?, note: String) {
+        // In the app's scope: the last save comes as the sheet, and maybe the app, goes. On the main
+        // thread, so two saves in a row are written in that order.
+        graph.appScope.launch(Dispatchers.Main.immediate) {
+            try {
+                graph.titleNotes.save(personal.key, personal.fallbackKey, rating, note)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(TAG, "Saving a note failed", e)
+                showMessage("Couldn't save your note")
+            }
+        }
+    }
+
+    override fun chooseTitleLanguage(title: String, personal: TitlePersonalUi) {
+        showDialog(DialogUi.TitleLanguage(title, personal, general = settingsStore.settings.value.tmdbLanguage))
+    }
+
+    override fun setTitleLanguage(personal: TitlePersonalUi, language: String?) {
+        fun update(change: (DialogUi.TitleLanguage) -> DialogUi?) = local.update { state ->
+            val shown = state.dialog as? DialogUi.TitleLanguage
+            if (shown == null || shown.personal.key != personal.key) state else state.copy(dialog = change(shown))
+        }
+        if (language == personal.language) {
+            update { null }
+            return
+        }
+        update { it.copy(working = true, error = null) }
+        viewModelScope.launch {
+            try {
+                graph.titleNotes.setLanguage(personal.key, personal.fallbackKey, language)
+                update { null }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(TAG, "Changing a title's language failed", e)
+                update { it.copy(working = false, error = tmdbErrorText(e)) }
+            }
         }
     }
 

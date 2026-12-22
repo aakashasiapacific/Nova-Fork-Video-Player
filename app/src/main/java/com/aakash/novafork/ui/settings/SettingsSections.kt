@@ -87,7 +87,7 @@ internal fun sectionSummary(section: SettingsSection, state: SettingsUi): String
             ).joinToString(" · ").ifEmpty { if (settings.scanDeviceStorage) "Device storage" else "No sources" }
         }
         SettingsSection.ARTWORK -> {
-            val language = TmdbLanguages.firstOrNull { it.value == settings.tmdbLanguage }?.label ?: settings.tmdbLanguage
+            val language = DetailsLanguages.firstOrNull { it.value == settings.tmdbLanguage }?.label ?: settings.tmdbLanguage
             val key = when (state.keyStatus) {
                 KeyStatus.VALID -> "Key working"
                 KeyStatus.INVALID -> "Key not accepted"
@@ -334,7 +334,8 @@ private fun SourceRow(shape: Shape, source: SourceUi, onEdit: (() -> Unit)?, onR
 
 // Artwork & metadata
 
-private val TmdbLanguages = listOf(
+/** The languages offered for details from TMDB, for all titles here and for one on its page. */
+internal val DetailsLanguages = listOf(
     Option("en-US", "English (US)"),
     Option("en-GB", "English (UK)"),
     Option("hi-IN", "Hindi"),
@@ -371,7 +372,7 @@ private fun artworkGroups(state: SettingsUi, actions: AppActions): List<Settings
             key = "tmdb-options",
             title = null,
             rows = listOf(
-                choiceRow("tmdb-language", R.drawable.ic_language, "Language", TmdbLanguages, settings.tmdbLanguage) { language ->
+                choiceRow("tmdb-language", R.drawable.ic_language, "Language", DetailsLanguages, settings.tmdbLanguage) { language ->
                     actions.updateSettings { it.copy(tmdbLanguage = language) }
                 },
                 choiceRow("tmdb-host", R.drawable.ic_dns, "Server", TmdbHost.entries.map { Option(it, it.label) }, settings.tmdbHost) { host ->

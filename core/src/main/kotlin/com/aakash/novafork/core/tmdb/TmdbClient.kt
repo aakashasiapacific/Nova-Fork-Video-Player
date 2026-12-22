@@ -56,6 +56,11 @@ class TmdbClient(
     /** At most this many requests start in any [rateLimitWindowMs]; 0 turns the limit off. */
     rateLimitRequests: Int = RATE_LIMIT_REQUESTS,
     rateLimitWindowMs: Long = RATE_LIMIT_WINDOW_MS,
+    /**
+     * The language the user chose for one title's details, by its library key ("movie:603",
+     * "tv:1396"); null = [language]. Asked for every movie, show and season fetched.
+     */
+    private val titleLanguage: suspend (key: String) -> String? = { null },
 ) {
     private val rateLimiter = TmdbRateLimiter(rateLimitRequests, rateLimitWindowMs)
 
@@ -76,11 +81,16 @@ class TmdbClient(
     suspend fun searchTv(query: String, year: Int? = null): List<TmdbTvSummary> = searchTvHits(query, year).map { it.summary }
 
     /** With its images (textless and English posters and backdrops) and credits, in one request. */
-    suspend fun movie(id: Int): TmdbMovieDetails =
-        get("movie/$id", detailParams(), TmdbMovieDetails.serializer()).let { it.copy(logoPath = it.images.logo(logoLanguage())) }
+    suspend fun movie(id: Int, language: String? = null): TmdbMovieDetails {
+        val used = languageOf("movie:$id", language)
+        return get("movie/$id", detailParams(used), TmdbMovieDetails.serializer()).let { it.copy(logoPath = it.images.logo(baseOf(used))) }
+    }
 
-    suspend fun tv(id: Int): TmdbTvDetails =
-        get("tv/$id", detailParams(), TmdbTvDetails.serializer()).let { it.copy(logoPath = it.images.logo(logoLanguage())) }
+    /** Like [movie]; [language] (here and there) overrides both the title's own language and the app's. */
+    suspend fun tv(id: Int, language: String? = null): TmdbTvDetails {
+        val used = languageOf("tv:$id", language)
+        return get("tv/$id", detailParams(used, "external_ids"), TmdbTvDetails.serializer()).let { it.copy(logoPath = it.images.logo(baseOf(used))) }
+    }
 
     /** The age rating of a movie ("PG-13") for [country], else the US one; null when TMDB has none. */
     suspend fun movieCertification(id: Int, country: String): String? =
@@ -116,26 +126,31 @@ class TmdbClient(
         return get(path, listOf("language" to language()), TmdbCastCredits.serializer()).topCast()
     }
 
-    private fun logoLanguage(): String = language().substringBefore('-').lowercase()
+    private fun logoLanguage(): String = baseOf(language())
+
+    /** "hi-IN" → "hi", as TMDB names an image's language. */
+    private fun baseOf(language: String): String = language.substringBefore('-').lowercase()
+
+    private suspend fun languageOf(key: String, override: String?): String =
+        override?.takeIf { it.isNotBlank() } ?: titleLanguage(key)?.takeIf { it.isNotBlank() } ?: language()
 
     /** Every poster and backdrop TMDB has for a title, for "Change artwork" (any language). */
     suspend fun images(type: String, id: Int): TmdbImages =
         get("$type/$id/images", emptyList(), TmdbImages.serializer())
 
-    private fun detailParams(): List<Pair<String, String?>> {
-        val language = language()
-        val lang = logoLanguage()
+    private fun detailParams(language: String, vararg more: String): List<Pair<String, String?>> {
+        val lang = baseOf(language)
         // "null" = images without text (textless key art), for the tall Home hero.
         val imageLanguages = listOf("null", lang, "en").distinct().joinToString(",")
         return listOf(
             "language" to language,
-            "append_to_response" to "images,credits",
+            "append_to_response" to (listOf("images", "credits") + more).joinToString(","),
             "include_image_language" to imageLanguages,
         )
     }
 
-    suspend fun season(tvId: Int, seasonNumber: Int): TmdbSeasonDetails =
-        get("tv/$tvId/season/$seasonNumber", listOf("language" to language()), TmdbSeasonDetails.serializer())
+    suspend fun season(tvId: Int, seasonNumber: Int, language: String? = null): TmdbSeasonDetails =
+        get("tv/$tvId/season/$seasonNumber", listOf("language" to languageOf("tv:$tvId", language)), TmdbSeasonDetails.serializer())
 
     /**
      * Search + [com.aakash.novafork.core.match.TitleMatcher.best] + details for a parsed movie.
