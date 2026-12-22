@@ -3,9 +3,11 @@ package com.aakash.novafork.ui
 import android.app.Application
 import android.content.ContentResolver
 import android.net.Uri
+import android.os.Bundle
 import android.text.format.DateFormat
 import android.util.Log
 import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import com.aakash.novafork.BuildConfig
 import com.aakash.novafork.CrashReporter
@@ -138,7 +140,7 @@ data class QueueStart(val videoIds: List<Long>, val startIndex: Int, val shuffle
  * every [AppActions] that needs no Activity. MainActivity adds the rest (player, pickers,
  * permission prompts) on top.
  */
-class MainViewModel(app: Application) : AndroidViewModel(app), AppActions {
+class MainViewModel(app: Application, private val savedState: SavedStateHandle) : AndroidViewModel(app), AppActions {
     private val graph = NovaApp.graph(app)
     private val library = graph.library
     private val settingsStore = graph.settings
@@ -186,6 +188,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app), AppActions {
         hiddenPrefs.getStringSet(KEY_HIDDEN_VIDEOS, null).orEmpty().mapNotNull { it.toLongOrNull() }.toSet(),
     )
 
+    /** What [keepPages] saved before Android closed the app behind another one; null on a fresh start. */
+    private val savedPages: Bundle? = savedState.get<Any>(KEY_PAGES) as? Bundle
+
     private val local = MutableStateFlow(
         LocalState(
             permission = currentPermission(),
@@ -195,12 +200,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app), AppActions {
             historyHidden = readHistoryHidden(),
             homeHidden = homePrefs.getStringSet(HOME_HIDDEN_KEY, null).orEmpty().toSet(),
             homePinned = homePrefs.getString(HOME_PINNED_KEY, null),
-            // Preferences › Appearance › Open On: the tab the app starts on.
-            backStack = when (settingsStore.settings.value.startTab) {
+            // The page it was on when Android closed it, else Preferences › Appearance › Open On.
+            backStack = SavedPages.decode(savedPages?.getStringArrayList(KEY_STACK)) ?: when (settingsStore.settings.value.startTab) {
                 "AUDIO" -> listOf(Route.Home, Route.Audio)
                 "SEARCH" -> listOf(Route.Home, Route.Search)
                 else -> listOf(Route.Home)
             },
+            filter = savedPages?.getString(KEY_FILTER)?.let { name -> LibraryFilter.entries.firstOrNull { it.name == name } } ?: LibraryFilter.ALL,
+            sort = savedPages?.getString(KEY_SORT)?.let { name -> LibrarySort.entries.firstOrNull { it.name == name } } ?: LibrarySort.RECENT,
+            query = savedPages?.getString(KEY_QUERY).orEmpty(),
         ),
     )
 
@@ -421,13 +429,34 @@ class MainViewModel(app: Application) : AndroidViewModel(app), AppActions {
     val state: StateFlow<AppUiState> = screens.asStateFlow()
 
     private fun initialState(): AppUiState {
-        val settings = SettingsUi(settings = settingsStore.settings.value)
+        val user = local.value
         val cached = HomeSnapshot.read(getApplication<Application>().filesDir)
-        return if (cached != null) {
-            AppUiState(libraryLoaded = true, home = cached, settings = settings)
-        } else {
-            AppUiState(settings = settings)
+        // Any other page waits for the library (the launch screen stays up until then).
+        val ready = cached != null && when (user.backStack.last()) {
+            Route.Home, Route.Audio, Route.ContinueWatching, Route.UpNext -> true
+            else -> false
         }
+        return AppUiState(
+            libraryLoaded = ready,
+            home = cached ?: HomeUi(),
+            search = SearchUi(query = user.query),
+            settings = SettingsUi(settings = settingsStore.settings.value),
+        ).withStack(user.backStack)
+    }
+
+    /** Has Android save the open pages with the rest of the app, for when it closes it to free memory. */
+    private fun keepPages() {
+        savedState.setSavedStateProvider(KEY_PAGES) {
+            val user = local.value
+            Bundle().apply {
+                putStringArrayList(KEY_STACK, SavedPages.encode(user.backStack))
+                putString(KEY_FILTER, user.filter.name)
+                putString(KEY_SORT, user.sort.name)
+                putString(KEY_QUERY, user.query)
+            }
+        }
+        // A channel list is read from its address, not from the library.
+        (local.value.backStack.lastOrNull { it is Route.Channels } as? Route.Channels)?.let { loadChannels(it.url) }
     }
 
     /** Builds [state] from [inputs], one at a time and always from the newest, for as long as the view model lives. */
@@ -540,6 +569,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app), AppActions {
     private var restoreCandidate: NovaBackup? = null
 
     init {
+        keepPages()
         viewModelScope.launch(Dispatchers.Default) { buildScreens() }
         launchSafely("Couldn't scan the library") { library.refreshAll() }
         // Weekly automatic backup: on start, if the last one is a week old, write one quietly.
@@ -950,8 +980,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app), AppActions {
 
     /** Opens an IPTV list's page and reads its channels. */
     fun openChannelList(url: String) {
-        local.update { it.copy(channels = ChannelsUi(url)) }
+        loadChannels(url)
         navigate(Route.Channels(url))
+    }
+
+    private fun loadChannels(url: String) {
+        local.update { it.copy(channels = ChannelsUi(url)) }
         viewModelScope.launch {
             val result = try {
                 val list = withContext(Dispatchers.IO) { com.aakash.novafork.data.IptvPlaylist.load(url) }
@@ -2335,6 +2369,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app), AppActions {
         const val SEEN_DOTS_PREFS = "seen_new_dots"
         const val SEEN_DOTS_KEY = "ids"
         const val LYRICS_REINDEX_MS = 1_000L
+
+        const val KEY_PAGES = "nova_pages"
+        const val KEY_STACK = "stack"
+        const val KEY_FILTER = "filter"
+        const val KEY_SORT = "sort"
+        const val KEY_QUERY = "query"
 
         const val KEY_RECENT_SEARCHES = "recent"
         const val KEY_HIDDEN_VIDEOS = "videos"
