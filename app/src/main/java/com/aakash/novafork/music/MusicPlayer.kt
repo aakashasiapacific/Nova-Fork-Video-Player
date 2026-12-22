@@ -485,11 +485,20 @@ class MusicPlayer(
     }
 
     fun seekTo(positionMs: Long) {
-        val player = mediaPlayer ?: return
+        val target = positionMs.coerceIn(0L, _state.value.durationMs.takeIf { it > 0 } ?: Long.MAX_VALUE)
+        val player = mediaPlayer
+        if (player == null) {
+            // A restored song that hasn't played yet: it starts from there.
+            val id = _state.value.nowPlaying?.songId ?: return
+            pendingSeekMs = target
+            if (target == 0L) resumePrefs.edit().remove(LONG_AUDIO_KEY + id).apply()
+            _state.update { it.copy(positionMs = target) }
+            saveResume()
+            return
+        }
         if (!player.isSeekable) return
         // Back from the last seconds: the song coming in goes again; it starts over nearer the end.
         cancelCrossfade()
-        val target = positionMs.coerceIn(0L, _state.value.durationMs.takeIf { it > 0 } ?: Long.MAX_VALUE)
         player.setTime(target)
         _state.update { it.copy(positionMs = target) }
     }
