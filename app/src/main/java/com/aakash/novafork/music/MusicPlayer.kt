@@ -168,6 +168,8 @@ class MusicPlayer(
         appContext,
         object : PlaybackAudio.Listener {
             override fun onFocusLost(transient: Boolean) {
+                // Something else plays for good (a video): headphones coming back are for that.
+                if (!transient) pausedByUnplugAt = 0L
                 val player = mediaPlayer ?: return
                 if (!player.isPlaying) return
                 pausedByFocusLoss = transient
@@ -187,8 +189,10 @@ class MusicPlayer(
             }
 
             override fun onBecomingNoisy() {
-                pausedByUnplugAt = SystemClock.elapsedRealtime()
+                // Android also says so to an app that is paused but still holds audio focus.
+                val wasPlaying = mediaPlayer?.isPlaying == true
                 pause()
+                if (wasPlaying) pausedByUnplugAt = SystemClock.elapsedRealtime()
             }
         },
         contentType = AudioAttributes.CONTENT_TYPE_MUSIC,
@@ -304,6 +308,7 @@ class MusicPlayer(
 
     fun play() {
         if (!hasContent) return
+        pausedByUnplugAt = 0L
         if (loading) {
             // Paused while the song was loading, and now played after all: it starts once loaded.
             holdNextStart = false
@@ -330,6 +335,7 @@ class MusicPlayer(
 
     fun pause() {
         pausedByFocusLoss = false
+        pausedByUnplugAt = 0L
         // A song that failed is no longer skipped, and one still loading waits (see startCurrent).
         skipJob?.cancel()
         _state.update { it.copy(playRequested = false) }
@@ -533,6 +539,7 @@ class MusicPlayer(
 
     private fun startCurrent() {
         val songId = queue.currentId ?: return close()
+        pausedByUnplugAt = 0L
         cancelCrossfade()
         // Its open may be under way: a media it finishes is still taken below when it is this song.
         preloadJob?.cancel()
