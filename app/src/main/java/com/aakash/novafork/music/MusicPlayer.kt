@@ -180,10 +180,14 @@ class MusicPlayer(
             override fun onFocusLost(transient: Boolean) {
                 // Something else plays for good (a video): headphones coming back are for that.
                 if (!transient) pausedByUnplugAt = 0L
-                val player = mediaPlayer ?: return
-                if (!player.isPlaying) return
+                // Loading, or about to skip a song that failed, is as good as playing: what starts
+                // later must not play over the call.
+                if (mediaPlayer?.isPlaying != true && !_state.value.playRequested) return
                 pausedByFocusLoss = transient
-                if (!transient) _state.update { it.copy(playRequested = false) }
+                if (!transient) {
+                    skipJob?.cancel()
+                    _state.update { it.copy(playRequested = false) }
+                }
                 // With a crossfade under way the song coming in goes too, or it would play on alone.
                 silence()
             }
@@ -191,6 +195,8 @@ class MusicPlayer(
             override fun onFocusRegained() {
                 if (!pausedByFocusLoss) return
                 pausedByFocusLoss = false
+                // Still loading, or about to skip a song that failed: that goes on by itself.
+                if (loading || skipJob?.isActive == true) return
                 mediaPlayer?.play()
             }
 
@@ -369,6 +375,7 @@ class MusicPlayer(
         if (loading) {
             // Paused while the song was loading, and now played after all: it starts once loaded.
             holdNextStart = false
+            pausedByFocusLoss = false
             _state.update { it.copy(playRequested = true) }
             MusicService.start(appContext)
             return
@@ -614,6 +621,8 @@ class MusicPlayer(
     private fun startCurrent() {
         val songId = queue.currentId ?: return close()
         pausedByUnplugAt = 0L
+        // From here on it is about this song: a call that comes in while it loads.
+        pausedByFocusLoss = false
         cancelCrossfade()
         // Its open may be under way: a media it finishes is still taken below when it is this song.
         preloadJob?.cancel()
@@ -641,10 +650,8 @@ class MusicPlayer(
                 return@launch
             }
             // Audiobooks, podcasts and other long files pick up where they were left (20 minutes or more).
-            val length = song.durationMs ?: 0L
-            if (pendingSeekMs == 0L && length >= LONG_AUDIO_MS) {
-                val kept = resumePrefs.getLong(LONG_AUDIO_KEY + song.id, 0L)
-                if (kept > 0L && kept < length - LONG_AUDIO_END_MS) pendingSeekMs = kept
+            if (pendingSeekMs == 0L) {
+                pendingSeekMs = LongAudio.resumeAt(resumePrefs.getLong(LONG_AUDIO_KEY + song.id, 0L), song.durationMs)
             }
             _state.update {
                 it.copy(
@@ -688,10 +695,13 @@ class MusicPlayer(
             opened.media.release()
             descriptor.closeQuietly()
             descriptor = opened.descriptor
-            pausedByFocusLoss = false
             if (holdNextStart || !_state.value.playRequested) {
                 holdNextStart = false
+                pausedByFocusLoss = false
                 _state.update { it.copy(playRequested = false, isBuffering = false) }
+            } else if (pausedByFocusLoss) {
+                // Starts once the call is over (see onFocusRegained).
+                _state.update { it.copy(isBuffering = false) }
             } else {
                 audio.requestFocus()
                 audio.registerNoisyReceiver()
@@ -741,8 +751,8 @@ class MusicPlayer(
         when (event.type) {
             MediaPlayer.Event.Playing -> {
                 _state.update { it.copy(isPlaying = true, isBuffering = false, error = null) }
-                // Paused after it was asked to play but before it did.
-                if (!_state.value.playRequested) silence()
+                // Paused, or a call came in, after it was asked to play but before it did.
+                if (!_state.value.playRequested || pausedByFocusLoss) silence()
                 // A restored song picks up where it was left.
                 if (pendingSeekMs > 0L) {
                     mediaPlayer?.setTime(pendingSeekMs)
@@ -939,6 +949,7 @@ class MusicPlayer(
         skipJob?.cancel()
         skipJob = scope.launch {
             delay(SKIP_AFTER_ERROR_MS)
+            while (pausedByFocusLoss) delay(FOCUS_CHECK_MS)
             if (queue.currentId == (failedId ?: queue.currentId)) moveTo(next)
         }
     }
@@ -953,11 +964,11 @@ class MusicPlayer(
     private fun rememberLongAudio(positionMs: Long) {
         val state = _state.value
         val id = state.nowPlaying?.songId ?: return
-        if (state.durationMs < LONG_AUDIO_MS) return
+        if (state.durationMs < LongAudio.MIN_MS) return
         val now = System.currentTimeMillis()
         if (now - longAudioSavedAt < LONG_AUDIO_SAVE_MS) return
         longAudioSavedAt = now
-        val keep = if (positionMs > state.durationMs - LONG_AUDIO_END_MS) 0L else positionMs
+        val keep = if (positionMs > state.durationMs - LongAudio.END_MS) 0L else positionMs
         resumePrefs.edit().putLong(LONG_AUDIO_KEY + id, keep).apply()
     }
 
@@ -1197,6 +1208,7 @@ class MusicPlayer(
         /** How long before a song ends the next one is opened, without a crossfade. */
         const val PRELOAD_BEFORE_END_MS = 8_000L
         const val SKIP_AFTER_ERROR_MS = 1_500L
+        const val FOCUS_CHECK_MS = 500L
         const val SAVE_EVERY_MS = 5_000L
         const val UP_NEXT_LIMIT = 50
 
@@ -1210,8 +1222,6 @@ class MusicPlayer(
         const val KEY_POSITION = "position"
         const val KEY_POSITION_MS = "positionMs"
         const val LONG_AUDIO_KEY = "long:"
-        const val LONG_AUDIO_MS = 20 * 60_000L
-        const val LONG_AUDIO_END_MS = 30_000L
         const val LONG_AUDIO_SAVE_MS = 5_000L
         const val KEY_REPEAT = "repeat"
     }

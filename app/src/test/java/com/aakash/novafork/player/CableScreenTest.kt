@@ -61,6 +61,19 @@ class CableScreenTest {
         screen.stop()
     }
 
+    @Test
+    fun aTvPluggedInBeforeTheVideoIsOpenedGetsIt() {
+        plugIn()
+        // As in onStart: the window is not attached to a screen before onResume.
+        val starting = Robolectric.buildActivity(Activity::class.java).create().start()
+        var shown: VLCVideoLayout? = null
+        val cable = CableScreen(starting.get()) { shown = it }
+        cable.start()
+        assertNotNull(shown)
+        cable.stop()
+        starting.stop().destroy()
+    }
+
     private companion object {
         /** Display.TYPE_EXTERNAL, which apps can't name. */
         const val EXTERNAL = 2

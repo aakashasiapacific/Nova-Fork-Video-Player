@@ -718,6 +718,8 @@ class PlayerController(
             mediaPlayer.stop()
             dropStaleEvents()
         }
+        // Closed while the sleep timer faded it out: the next video is not to start quiet and dark.
+        if (_state.value.sleepDim > 0f) mediaPlayer.setVolume(FULL_VOLUME)
         // The session is over, and with it the cast: the device goes back to idle.
         dropCastTarget()
         descriptor.closeQuietly()
@@ -744,6 +746,7 @@ class PlayerController(
                 queueIndex = 0,
                 feedback = null,
                 sleepTimer = null,
+                sleepDim = 0f,
             )
         }
         sleepAtEnd = false
@@ -1550,7 +1553,9 @@ class PlayerController(
         if (_state.value.error != null && request != null) {
             // Retry, continuing where it stopped when it had started.
             val position = _position.value.takeIf { playbackStarted && it > 0 }
-            openSession(request.copy(startPositionMs = position ?: request.startPositionMs), carry = null)
+            // With the tracks, subtitle files and timing chosen for it; before it was read, there are none.
+            val carry = if (nowPlaying == null) carried else carriedChoices()
+            openSession(request.copy(startPositionMs = position ?: request.startPositionMs), carry)
             return
         }
         if (ended) {
@@ -2262,6 +2267,13 @@ class PlayerController(
             refreshChapters()
             if (audioChoicePending) applyAudioChoice()
             trySetupSubtitles()
+        } else if (!isCasting) {
+            // Earbuds taken out (or put in) while it was paused: the delay of what plays now.
+            val audioDelayMs = audioDelays.get(audioDelays.currentOutput())
+            if (audioDelayMs != _state.value.audioDelayMs) {
+                mediaPlayer.setAudioDelay(audioDelayMs * 1_000)
+                _state.update { it.copy(audioDelayMs = audioDelayMs) }
+            }
         }
         when {
             unwanted -> {
@@ -3190,7 +3202,7 @@ class PlayerController(
                 startOver = startAtMs <= 0L,
                 startPositionMs = startAtMs.takeIf { it > 0 },
             ),
-            carry = null,
+            carriedChoices(),
         )
     }
 
