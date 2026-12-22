@@ -97,6 +97,7 @@ About 500 features are built across 286 builds; he picks new ones from numbered 
 - **Home and title pages:** big hero (up to three new titles, then what is under way), Continue Watching, Up Next, Watchlist, cast, Starring and Director, trailers, Share Poster Card, 4K and quality badges, Surprise Me (random unwatched movie).
 - **Player:** libVLC; silent resume at the exact second; chapters, Skip Intro and Credits (manual), frame preview while scrubbing, fine speed slider, subtitle styling and per-source language, software decoding per video, deinterlace, keyboard shortcuts, Capture, pinch fit or fill, Car Mode, sleep timer, Netflix-style pause screen.
 - **Music:** Apple Music-style library, Now Playing as a real sheet with a flying cover, synced lyrics (.lrc, optional LRCLIB), crossfade and gapless, equaliser, smart shuffle, Shuffle Albums, Shortest Song filter, sleep timer, Resume on Headphones, ReplayGain.
+- **22 December, his 46 picks:** `docs/ROUND-5-PICKS.md` says which are built, with the commit. He said "build all of them, keep both search additions", then "keep working and dont ask me".
 - **System:** widgets (also on the lock screen), Quick Settings tile, Wake-on-LAN, Wi-Fi server discovery, continue from another device (Jellyfin, Emby, Plex), fingerprint lock for hidden videos, crash reporter, diagnostics.
 
 
@@ -146,6 +147,9 @@ About 500 features are built across 286 builds; he picks new ones from numbered 
 - **Code conventions:** no wildcard imports; no `!!` on data from disk or network; always rethrow `CancellationException`; strings inline in English; contract files keep their public API.
 - **Heavy work off the main thread.** Stopping libVLC on the main thread caused the tab stutter; the app must feel "ultra fast and snappy".
 - **Online extras are opt-in** (lyrics from LRCLIB or Deezer, TMDB matching). The app must work offline from the phone's own files.
+- **Online radio and podcasts:** station names are looked up in radio-browser.info (free, no key), and only what is typed is sent. Station, podcast and stream links that hold a password or token stay out of a backup made without passwords.
+- **Own subtitle font:** libVLC on Android draws plain subtitles only in system fonts, so .srt and .vtt files are handed to it as .ass (`core/subs/OwnFontSubtitles.kt`). The font file is not in backups.
+- **Tablet show page follows "Title page header"** \[Inferred\]: as the tablet movie page does, so a poster shows only with "Poster and Backdrop". Not his words; tell him.
 - **No paid API keys or paid servers** \[Decided\]: listed among the ruled-out things when round 4 was drawn up (1 Dec).
 - **No effects that cost battery or stability:** no tilt sensors, no heavy blur libraries.
 
