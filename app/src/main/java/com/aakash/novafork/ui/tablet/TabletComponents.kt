@@ -88,6 +88,7 @@ import com.aakash.novafork.ui.common.ProgressStrip
 import com.aakash.novafork.ui.common.SourceDot
 import com.aakash.novafork.ui.common.WatchedBadge
 import com.aakash.novafork.ui.common.WatchedMark
+import com.aakash.novafork.ui.common.rightClick
 import com.aakash.novafork.ui.theme.Spacing
 import com.aakash.novafork.ui.common.bottomScrim
 import com.aakash.novafork.ui.common.iosOverscroll
@@ -317,6 +318,7 @@ internal fun TabletPosterCard(
                 scaleX = scale
                 scaleY = scale
             }
+            .rightClick(onLongClick)
             .combinedClickable(
                 interactionSource = interactionSource,
                 indication = null,
@@ -424,6 +426,7 @@ internal fun TabletLandscapeCard(
             }
             .aspectRatio(16f / 9f)
             .shadow(4.dp, shape)
+            .rightClick(onLongClick)
             .combinedClickable(
                 interactionSource = interactionSource,
                 indication = LocalIndication.current,
@@ -514,6 +517,7 @@ internal fun TabletStillCard(
                 scaleX = scale
                 scaleY = scale
             }
+            .rightClick(onLongClick)
             .combinedClickable(
                 interactionSource = interactionSource,
                 indication = null,

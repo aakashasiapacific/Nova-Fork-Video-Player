@@ -74,6 +74,7 @@ import com.aakash.novafork.ui.common.FolderBookmarks
 import com.aakash.novafork.ui.common.VideoMenuBox
 import com.aakash.novafork.ui.common.deviceAccessNotice
 import com.aakash.novafork.ui.common.metaLine
+import com.aakash.novafork.ui.common.rightClick
 import com.aakash.novafork.ui.common.sourceTypeIcon
 import com.aakash.novafork.ui.model.AppActions
 import com.aakash.novafork.ui.model.AppUiState
@@ -394,6 +395,7 @@ private fun StreamRow(stream: VideoCardUi, onClick: () -> Unit, onLongClick: () 
         Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
+            .rightClick(onLongClick)
             .combinedClickable(onClickLabel = "Play", onLongClickLabel = "Details", onLongClick = onLongClick, onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,

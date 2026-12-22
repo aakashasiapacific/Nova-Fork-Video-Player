@@ -118,6 +118,7 @@ import com.aakash.novafork.ui.common.metaLine
 import com.aakash.novafork.ui.common.pressDim
 import com.aakash.novafork.ui.common.pressScale
 import com.aakash.novafork.ui.common.pressTilt
+import com.aakash.novafork.ui.common.rightClick
 import com.aakash.novafork.ui.common.searchHighlighted
 import com.aakash.novafork.ui.common.sourceTypeIcon
 import com.aakash.novafork.ui.common.staggeredAppear
@@ -233,6 +234,7 @@ private fun PosterCardLayout(
             .pressScale(press, pressed = CardPressScale)
             .pressTilt()
             .clip(shape)
+            .rightClick(onLongClick)
             .combinedClickable(interactionSource = press, indication = null, onClick = onClick, onLongClick = onLongClick)
             .then(if (bare) Modifier.semantics(mergeDescendants = true) { contentDescription = title } else Modifier),
     ) {
@@ -448,6 +450,7 @@ private fun WideCardLayout(
             .pressScale(press, pressed = CardPressScale)
             .pressTilt()
             .clip(shape)
+            .rightClick(onLongClick)
             .combinedClickable(interactionSource = press, indication = null, onClick = onClick, onLongClick = onLongClick),
     ) {
         Box(
@@ -587,6 +590,7 @@ internal fun PhoneVideoRow(
     Row(
         modifier
             .fillMaxWidth()
+            .rightClick(onLongClick)
             .combinedClickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = SoftRowIndication,
@@ -686,6 +690,7 @@ internal fun PhoneEpisodeRow(
     Row(
         modifier
             .fillMaxWidth()
+            .rightClick(onLongClick)
             .combinedClickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = SoftRowIndication,
@@ -810,6 +815,7 @@ internal fun PhoneLibraryListRow(
     Row(
         Modifier
             .fillMaxWidth()
+            .rightClick(tick ?: onLongClick)
             .combinedClickable(onClick = tick ?: onClick, onLongClick = tick ?: onLongClick)
             .padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
