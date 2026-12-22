@@ -838,6 +838,9 @@ class MusicPlayer(
      * Music does. [song] is the one that failed when known before it reached the player.
      */
     private fun onFailed(song: SongEntity?, message: String, failedId: Long? = song?.id) {
+        // The song before still plays when this one couldn't even be opened: it must not sound on
+        // under this one's name, where Pause can't reach it.
+        silence()
         _state.update { state ->
             state.copy(
                 nowPlaying = song?.let { nowPlaying(it) } ?: state.nowPlaying,
