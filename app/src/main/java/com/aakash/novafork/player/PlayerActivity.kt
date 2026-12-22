@@ -212,10 +212,12 @@ class PlayerActivity : ComponentActivity(), PlayerController.Host {
         if (restore != null && controller.hasContent) return
         val position = restore?.getLong(KEY_POSITION, 0L)?.takeIf { it > 0 }
         val restoredVideoId = restore?.getLong(KEY_VIDEO_ID, 0L)?.takeIf { it > 0 }
+        val notedAt = restore?.getLong(KEY_NOTED_AT, 0L)?.takeIf { it > 0 }
         if (intent.action == PlayerIntents.ACTION_SHOW_PLAYER) {
             when {
                 controller.hasContent -> Unit
-                restoredVideoId != null -> controller.open(PlayRequest(videoId = restoredVideoId, startPositionMs = position))
+                restoredVideoId != null ->
+                    controller.open(PlayRequest(videoId = restoredVideoId, startPositionMs = position, notedAtMs = notedAt))
                 // Playback ended while the notification was being tapped.
                 else -> finish()
             }
@@ -223,15 +225,15 @@ class PlayerActivity : ComponentActivity(), PlayerController.Host {
         }
         val queue = QueueRequest.fromIntent(intent)
         if (queue != null) {
-            controller.openQueue(queue.startingAt(restoredVideoId), startPositionMs = position)
+            controller.openQueue(queue.startingAt(restoredVideoId), startPositionMs = position, notedAtMs = notedAt)
             return
         }
         val request = PlayRequest.fromIntent(intent)
         when {
             // The player had moved on (next episode) before the process was gone.
             restoredVideoId != null && request?.videoId != restoredVideoId ->
-                controller.open(PlayRequest(videoId = restoredVideoId, startPositionMs = position))
-            request != null -> controller.open(request.copy(startPositionMs = position))
+                controller.open(PlayRequest(videoId = restoredVideoId, startPositionMs = position, notedAtMs = notedAt))
+            request != null -> controller.open(request.copy(startPositionMs = position, notedAtMs = notedAt))
             !controller.hasContent -> finish()
         }
     }
@@ -343,6 +345,7 @@ class PlayerActivity : ComponentActivity(), PlayerController.Host {
             return
         }
         outState.putLong(KEY_POSITION, current.positionMs)
+        outState.putLong(KEY_NOTED_AT, System.currentTimeMillis())
         current.currentVideoId?.let { outState.putLong(KEY_VIDEO_ID, it) }
     }
 
@@ -555,6 +558,7 @@ class PlayerActivity : ComponentActivity(), PlayerController.Host {
         const val TAG = "PlayerActivity"
         const val KEY_POSITION = "player_position_ms"
         const val KEY_VIDEO_ID = "player_video_id"
+        const val KEY_NOTED_AT = "player_noted_at"
     }
 }
 

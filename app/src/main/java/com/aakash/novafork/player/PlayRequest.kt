@@ -12,6 +12,11 @@ data class PlayRequest(
     val startOver: Boolean = false,
     /** Exact position to continue from after the activity was re-created. */
     val startPositionMs: Long? = null,
+    /**
+     * When [startPositionMs] was noted (wall clock), for a screen re-created after the process
+     * was gone: the library's own position wins when it is newer (it played on in the background).
+     */
+    val notedAtMs: Long? = null,
 ) {
     companion object {
         /** VLC and MX Player read a plain "title" extra, so apps that hand off videos often send it. */

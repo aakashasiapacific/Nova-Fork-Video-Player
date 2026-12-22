@@ -34,6 +34,20 @@ internal object PlaybackRules {
         return lastEarlyEndMs == null || abs(positionMs - lastEarlyEndMs) > SAME_PLACE_MS
     }
 
+    /** A library video as last saved: where it stopped (0 = finished) and when. */
+    data class Saved(val videoId: Long, val positionMs: Long, val playedAtMs: Long?)
+
+    /**
+     * What a re-created screen that noted [videoId] at [notedAtMs] should open instead: the last
+     * one of [saved] (the queue, or the show's episodes) played since. Null when nothing was
+     * played after the note, which is then the newest there is.
+     */
+    fun playedSince(notedAtMs: Long, videoId: Long, saved: List<Saved>): Saved? {
+        val since = saved.filter { (it.playedAtMs ?: 0L) > notedAtMs }
+        // Saved in the same moment: the one the screen showed.
+        return since.maxWithOrNull(compareBy({ it.playedAtMs ?: 0L }, { it.videoId == videoId }))
+    }
+
     /** False when a length already known ([before]) changes by more than rounding. */
     fun lengthHolds(before: Long, now: Long): Boolean = before <= 0L || abs(now - before) <= max(LENGTH_DRIFT_MS, before / 100)
 }

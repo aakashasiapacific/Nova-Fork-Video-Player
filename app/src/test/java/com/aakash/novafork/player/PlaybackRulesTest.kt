@@ -1,6 +1,8 @@
 package com.aakash.novafork.player
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -43,6 +45,23 @@ class PlaybackRulesTest {
     fun `a file cut off at that place ends there the second time`() {
         assertFalse(early(40 * minute, lastEarlyEndMs = 40 * minute + 2_000L))
         assertTrue(early(70 * minute, lastEarlyEndMs = 40 * minute))
+    }
+
+    @Test
+    fun `what played on in the background wins over an older note`() {
+        val noted = 1_000L
+        val episode = PlaybackRules.Saved(3L, positionMs = 31 * minute, playedAtMs = 5_000L)
+        val next = PlaybackRules.Saved(4L, positionMs = 12 * minute, playedAtMs = 9_000L)
+        val never = PlaybackRules.Saved(5L, positionMs = 0L, playedAtMs = null)
+        assertEquals(episode, PlaybackRules.playedSince(noted, 3L, listOf(episode, never)))
+        assertEquals(next, PlaybackRules.playedSince(noted, 3L, listOf(episode, next, never)))
+    }
+
+    @Test
+    fun `the note stands when nothing played after it`() {
+        val before = PlaybackRules.Saved(3L, positionMs = minute, playedAtMs = 900L)
+        assertNull(PlaybackRules.playedSince(1_000L, 3L, listOf(before)))
+        assertNull(PlaybackRules.playedSince(1_000L, 3L, emptyList()))
     }
 
     @Test

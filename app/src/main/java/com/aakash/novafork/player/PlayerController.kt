@@ -509,11 +509,11 @@ class PlayerController(
     }
 
     /** Plays [request]'s videos one after the other; [startPositionMs] continues the first one exactly there. */
-    fun openQueue(request: QueueRequest, startPositionMs: Long? = null) {
+    fun openQueue(request: QueueRequest, startPositionMs: Long? = null, notedAtMs: Long? = null) {
         if (released) return
         setQueue(request.videoIds, request.startIndex, request.shuffle)
         val videoId = queue.currentId ?: return
-        openSession(PlayRequest(videoId = videoId, startPositionMs = startPositionMs), carry = null)
+        openSession(PlayRequest(videoId = videoId, startPositionMs = startPositionMs, notedAtMs = notedAtMs), carry = null)
         if (queue.size > 1) loadQueueItems()
     }
 
@@ -794,7 +794,10 @@ class PlayerController(
         openSession(PlayRequest(videoId = videoId), carry = null)
     }
 
-    private suspend fun load(request: PlayRequest) {
+    private suspend fun load(asked: PlayRequest) {
+        val request = if (asked.notedAtMs != null) caughtUp(asked, asked.notedAtMs) else asked
+        // A retry must not look again: by then this session's own saves are the newest.
+        lastRequest = request
         val settings = graph.settings.settings.value
         val entry = findEntry(request)
         val uri = entry?.video?.uri ?: request.uri
@@ -906,6 +909,38 @@ class PlayerController(
         }
         startMedia(opened)
         loadNeighbours(entry)
+    }
+
+    /**
+     * [asked] was noted by a screen whose process is gone since. When the library saved something
+     * newer (the video, or the next ones, played on in the background), that is where to go on.
+     */
+    private suspend fun caughtUp(asked: PlayRequest, notedAtMs: Long): PlayRequest {
+        val request = asked.copy(notedAtMs = null)
+        val videoId = findEntry(request)?.video?.id ?: return request
+        val newer = try {
+            val videos = graph.library.observeVideos().first()
+            val queued = if (usesQueue) queue.playOrder.toHashSet() else null
+            withContext(Dispatchers.Default) {
+                val showKey = videos.firstOrNull { it.video.id == videoId }?.video?.showKey
+                val saved = videos.map { it.video }
+                    .filter { it.id == videoId || if (queued != null) it.id in queued else showKey != null && it.showKey == showKey }
+                    .map { PlaybackRules.Saved(it.id, it.positionMs, it.lastPlayedAt) }
+                PlaybackRules.playedSince(notedAtMs, videoId, saved)
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "Couldn't look for newer progress", e)
+            null
+        } ?: return request
+        PlayerDiagnostics.record("open: the library's position is newer than the screen's")
+        val position = newer.positionMs.takeIf { it > 0L }
+        if (newer.videoId == videoId) return request.copy(startPositionMs = position)
+        if (usesQueue) queue.moveTo(queue.playOrder.indexOf(newer.videoId)) else setQueue(listOf(newer.videoId), 0, queue.shuffled)
+        publishQueue()
+        updateNavigation()
+        return PlayRequest(videoId = newer.videoId, startPositionMs = position)
     }
 
     private suspend fun findEntry(request: PlayRequest): VideoWithMeta? {
