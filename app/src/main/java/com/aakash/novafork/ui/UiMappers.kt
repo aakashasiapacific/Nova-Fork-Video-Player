@@ -62,10 +62,6 @@ import java.util.Locale
  */
 object UiMappers {
     private const val CONTINUE_WATCHING_LIMIT = 60
-    private const val MORE_LIKE_THIS_LIMIT = 12
-    /** A shared genre counts for less than a shared actor in More Like This. */
-    private const val GENRE_WEIGHT = 2
-    private const val CAST_WEIGHT = 3
     private const val HERO_LIMIT = 6
     private const val UP_NEXT_LIMIT = 15
     /** Newest movies and shows considered for the hero before the backdrop preference is applied. */
@@ -573,8 +569,6 @@ object UiMappers {
             starring = meta?.castNames.nonBlank(),
             directedBy = meta?.directors.nonBlank(),
             lastWatched = video.lastPlayedAt?.let { watchedLabel(it) },
-            // An episode's page leaves it to its show's page.
-            moreLikeThis = if (isMovie) moreLikeThis(index, meta, item.title) else emptyList(),
             extras = index.extrasByMovie[item.id].orEmpty().map(::extraCard),
             downloadable = item.kind != MediaKind.STREAM && VideoDownloads.canDownload(item.source?.type),
             renamable = item.kind != MediaKind.STREAM && when (item.source?.type) {
@@ -675,7 +669,6 @@ object UiMappers {
             playLabel = showPlayLabel(next),
             isMatched = show.meta != null,
             lastWatched = show.episodes.mapNotNull { it.video.lastPlayedAt }.maxOrNull()?.let { watchedLabel(it) },
-            moreLikeThis = moreLikeThis(index, show.meta, show.title),
             titleKey = show.titleKey,
             titleCustomised = show.titleCustomised,
         )
@@ -713,31 +706,6 @@ object UiMappers {
         if (unparsed.isNotEmpty()) groups += HealthGroupUi(HealthKind.UNPARSED_EPISODES, unparsed)
         return LibraryHealthUi(groups)
     }
-
-    /**
-     * More Like This (Apple TV): the library's other movies and shows sharing the most genres and
-     * cast with [meta], best first (then the better rated), at most [MORE_LIKE_THIS_LIMIT]; none
-     * when [meta] has neither. Other copies of the same title ([title]) are left out.
-     */
-    private fun moreLikeThis(index: LibraryIndex, meta: MetadataEntity?, title: String): List<LibraryItemUi> {
-        val genres = genresOf(meta).mapTo(HashSet()) { it.lowercase(Locale.ROOT) }
-        val cast = namesOf(meta?.castNames)
-        if (genres.isEmpty() && cast.isEmpty()) return emptyList()
-        fun score(other: MetadataEntity?): Int =
-            genresOf(other).count { it.lowercase(Locale.ROOT) in genres } * GENRE_WEIGHT +
-                namesOf(other?.castNames).count { it in cast } * CAST_WEIGHT
-        val movies = index.movies.map { Triple<LibraryItemUi, String, Int>(LibraryItemUi.Video(it.card), it.title, score(it.meta)) to it.card.rating }
-        val shows = index.shows.map { Triple<LibraryItemUi, String, Int>(LibraryItemUi.Show(it.card), it.title, score(it.meta)) to it.card.rating }
-        return (movies + shows)
-            .filter { (entry, _) -> entry.third > 0 && !entry.second.equals(title, ignoreCase = true) }
-            .sortedWith(compareByDescending<Pair<Triple<LibraryItemUi, String, Int>, Float?>> { it.first.third }.thenByDescending { it.second ?: 0f })
-            .distinctBy { it.first.second.lowercase(Locale.ROOT) }
-            .take(MORE_LIKE_THIS_LIMIT)
-            .map { it.first.first }
-    }
-
-    private fun namesOf(list: String?): Set<String> =
-        list.orEmpty().split(',').mapNotNullTo(HashSet()) { it.trim().lowercase(Locale.ROOT).ifEmpty { null } }
 
     /** "Watched today", "Watched yesterday", "Watched 3 days ago", then "Watched 12 Mar" (with the year before this one). */
     internal fun watchedLabel(at: Long, now: Long = System.currentTimeMillis(), zone: ZoneId = ZoneId.systemDefault()): String {

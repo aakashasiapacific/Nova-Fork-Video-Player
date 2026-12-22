@@ -134,12 +134,11 @@ class LibraryIndex(
         if (copies.isEmpty()) {
             emptySet()
         } else {
-            val names = copies.map { Downloads.nameKey(it.video.fileName) to it.video.sizeBytes }
+            val sizes = copies.groupBy({ Downloads.nameKey(it.video.fileName) }, { it.video.sizeBytes })
             allVideos.filter { video ->
                 Downloads.isCopy(video) ||
-                    names.any { (name, size) ->
-                        name == Downloads.nameKey(video.video.fileName) &&
-                            (size == null || video.video.sizeBytes == null || size == video.video.sizeBytes)
+                    sizes[Downloads.nameKey(video.video.fileName)].orEmpty().any { size ->
+                        size == null || video.video.sizeBytes == null || size == video.video.sizeBytes
                     }
             }.mapTo(HashSet()) { it.id }
         }
