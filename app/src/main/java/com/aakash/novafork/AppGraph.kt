@@ -18,6 +18,7 @@ import com.aakash.novafork.data.SourceModule
 import com.aakash.novafork.data.SourceScanner
 import com.aakash.novafork.data.TitleExtras
 import com.aakash.novafork.data.StreamTraitsStore
+import com.aakash.novafork.data.TitleNotes
 import com.aakash.novafork.data.TitleOverrides
 import com.aakash.novafork.data.backup.PendingRestore
 import com.aakash.novafork.data.db.NovaDatabase
@@ -76,17 +77,23 @@ class AppGraph(val app: Application) {
             credentials = { settings.effectiveTmdbKey.takeIf { it.isNotBlank() }?.let { TmdbCredentials(it) } },
             baseUrl = { settings.settings.value.tmdbHost.baseUrl },
             language = { settings.settings.value.tmdbLanguage },
+            titleLanguage = { key -> database.titleNoteDao().language(key) },
         )
     }
 
     /** Age ratings and next episode dates from TMDB, cached for the details pages. */
-    val titleExtras: TitleExtras by lazy { TitleExtras(app, tmdb, appScope) }
+    val titleExtras: TitleExtras by lazy { TitleExtras(app, tmdb, appScope, ratingsCountry = { settings.settings.value.ratingsCountry }) }
 
     /** Audio channels each video turned out to have when played (the "5.1" badge). */
     val streamTraits: StreamTraitsStore by lazy { StreamTraitsStore(app) }
 
     /** Titles the user typed with "Rename in Library"; only the app's display name changes. */
     val titleOverrides: TitleOverrides by lazy { TitleOverrides(app) }
+
+    /** The user's own ratings, private notes and details languages, title by title. */
+    val titleNotes: TitleNotes by lazy {
+        TitleNotes(database, tmdb, appScope, defaultLanguage = { settings.settings.value.tmdbLanguage })
+    }
 
     val smb: SmbBrowser by lazy {
         SmbBrowserImpl(credentialsFor = { host, share -> library.smbCredentials(host, share) })

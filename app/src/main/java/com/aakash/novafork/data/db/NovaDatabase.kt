@@ -21,6 +21,8 @@ import androidx.sqlite.db.SupportSQLiteDatabase
  * Version 7 adds song_favorites (Apple Music's star).
  * Version 8 adds video_favorites (the hero's star).
  * Version 9 adds metadata.collectionId and collectionName (a movie's TMDB collection).
+ * Version 10 adds title_notes (the user's rating, note and details language per title) and
+ * metadata.originalLanguage and imdbId.
  */
 @Database(
     entities = [
@@ -36,8 +38,9 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         ArtworkChoiceEntity::class,
         FavoriteSongEntity::class,
         VideoFavoriteEntity::class,
+        TitleNoteEntity::class,
     ],
-    version = 9,
+    version = 10,
     exportSchema = true,
 )
 abstract class NovaDatabase : RoomDatabase() {
@@ -51,6 +54,7 @@ abstract class NovaDatabase : RoomDatabase() {
     abstract fun watchlistDao(): WatchlistDao
     abstract fun favoriteSongDao(): FavoriteSongDao
     abstract fun videoFavoriteDao(): VideoFavoriteDao
+    abstract fun titleNoteDao(): TitleNoteDao
 
     companion object {
         /**
@@ -191,11 +195,28 @@ abstract class NovaDatabase : RoomDatabase() {
         }
 
         /**
+         * Adds the user's own rating, note and details language per title, and the original
+         * language and IMDb id of a title. TMDB rows are marked as missing their details, so the
+         * next metadata pass fetches each once more, both included, as version 6 did for the logo.
+         */
+        val MIGRATION_9_10: Migration = object : Migration(9, 10) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `title_notes` (`titleKey` TEXT NOT NULL, `rating` INTEGER, `note` TEXT, " +
+                        "`language` TEXT, `updatedAt` INTEGER NOT NULL, PRIMARY KEY(`titleKey`))",
+                )
+                db.execSQL("ALTER TABLE `metadata` ADD COLUMN `originalLanguage` TEXT")
+                db.execSQL("ALTER TABLE `metadata` ADD COLUMN `imdbId` TEXT")
+                db.execSQL("UPDATE `metadata` SET `castNames` = NULL WHERE `key` LIKE 'movie:%' OR `key` LIKE 'tv:%'")
+            }
+        }
+
+        /**
          * Upgrades between schema versions, oldest first (`Migration(1, 2)`, `Migration(2, 3)`, …).
          * Watch history, resume points and manual matches only survive an app update through these:
          * with a version missing here Room refuses to open the database rather than wipe it.
          */
-        val MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9)
+        val MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10)
 
         fun create(context: Context): NovaDatabase =
             Room.databaseBuilder(context.applicationContext, NovaDatabase::class.java, "nova.db")

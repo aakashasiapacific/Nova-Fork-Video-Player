@@ -21,6 +21,10 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Arrangement
+import com.aakash.novafork.ui.common.ShowInformation
+import com.aakash.novafork.ui.common.TitlePersonalMenuItems
+import com.aakash.novafork.ui.common.TitlePersonalRow
+import com.aakash.novafork.ui.common.isSet
 import com.aakash.novafork.ui.common.WatchedRing
 import com.aakash.novafork.ui.model.SeasonUi
 import androidx.compose.foundation.lazy.LazyColumn
@@ -173,6 +177,18 @@ fun PhoneShowDetailsScreen(
                     }
                 }
             }
+            val personal = details.personal
+            if (personal.isSet()) {
+                item(key = "personal") {
+                    TitlePersonalRow(
+                        title = details.title,
+                        personal = personal,
+                        actions = actions,
+                        modifier = (if (hasOverview) Modifier.fillMaxWidth().tintBand(tint, from = 0.55f, to = 0.55f) else Modifier)
+                            .padding(start = dims.gutter, end = dims.gutter, top = 12.dp),
+                    )
+                }
+            }
             val trailer = details.trailerUrl
             if (trailer != null) {
                 item(key = "trailer") {
@@ -321,6 +337,14 @@ fun PhoneShowDetailsScreen(
                     }
                 }
             }
+            if (details.originalLanguage != null) {
+                item(key = "information") {
+                    ShowInformation(
+                        details.originalLanguage,
+                        Modifier.padding(start = dims.gutter, end = dims.gutter, top = dims.sectionSpacing),
+                    )
+                }
+            }
         }
         PhoneDetailsTopBar(
             onBack = actions::back,
@@ -368,6 +392,7 @@ internal fun ShowMenuItems(details: ShowDetailsUi, actions: AppActions, close: (
         onRename = onRename,
         onReset = { actions.setTitleOverride(details.titleKey, null) },
     )
+    TitlePersonalMenuItems(details.title, details.personal, actions, close)
     if (identifyVideoId != null) {
         NovaMenuItem(
             text = { Text("Identify Show…") },

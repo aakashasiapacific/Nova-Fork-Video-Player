@@ -296,6 +296,10 @@ data class VideoDetailsUi(
     val titleKey: String = "",
     /** The title shown is one the user typed: "Use Original Title" is offered. */
     val titleCustomised: Boolean = false,
+    /** The user's own rating, note and details language; null where it has none (an episode's is its show's). */
+    val personal: TitlePersonalUi? = null,
+    /** "Korean": the language it was made in, for Information; null when unknown. */
+    val originalLanguage: String? = null,
 )
 
 @Immutable
@@ -370,11 +374,36 @@ data class ShowDetailsUi(
     val titleKey: String = "",
     /** The title shown is one the user typed: "Use Original Title" is offered. */
     val titleCustomised: Boolean = false,
+    /** The user's own rating, note and details language; null where it has none (an episode's is its show's). */
+    val personal: TitlePersonalUi? = null,
+    /** "Korean": the language it was made in, for Information; null when unknown. */
+    val originalLanguage: String? = null,
 )
+
+/** What the user keeps on a title: their own rating and note, and the language of its details. */
+@Immutable
+data class TitlePersonalUi(
+    /** What it is stored under (see com.aakash.novafork.data.TitleNotes). */
+    val key: String,
+    /** The key from before the title was matched. */
+    val fallbackKey: String,
+    /** 1 to 5 stars; null = not rated. */
+    val rating: Int? = null,
+    val note: String? = null,
+    /** "hi-IN"; null = the language in Preferences. */
+    val language: String? = null,
+) {
+    /** Only details from TMDB come in several languages. */
+    val hasLanguages: Boolean get() = key.startsWith("movie:") || key.startsWith("tv:")
+}
 
 /** What the Library Health page lists: groups of things that need a look, each with its items. */
 @Immutable
-data class LibraryHealthUi(val groups: List<HealthGroupUi> = emptyList()) {
+data class LibraryHealthUi(
+    val groups: List<HealthGroupUi> = emptyList(),
+    /** Films and shows without details: what Match Files lists. */
+    val matchable: Int = 0,
+) {
     val problemCount: Int get() = groups.sumOf { it.items.size }
 }
 

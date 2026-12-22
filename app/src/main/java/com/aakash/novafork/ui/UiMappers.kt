@@ -624,6 +624,7 @@ object UiMappers {
             isMatched = meta != null,
             starring = meta?.castNames.nonBlank(),
             directedBy = meta?.directors.nonBlank(),
+            originalLanguage = languageName(meta?.originalLanguage),
             lastWatched = video.lastPlayedAt?.let { watchedLabel(it) },
             extras = index.extrasByMovie[item.id].orEmpty().map(::extraCard),
             downloadable = item.kind != MediaKind.STREAM && VideoDownloads.canDownload(item.source?.type),
@@ -727,6 +728,7 @@ object UiMappers {
             lastWatched = show.episodes.mapNotNull { it.video.lastPlayedAt }.maxOrNull()?.let { watchedLabel(it) },
             titleKey = show.titleKey,
             titleCustomised = show.titleCustomised,
+            originalLanguage = languageName(show.meta?.originalLanguage),
         )
     }
 
@@ -760,7 +762,7 @@ object UiMappers {
             }
             .sortedWith(compareBy(NaturalOrder) { it.title })
         if (unparsed.isNotEmpty()) groups += HealthGroupUi(HealthKind.UNPARSED_EPISODES, unparsed)
-        return LibraryHealthUi(groups)
+        return LibraryHealthUi(groups, matchable = unmatchedRows(index).size)
     }
 
     /** "Watched today", "Watched yesterday", "Watched 3 days ago", then "Watched 12 Mar" (with the year before this one). */

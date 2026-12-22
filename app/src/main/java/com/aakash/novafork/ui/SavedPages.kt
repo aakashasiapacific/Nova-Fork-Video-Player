@@ -33,6 +33,10 @@ internal object SavedPages {
         Route.HiddenVideos -> "hidden"
         Route.Upcoming -> "upcoming"
         Route.LibraryHealth -> "health"
+        Route.MatchFiles -> "match"
+        Route.YearInReview -> "year"
+        Route.ImportWatched -> "import"
+        Route.NameHelp -> "names"
         is Route.VideoDetails -> "video:${route.videoId}"
         is Route.ShowDetails -> "show:${route.showKey}"
         is Route.BrowseDir -> "folder:${route.sourceId}:${route.path}"
@@ -57,6 +61,10 @@ internal object SavedPages {
             "history" -> Route.History
             "upcoming" -> Route.Upcoming
             "health" -> Route.LibraryHealth
+            "match" -> Route.MatchFiles
+            "year" -> Route.YearInReview
+            "import" -> Route.ImportWatched
+            "names" -> Route.NameHelp
             "video" -> what.toLongOrNull()?.let { Route.VideoDetails(it) }
             "show" -> Route.ShowDetails(what)
             "folder" -> what.substringBefore(':').toLongOrNull()?.let { Route.BrowseDir(it, what.substringAfter(':', "")) }

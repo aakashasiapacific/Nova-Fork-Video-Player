@@ -95,7 +95,7 @@ internal fun sectionSummary(section: SettingsSection, state: SettingsUi): String
             ).joinToString(" · ").ifEmpty { if (settings.scanDeviceStorage) "Device storage" else "No sources" }
         }
         SettingsSection.ARTWORK -> {
-            val language = TmdbLanguages.firstOrNull { it.value == settings.tmdbLanguage }?.label ?: settings.tmdbLanguage
+            val language = DetailsLanguages.firstOrNull { it.value == settings.tmdbLanguage }?.label ?: settings.tmdbLanguage
             val key = when (state.keyStatus) {
                 KeyStatus.VALID -> "Key working"
                 KeyStatus.INVALID -> "Key not accepted"
@@ -142,6 +142,8 @@ private fun libraryGroups(state: SettingsUi, actions: AppActions): List<Settings
                 actionRow("duplicates", R.drawable.ic_video_library, "Find duplicates") { actions.openLibrary(LibraryFilter.DUPLICATES) },
                 actionRow("hidden", R.drawable.ic_visibility_off, "Hidden Videos") { actions.navigate(Route.HiddenVideos) },
                 actionRow("health", R.drawable.ic_check_circle, "Library Health") { actions.navigate(Route.LibraryHealth) },
+                actionRow("name-help", R.drawable.ic_info, "File Names") { actions.navigate(Route.NameHelp) },
+                actionRow("import-watched", R.drawable.ic_history, "Import Watched") { actions.navigate(Route.ImportWatched) },
                 actionRow("export-library", R.drawable.ic_video_library, "Export Library List") { actions.exportLibrary() },
                 SettingsRow("all-files", "All files access", R.drawable.ic_folder_special) { shape ->
                     AllFilesAccessRow(
@@ -213,7 +215,7 @@ private fun libraryGroups(state: SettingsUi, actions: AppActions): List<Settings
         storageGroup(state.space, state.duplicateBytes, actions),
         wakeNasGroup(state.settings, actions),
         dataUsageGroup(),
-        watchStatsGroup(state.watch),
+        watchStatsGroup(state.watch, actions),
         backupGroup(actions),
     ) + listOfNotNull(hiddenFoldersGroup(state, actions))
 }
@@ -342,7 +344,8 @@ private fun SourceRow(shape: Shape, source: SourceUi, onEdit: (() -> Unit)?, onR
 
 // Artwork & metadata
 
-private val TmdbLanguages = listOf(
+/** The languages offered for details from TMDB, for all titles here and for one on its page. */
+internal val DetailsLanguages = listOf(
     Option("en-US", "English (US)"),
     Option("en-GB", "English (UK)"),
     Option("hi-IN", "Hindi"),
@@ -363,6 +366,12 @@ private val TmdbLanguages = listOf(
     Option("ru-RU", "Russian"),
 )
 
+/** Countries whose age ratings TMDB holds widely; a title without one there shows the US rating. */
+internal val RatingsCountries: List<Option<String>> = listOf(Option("", "Same as Device")) + listOf(
+    "AU", "BR", "CA", "DK", "FI", "FR", "DE", "HK", "HU", "IN", "IE", "IT", "JP", "MY", "MX", "NL", "NZ", "NO", "PH", "PT",
+    "RU", "SG", "ZA", "KR", "ES", "SE", "TW", "TH", "TR", "GB", "US",
+).map { Option(it, java.util.Locale("", it).getDisplayCountry(java.util.Locale.ENGLISH)) }
+
 private fun artworkGroups(state: SettingsUi, actions: AppActions): List<SettingsGroup> {
     val settings = state.settings
     return listOf(
@@ -379,8 +388,11 @@ private fun artworkGroups(state: SettingsUi, actions: AppActions): List<Settings
             key = "tmdb-options",
             title = null,
             rows = listOf(
-                choiceRow("tmdb-language", R.drawable.ic_language, "Language", TmdbLanguages, settings.tmdbLanguage) { language ->
+                choiceRow("tmdb-language", R.drawable.ic_language, "Language", DetailsLanguages, settings.tmdbLanguage) { language ->
                     actions.updateSettings { it.copy(tmdbLanguage = language) }
+                },
+                choiceRow("ratings-country", R.drawable.ic_public, "Age Ratings From", RatingsCountries, settings.ratingsCountry) { country ->
+                    actions.updateSettings { it.copy(ratingsCountry = country) }
                 },
                 choiceRow("tmdb-host", R.drawable.ic_dns, "Server", TmdbHost.entries.map { Option(it, it.label) }, settings.tmdbHost) { host ->
                     actions.updateSettings { it.copy(tmdbHost = host) }
@@ -392,7 +404,8 @@ private fun artworkGroups(state: SettingsUi, actions: AppActions): List<Settings
                     actions.updateSettings { it.copy(preferLocalArtwork = on) }
                 },
             ),
-            footer = "Changing the language downloads titles and posters again. If posters don't load, try the " +
+            footer = "Changing the language downloads titles and posters again. A title with no age rating in the country " +
+                "you pick shows the US one. If posters don't load, try the " +
                 "api.tmdb.org server or Secure DNS. Local artwork is poster.jpg and fanart.jpg.",
         ),
         SettingsGroup(

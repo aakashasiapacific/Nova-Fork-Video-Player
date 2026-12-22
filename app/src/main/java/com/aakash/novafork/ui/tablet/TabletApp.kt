@@ -58,6 +58,7 @@ import com.aakash.novafork.ui.model.AppUiState
 import com.aakash.novafork.ui.model.Route
 import com.aakash.novafork.ui.model.TopDestination
 import com.aakash.novafork.ui.model.top
+import com.aakash.novafork.ui.phone.LibraryToolPage
 import com.aakash.novafork.ui.phone.PhoneContinueWatchingScreen
 import com.aakash.novafork.ui.phone.PhoneHiddenVideosScreen
 import com.aakash.novafork.ui.phone.PhoneLibraryHealthScreen
@@ -251,6 +252,8 @@ private fun TabletPage(state: AppUiState, actions: AppActions, layout: DeviceLay
             actions = actions,
             modifier = pageModifier,
         )
+        Route.MatchFiles, Route.ImportWatched, Route.NameHelp, Route.YearInReview ->
+            LibraryToolPage(state = state, actions = actions, modifier = pageModifier)
         Route.Browse, is Route.BrowseDir, is Route.Playlist -> TabletBrowseScreen(
             state = state,
             layout = layout,

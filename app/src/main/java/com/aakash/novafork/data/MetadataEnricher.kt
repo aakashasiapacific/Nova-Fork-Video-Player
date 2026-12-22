@@ -458,6 +458,8 @@ internal fun TmdbMovieDetails.toMetadata(now: Long): MetadataEntity = MetadataEn
     directors = credits.directors.joinToString(", "),
     collectionId = collection?.id?.takeIf { it > 0 },
     collectionName = collection?.name.nonBlank(),
+    originalLanguage = originalLanguage.nonBlank(),
+    imdbId = imdbId.nonBlank(),
 )
 
 internal fun TmdbTvDetails.toMetadata(now: Long): MetadataEntity {
@@ -487,6 +489,8 @@ internal fun TmdbTvDetails.toMetadata(now: Long): MetadataEntity {
         logoPath = logoPath,
         castNames = credits.topCast().joinToString(", "),
         directors = createdBy.map { it.name }.filter { it.isNotBlank() }.joinToString(", "),
+        originalLanguage = originalLanguage.nonBlank(),
+        imdbId = externalIds.imdbId.nonBlank(),
     )
 }
 
@@ -582,6 +586,9 @@ private fun serverMetadataRow(key: String, items: List<ServerMetadata>, now: Lon
         runtimeMin = items.firstNotNullOfOrNull { item -> item.runtimeMin?.takeIf { it > 0 } },
         seasonPostersJson = if (seasonPostersJson.isEmpty()) null else seasonPostersJson.toString(),
         updatedAt = now,
+        imdbId = items.firstNotNullOfOrNull { item ->
+            item.providerIds.entries.firstOrNull { it.key.equals("imdb", ignoreCase = true) }?.value?.trim().nonBlank()
+        },
     )
 }
 

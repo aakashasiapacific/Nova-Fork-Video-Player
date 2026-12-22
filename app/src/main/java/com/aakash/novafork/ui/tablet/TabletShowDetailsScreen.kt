@@ -54,6 +54,7 @@ import com.aakash.novafork.ui.common.GlassCircle
 import com.aakash.novafork.ui.common.GreyCaption
 import com.aakash.novafork.ui.common.NovaMenuDivider
 import com.aakash.novafork.ui.common.RenameTitleDialog
+import com.aakash.novafork.ui.common.TitlePersonalRow
 import com.aakash.novafork.ui.common.TrailerPill
 import com.aakash.novafork.ui.common.MetaBadges
 import com.aakash.novafork.ui.common.NovaChip
@@ -63,6 +64,7 @@ import com.aakash.novafork.ui.common.NovaMenuItem
 import com.aakash.novafork.ui.common.EpisodeView
 import com.aakash.novafork.ui.common.RatingPill
 import com.aakash.novafork.ui.common.VideoMenuBox
+import com.aakash.novafork.ui.common.isSet
 import com.aakash.novafork.ui.common.WatchedRing
 import com.aakash.novafork.ui.common.metaLine
 import com.aakash.novafork.ui.model.AppActions
@@ -489,6 +491,9 @@ private fun ShowText(details: ShowDetailsUi, actions: AppActions) {
             modifier = Modifier.widthIn(max = ReadableWidth),
             onName = actions::openPerson,
         )
+        val personal = details.personal
+        if (personal.isSet()) TitlePersonalRow(details.title, personal, actions, Modifier.widthIn(max = ReadableWidth))
+        details.originalLanguage?.let { GreyCaption("Original language: $it") }
     }
 }
 

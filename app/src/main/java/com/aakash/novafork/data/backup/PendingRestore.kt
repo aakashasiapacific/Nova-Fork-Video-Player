@@ -7,12 +7,15 @@ import com.aakash.novafork.core.library.LibraryKeys
 import com.aakash.novafork.core.tmdb.TmdbException
 import com.aakash.novafork.data.IdentifyType
 import com.aakash.novafork.data.LibraryRepository
+import com.aakash.novafork.data.TitleNotes
 import com.aakash.novafork.data.TmdbSearchResult
+import com.aakash.novafork.data.mergedWith
 import com.aakash.novafork.data.db.FavoriteSongEntity
 import com.aakash.novafork.data.db.MatchState
 import com.aakash.novafork.data.db.NovaDatabase
 import com.aakash.novafork.data.db.PlaylistSongEntity
 import com.aakash.novafork.data.db.SQL_CHUNK
+import com.aakash.novafork.data.db.TitleNoteEntity
 import com.aakash.novafork.data.db.VideoEntity
 import com.aakash.novafork.data.db.VideoFavoriteEntity
 import com.aakash.novafork.data.db.WatchlistEntity
@@ -61,13 +64,15 @@ internal data class PendingRestoreData(
     val songPlaylistItems: List<PendingSongPlaylistItem> = emptyList(),
     val savedVideos: List<PendingSavedVideo> = emptyList(),
     val songFavorites: List<BackupSongFavorite> = emptyList(),
+    /** Ratings and notes on videos with no title of their own. */
+    val titleNotes: List<BackupTitleNote> = emptyList(),
 ) {
     fun isEmpty(): Boolean =
         videos.isEmpty() && matches.isEmpty() && playlistItems.isEmpty() && songs.isEmpty() && songPlaylistItems.isEmpty() &&
-            savedVideos.isEmpty() && songFavorites.isEmpty()
+            savedVideos.isEmpty() && songFavorites.isEmpty() && titleNotes.isEmpty()
 
     fun counts(): RestoreCounts =
-        RestoreCounts(videos.size, matches.size, playlistItems.size + songPlaylistItems.size, songs.size, savedVideos.size + songFavorites.size)
+        RestoreCounts(videos.size, matches.size, playlistItems.size + songPlaylistItems.size, songs.size, savedVideos.size + songFavorites.size + titleNotes.size)
 }
 
 /**
@@ -92,6 +97,7 @@ internal class PendingRestore(
     private val watchlistDao = database.watchlistDao()
     private val videoFavoriteDao = database.videoFavoriteDao()
     private val favoriteSongDao = database.favoriteSongDao()
+    private val noteDao = database.titleNoteDao()
 
     /** Cheap check before a pass: false when nothing waits. Call off the main thread. */
     fun exists(): Boolean = file.exists()
@@ -109,12 +115,14 @@ internal class PendingRestore(
         songPlaylistItems: List<PendingSongPlaylistItem> = emptyList(),
         savedVideos: List<PendingSavedVideo> = emptyList(),
         songFavorites: List<BackupSongFavorite> = emptyList(),
+        titleNotes: List<BackupTitleNote> = emptyList(),
     ) {
         withContext(Dispatchers.IO) {
             fileLock.withLock {
                 val old = load()
                 val newVideos = videos.mapTo(HashSet()) { it.video }
                 val newMatches = matches.mapTo(HashSet()) { it.video }
+                val newNotes = titleNotes.mapTo(HashSet()) { it.video }
                 val newSongs = songs.mapTo(HashSet()) { it.song }
                 save(
                     PendingRestoreData(
@@ -126,6 +134,7 @@ internal class PendingRestore(
                         songPlaylistItems = (old?.songPlaylistItems.orEmpty() + songPlaylistItems).distinct(),
                         savedVideos = (old?.savedVideos.orEmpty() + savedVideos).distinctBy { it.list to it.video },
                         songFavorites = (old?.songFavorites.orEmpty() + songFavorites).distinctBy { it.song },
+                        titleNotes = old?.titleNotes.orEmpty().filter { it.video !in newNotes } + titleNotes,
                     ),
                 )
             }
@@ -220,6 +229,22 @@ internal class PendingRestore(
             }
         }
 
+        val notesLeft = ArrayList<BackupTitleNote>()
+        if (data.titleNotes.isNotEmpty()) {
+            database.withTransaction {
+                for (item in data.titleNotes) {
+                    val video = item.video?.let { matcher.match(it) }?.let { videoDao.byId(it) }
+                    if (video == null) {
+                        notesLeft += item
+                        continue
+                    }
+                    val key = TitleNotes.keyOf(video)
+                    item.restoredOver(key, noteDao.get(key))?.let { noteDao.upsert(it) }
+                    savedApplied++
+                }
+            }
+        }
+
         val ready = data.matches.mapNotNull { match -> matcher.match(match.video)?.let { match to it } }
         val left = data.copy(
             videos = missing,
@@ -228,6 +253,7 @@ internal class PendingRestore(
             songPlaylistItems = songPass.itemsLeft,
             savedVideos = savedLeft,
             songFavorites = songPass.favoritesLeft,
+            titleNotes = notesLeft,
         )
         save(left)
         return LocalPass(
@@ -439,6 +465,22 @@ internal class PendingRestore(
 
         val fileJson = Json { ignoreUnknownKeys = true }
     }
+}
+
+/**
+ * This backed-up note as the row for [key]: the one written later wins, the other fills in what it
+ * leaves out. Null when there is nothing to keep.
+ */
+internal fun BackupTitleNote.restoredOver(key: String, old: TitleNoteEntity?): TitleNoteEntity? {
+    val saved = TitleNoteEntity(
+        titleKey = key,
+        rating = rating?.takeIf { it in 1..TitleNotes.MAX_STARS },
+        note = note?.takeIf { it.isNotBlank() }?.take(TitleNotes.MAX_NOTE),
+        language = language?.takeIf { it.isNotBlank() },
+        updatedAt = updatedAt,
+    )
+    val merged = if (old != null && old.updatedAt > updatedAt) old.mergedWith(saved) else saved.mergedWith(old)
+    return merged.takeUnless { it.isEmpty }
 }
 
 /**

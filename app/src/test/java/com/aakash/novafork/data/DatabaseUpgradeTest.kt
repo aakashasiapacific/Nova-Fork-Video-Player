@@ -8,6 +8,7 @@ import com.aakash.novafork.core.library.LibraryKeys
 import com.aakash.novafork.data.db.MatchState
 import com.aakash.novafork.data.db.NovaDatabase
 import com.aakash.novafork.data.db.SourceType
+import com.aakash.novafork.data.db.TitleNoteEntity
 import com.aakash.novafork.data.db.VideoEntity
 import com.aakash.novafork.data.db.VideoKind
 import kotlinx.coroutines.test.runTest
@@ -80,6 +81,56 @@ class DatabaseUpgradeTest {
                 "INSERT INTO match_cache (`query`, metadataKey, checkedAt) VALUES ('$MATCH_QUERY', '$SHOW_KEY', 3000)",
             )
             db.version = 1
+        }
+    }
+
+    /** Version 9, the last without ratings and notes: a matched film and show, a media server's film and picked artwork. */
+    private fun writeVersion9Database() {
+        val schema = Json.parseToJsonElement(schemaFile(9).readText()).jsonObject.getValue("database").jsonObject
+        context.deleteDatabase(DATABASE_NAME)
+        val file = context.getDatabasePath(DATABASE_NAME)
+        file.parentFile?.mkdirs()
+        SQLiteDatabase.openOrCreateDatabase(file, null).use { db ->
+            for (element in schema.getValue("entities").jsonArray) {
+                val entity = element.jsonObject
+                val table = entity.getValue("tableName").jsonPrimitive.content
+                db.execSQL(entity.createSql(table))
+                for (index in entity["indices"]?.jsonArray.orEmpty()) db.execSQL(index.jsonObject.createSql(table))
+            }
+            for (query in schema.getValue("setupQueries").jsonArray) db.execSQL(query.jsonPrimitive.content)
+            for ((key, type) in listOf("movie:603" to "movie", SHOW_KEY to "tv", "server:1:movie:9" to "movie")) {
+                db.execSQL(
+                    "INSERT INTO metadata (`key`, tmdbId, type, title, genres, updatedAt, castNames, collectionId, collectionName) " +
+                        "VALUES ('$key', 603, '$type', 'Title of $key', 'Drama', 3000, 'Someone', 7, 'Collection')",
+                )
+            }
+            db.execSQL("INSERT INTO artwork_choices (metadataKey, posterPath, backdropPath) VALUES ('movie:603', NULL, '/mine.jpg')")
+            db.version = 9
+        }
+    }
+
+    @Test
+    fun version9GainsNotesAndFetchesTmdbDetailsOnceMore() = runTest {
+        writeVersion9Database()
+        val database = NovaDatabase.create(context)
+        try {
+            val dao = database.metadataDao()
+            val movie = requireNotNull(dao.get("movie:603"))
+            assertEquals("Title of movie:603", movie.title)
+            assertEquals("Collection", movie.collectionName)
+            assertNull(movie.originalLanguage)
+            assertNull(movie.imdbId)
+            // TMDB's titles come once more for the two new fields; a media server's row is its own.
+            assertEquals(setOf("movie:603", SHOW_KEY), dao.keysWithoutDetails().toSet())
+            assertEquals("Someone", dao.get("server:1:movie:9")?.castNames)
+            assertEquals("/mine.jpg", dao.artworkChoices().single().backdropPath)
+
+            assertTrue(database.titleNoteDao().all().isEmpty())
+            val note = TitleNoteEntity("movie:603", rating = 4, note = "With Dad", language = "hi-IN", updatedAt = 5)
+            database.titleNoteDao().upsert(note)
+            assertEquals(note, database.titleNoteDao().get("movie:603"))
+        } finally {
+            database.close()
         }
     }
 

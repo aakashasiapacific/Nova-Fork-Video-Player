@@ -11,7 +11,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.unit.dp
+import com.aakash.novafork.R
 import com.aakash.novafork.ui.adaptive.LocalNovaDimens
 import com.aakash.novafork.ui.common.EndOfListGap
 import com.aakash.novafork.ui.common.GreyCaption
@@ -21,7 +23,10 @@ import com.aakash.novafork.ui.model.HealthGroupUi
 import com.aakash.novafork.ui.model.HealthItemUi
 import com.aakash.novafork.ui.model.HealthKind
 import com.aakash.novafork.ui.model.LibraryHealthUi
+import com.aakash.novafork.ui.model.Route
 import com.aakash.novafork.ui.model.VideoCardUi
+import com.aakash.novafork.ui.settings.ActionRow
+import com.aakash.novafork.ui.settings.SettingsCard
 
 /**
  * Preferences › Library Health: what may need a look, in groups with counts. A movie or show
@@ -37,7 +42,7 @@ internal fun PhoneLibraryHealthScreen(
     val dims = LocalNovaDimens.current
     Column(modifier.fillMaxSize()) {
         PhoneTopBar(title = "Library Health", onBack = actions::back)
-        if (health.groups.isEmpty()) {
+        if (health.groups.isEmpty() && health.matchable < 2) {
             CenteredScrollable {
                 PhoneEmptyLine("No problems found")
             }
@@ -46,6 +51,19 @@ internal fun PhoneLibraryHealthScreen(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(bottom = EndOfListGap + LocalBottomBarSpace.current),
             ) {
+                if (health.matchable > 1) {
+                    item(key = "match-files") {
+                        SettingsCard(Modifier.padding(horizontal = dims.gutter).padding(top = 12.dp, bottom = 8.dp)) {
+                            ActionRow(
+                                RectangleShape,
+                                R.drawable.ic_done_all,
+                                "Match Several Files",
+                                onClick = { actions.navigate(Route.MatchFiles) },
+                                value = health.matchable.toString(),
+                            )
+                        }
+                    }
+                }
                 health.groups.forEach { group ->
                     item(key = "header:${group.kind.name}") { HealthHeader(group, Modifier.padding(horizontal = dims.gutter, vertical = 12.dp)) }
                     items(group.items, key = { "${group.kind.name}:${it.key}" }) { item ->

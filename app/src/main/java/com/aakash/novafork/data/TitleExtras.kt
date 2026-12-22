@@ -25,6 +25,8 @@ class TitleExtras(
     private val tmdb: TmdbClient,
     private val scope: CoroutineScope,
     private val now: () -> Long = System::currentTimeMillis,
+    /** The country picked for age ratings ("IN"); "" = the device's. Read on every call. */
+    private val ratingsCountry: () -> String = { "" },
 ) {
     private val prefs: SharedPreferences = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
@@ -36,7 +38,7 @@ class TitleExtras(
     /** Counts up whenever something was cached, so a page built from [certification] / [nextAirDate] is rebuilt. */
     val changes: StateFlow<Long> = _changes.asStateFlow()
 
-    /** The age rating cached for [key] in the device's country; null while unknown or when TMDB has none. */
+    /** The age rating cached for [key] in the country age ratings are shown for; null while unknown or when TMDB has none. */
     fun certification(key: String): String? = string(certKey(key))?.takeIf { it.isNotBlank() }
 
     /** The air date ("2025-11-07") of the show's next episode cached for [key]; null when unknown. */
@@ -148,9 +150,9 @@ class TitleExtras(
             0L
         }
 
-    private fun country(): String = Locale.getDefault().country.ifBlank { "US" }
+    private fun country(): String = ratingsCountry().ifBlank { Locale.getDefault().country }.ifBlank { "US" }
 
-    // The rating is per country: moving to another region fetches it again.
+    // The rating is per country: another country fetches it again.
     private fun certKey(key: String) = "cert:${country()}:$key"
     private fun certAtKey(key: String) = "certAt:${country()}:$key"
     private fun nextKey(key: String) = "next:$key"
