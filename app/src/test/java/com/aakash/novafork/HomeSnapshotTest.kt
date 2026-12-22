@@ -61,6 +61,21 @@ class HomeSnapshotTest {
         assertNull(HomeSnapshot.decode(HomeSnapshot.encode(HomeUi())))
     }
 
+    @Test
+    fun aDamagedFileNeverStopsTheStart() {
+        val text = HomeSnapshot.encode(home)
+        for (length in text.indices) assertNull(HomeSnapshot.decode(text.take(length)))
+        // Whole, but with values of the wrong kind: what can be read is kept.
+        for (value in listOf("null", "7", "\"x\"", "[]", "{}")) {
+            HomeSnapshot.decode(text.replace("\"id\":7", "\"id\":$value"))
+            HomeSnapshot.decode("""{"v":1,"all":3,"hero":$value,"continueWatching":[$value],"upNext":[{"id":1,"title":"A","art":$value,"kind":$value}]}""")
+        }
+        val dir = folder.newFolder()
+        HomeSnapshot.file(dir).writeText(text.take(300))
+        HomeSnapshot.readAhead(dir)
+        assertNull(HomeSnapshot.read(dir))
+    }
+
     /** The file an older version wrote (every card of the library in it) still opens the first start after an update. */
     @Test
     fun anOlderFileStillOpens() {
