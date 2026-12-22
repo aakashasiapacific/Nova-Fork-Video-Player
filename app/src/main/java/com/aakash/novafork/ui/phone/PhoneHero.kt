@@ -294,76 +294,78 @@ private fun PhoneHeroPage(hero: HeroUi, preview: Boolean, muted: Boolean, action
                 )
             }
         }
-        Column(
-            if (wide) {
-                Modifier
-                    .align(Alignment.BottomStart)
-                    .padding(start = contentStart, end = 24.dp, bottom = HeroContentBottom)
-                    .widthIn(max = 480.dp)
-            } else {
-                Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .padding(start = contentStart, end = 24.dp, bottom = HeroContentBottom)
-            },
-            horizontalAlignment = if (wide) Alignment.Start else Alignment.CenterHorizontally,
+        BoxWithConstraints(
+            Modifier
+                .align(Alignment.BottomStart)
+                .fillMaxWidth()
+                // On a tablet, clear of the tab bar standing on the right.
+                .padding(start = contentStart, end = if (LocalDeviceLayout.current.isTablet) 112.dp else 32.dp, bottom = HeroContentBottom),
         ) {
-            HeroTitle(
-                title = hero.title,
-                logoUrl = hero.artwork.logoUrl,
-                textStyle = MaterialTheme.typography.displaySmall,
-                textAlign = if (wide) TextAlign.Start else TextAlign.Center,
-                logoAlignment = if (wide) Alignment.BottomStart else Alignment.BottomCenter,
-                maxWidthFraction = if (wide) 0.8f else 0.72f,
-                logoHeight = if (wide) 110.dp else 96.dp,
-            )
-            heroMeta(hero)?.let { meta ->
-                Text(
-                    text = meta,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = Color.White.copy(alpha = 0.72f),
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(top = 10.dp),
-                )
-            }
-            highlightOf(hero)?.let { highlight ->
-                Text(
-                    text = highlight,
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = Color.White,
-                    modifier = Modifier.padding(top = 6.dp),
-                )
-            }
-            val overview = hero.overview
-            if (wide && !overview.isNullOrBlank()) {
-                var overviewCut by remember { mutableStateOf(false) }
-                Text(
-                    text = overview,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = Color.White.copy(alpha = 0.82f),
-                    maxLines = 2,
-                    overflow = TextOverflow.Clip,
-                    onTextLayout = { overviewCut = it.hasVisualOverflow },
-                    modifier = Modifier.padding(top = 10.dp).fadeLastLine(2) { overviewCut },
-                )
-            }
-            if (!wide) {
-                Spacer(Modifier.height(18.dp))
-                HeroActions(hero = hero, play = play, actions = actions)
+            if (maxWidth < WideHeroOneLine) {
+                // A narrow tablet held upright: the buttons go under the text.
+                Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
+                    WideHeroText(hero, Modifier.widthIn(max = 480.dp))
+                    HeroActions(hero = hero, play = play, actions = actions)
+                }
+            } else {
+                // Tablets and landscape (owner): Play, star and "+" on the right, level with the title's
+                // foot. The text takes only the room left of them, so they never cover it.
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+                    Box(Modifier.weight(1f)) { WideHeroText(hero, Modifier.widthIn(max = 480.dp)) }
+                    HeroActions(hero = hero, play = play, actions = actions)
+                }
             }
         }
-        if (wide) {
-            // Tablets and landscape (owner): Play, star and "+" on the right, level with the title's foot.
-            Box(
-                Modifier
-                    .align(Alignment.BottomEnd)
-                    // On a tablet, clear of the tab bar standing on the right.
-                    .padding(end = if (LocalDeviceLayout.current.isTablet) 112.dp else 32.dp, bottom = HeroContentBottom),
-            ) {
-                HeroActions(hero = hero, play = play, actions = actions)
-            }
+    }
+}
+
+/** From this much room, a wide hero has its buttons beside the text; with less, under it. */
+private val WideHeroOneLine = 560.dp
+
+/** A wide hero's title or logo, meta line, highlight and two lines of the overview. */
+@Composable
+private fun WideHeroText(hero: HeroUi, modifier: Modifier = Modifier) {
+    Column(modifier) {
+        HeroTitle(
+            title = hero.title,
+            logoUrl = hero.artwork.logoUrl,
+            textStyle = MaterialTheme.typography.displaySmall,
+            textAlign = TextAlign.Start,
+            logoAlignment = Alignment.BottomStart,
+            maxWidthFraction = 0.8f,
+            logoHeight = 110.dp,
+        )
+        heroMeta(hero)?.let { meta ->
+            Text(
+                text = meta,
+                style = MaterialTheme.typography.bodyMedium,
+                color = Color.White.copy(alpha = 0.72f),
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(top = 10.dp),
+            )
+        }
+        highlightOf(hero)?.let { highlight ->
+            Text(
+                text = highlight,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                color = Color.White,
+                modifier = Modifier.padding(top = 6.dp),
+            )
+        }
+        val overview = hero.overview
+        if (!overview.isNullOrBlank()) {
+            var overviewCut by remember { mutableStateOf(false) }
+            Text(
+                text = overview,
+                style = MaterialTheme.typography.bodyMedium,
+                color = Color.White.copy(alpha = 0.82f),
+                maxLines = 2,
+                overflow = TextOverflow.Clip,
+                onTextLayout = { overviewCut = it.hasVisualOverflow },
+                modifier = Modifier.padding(top = 10.dp).fadeLastLine(2) { overviewCut },
+            )
         }
     }
 }
