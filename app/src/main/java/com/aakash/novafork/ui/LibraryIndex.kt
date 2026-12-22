@@ -85,12 +85,22 @@ class LibraryIndex(
     /** Movie id → its extras (trailers, featurettes...), in file-name order. They are also in [videos]. */
     val extrasByMovie: Map<Long, List<IndexedVideo>> = emptyMap(),
     /**
-     * Every video, the ones the user hid from the library included ([videos] leaves those out).
-     * Browse and the details of a video opened there still use all of them: hiding never removes
-     * a file or makes it unplayable.
+     * Every video, the ones the user hid from the library included, one by one or with their
+     * folder ([videos] leaves those out). Browse, playlists and the details of a video opened
+     * there still use all of them: hiding never removes a file or makes it unplayable.
      */
     val allVideos: List<IndexedVideo> = videos,
+    /** Folders turned off in Preferences › Sources › Folders. */
+    private val hiddenFolders: Set<String> = emptySet(),
 ) {
+    /** What Preferences counts and exports: [allVideos] without the folders turned off. */
+    val countedVideos: List<IndexedVideo> by lazy {
+        if (hiddenFolders.isEmpty()) allVideos else allVideos.filter { it.video.folder !in hiddenFolders }
+    }
+
+    /** The sources of [countedVideos], which the library can be narrowed to. */
+    val countedSources: Set<Long> by lazy { countedVideos.mapTo(HashSet()) { it.video.sourceId } }
+
     /** Extras that found their movie: shown on its page only, never as items of their own. */
     val extraIds: Set<Long> = extrasByMovie.values.flatMapTo(HashSet<Long>()) { list -> list.map { it.id } }
 
@@ -149,8 +159,9 @@ class LibraryIndex(
 
     companion object {
         /**
-         * [hidden] are ids of videos the user hid: they are left out of [videos], [shows] and
-         * everything derived from them, and kept in [allVideos] for Browse.
+         * [hidden] are ids of videos the user hid, [hiddenFolders] folders turned off: they are
+         * left out of [videos], [shows] and everything derived from them, and kept in [allVideos]
+         * for Browse and playlists.
          */
         fun build(
             rows: List<VideoWithMeta>,
@@ -159,6 +170,7 @@ class LibraryIndex(
             hidden: Set<Long> = emptySet(),
             /** Titles the user typed, by key (see [TitleChoice]); only the shown name changes. */
             titleOverrides: Map<String, String> = emptyMap(),
+            hiddenFolders: Set<String> = emptySet(),
         ): LibraryIndex {
             val sourcesById = sources.associateBy { it.id }
             val smbRoots = sources
@@ -174,7 +186,11 @@ class LibraryIndex(
                     val source = sourcesById[row.video.sourceId]
                     indexVideo(row, source, smbRoots[row.video.sourceId].orEmpty(), preferLocalArtwork, seasonPosters, titleOverrides)
                 }
-            val videos = if (hidden.isEmpty()) allVideos else allVideos.filter { it.id !in hidden }
+            val videos = if (hidden.isEmpty() && hiddenFolders.isEmpty()) {
+                allVideos
+            } else {
+                allVideos.filter { it.id !in hidden && it.video.folder !in hiddenFolders }
+            }
             val episodesByShow = LinkedHashMap<String, MutableList<IndexedVideo>>()
             for (video in videos) {
                 val key = video.showKey ?: continue
@@ -183,7 +199,7 @@ class LibraryIndex(
             val shows = episodesByShow
                 .map { (key, episodes) -> buildShow(key, episodes, preferLocalArtwork, seasonPosters, titleOverrides) }
                 .sortedWith(compareBy(NaturalOrder) { it.sortKey })
-            return LibraryIndex(videos, shows, sources, preferLocalArtwork, extrasOf(videos), allVideos)
+            return LibraryIndex(videos, shows, sources, preferLocalArtwork, extrasOf(videos), allVideos, hiddenFolders)
         }
     }
 }

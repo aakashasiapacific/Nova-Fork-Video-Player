@@ -209,10 +209,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app), AppActions {
         .map { all -> all.mapNotNull { it.lastScanAt }.maxOrNull() }
         .distinctUntilChanged()
 
-    /** Every folder with videos and how many (hidden folders too), for Preferences › Hidden Folders. */
-    @Volatile
-    private var allVideoFolders: List<Pair<String, Int>> = emptyList()
-
     /** Whether the library is on screen: from the start until MainActivity stops, and again once it is back. */
     private val onScreen = MutableStateFlow(true)
 
@@ -253,11 +249,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app), AppActions {
         graph.database.metadataDao().observeArtworkChoices(),
         combine(hiddenVideoIds, graph.titleOverrides.titles) { hidden, titles -> hidden to titles },
     ) { videos, sources, (preferLocal, hiddenFolders), choices, (hidden, titles) ->
-        allVideoFolders = videos.groupingBy { it.video.folder }.eachCount().toList().sortedBy { it.first.lowercase() }
-        // Hidden Folders: their videos stay out of the library's screens (Browse still lists them).
+        // Hidden Folders: their videos stay out of the library's screens (Browse and playlists still list them).
         val folders = hiddenFolders.split('\n').filter { it.isNotBlank() }.toSet()
-        val shown = if (folders.isEmpty()) videos else videos.filter { it.video.folder !in folders }
-        LibraryIndex.build(withArtworkChoices(shown, choices), sources, preferLocal, hidden, titles)
+        LibraryIndex.build(withArtworkChoices(videos, choices), sources, preferLocal, hidden, titles, folders)
     }
 
     // Only touched from buildScreens below, which never runs concurrently with itself.
@@ -280,9 +274,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app), AppActions {
      */
     private fun statsOf(index: LibraryIndex, music: MusicLibraryData): SettingsUi {
         val names = index.sources.associate { it.id to it.name }
-        val files = index.allVideos.map { StoredFile(it.video.sourceId, it.video.folder, it.video.sizeBytes) } +
+        val files = index.countedVideos.map { StoredFile(it.video.sourceId, it.video.folder, it.video.sizeBytes) } +
             music.songs.map { StoredFile(it.sourceId, it.folder, it.sizeBytes) }
-        val records = index.allVideos.map {
+        val records = index.countedVideos.map {
             PlayRecord(
                 isMovie = it.kind == MediaKind.MOVIE,
                 isEpisode = it.kind == MediaKind.EPISODE,
@@ -299,7 +293,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app), AppActions {
             space = spaceByFolder(files, names),
             watch = watchStats(records),
             duplicateBytes = UiMappers.duplicateBytes(index),
-            videoFolders = allVideoFolders,
+            // Hidden folders too: this is where they are turned on again.
+            videoFolders = index.allVideos.groupingBy { it.video.folder }.eachCount().toList().sortedBy { it.first.lowercase() },
         )
     }
     private val searchMemo = Memo<Triple<LibraryIndex, String, MusicLibraryData>, SearchUi> { (index, query, music) ->
@@ -674,7 +669,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app), AppActions {
                 sources = browse.sources,
                 allFilesAccess = user.allFilesAccess,
                 canRequestAllFilesAccess = StoragePermissions.canRequestAllFilesAccess,
-                videoCount = index.allVideos.size,
+                videoCount = index.countedVideos.size,
                 songCount = music.songs.size,
                 lastScanAt = input.lastScanAt,
             ).let(::withStats),
@@ -976,8 +971,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app), AppActions {
 
     /** The library page with only [sourceId]'s titles (a show counts when any episode is there). */
     private fun withSourceFilter(index: LibraryIndex, library: LibraryUi, sourceId: Long?): LibraryUi {
-        val counts = index.videoCountBySource
-        val sources = index.sources.filter { (counts[it.id] ?: 0) > 0 }.map { it.id to it.name }
+        val sources = index.sources.filter { it.id in index.countedSources }.map { it.id to it.name }
         if (sourceId == null || sources.none { it.first == sourceId }) return library.copy(sources = sources)
         fun onSource(item: LibraryItemUi): Boolean = when (item) {
             is LibraryItemUi.Video -> item.card.sourceId == sourceId
@@ -2066,7 +2060,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app), AppActions {
         val resolver = getApplication<Application>().contentResolver
         launchSafely("Couldn't save the library list") {
             val index = currentIndex()
-            val rows = index.allVideos.sortedWith(compareBy({ it.kind.name }, { (it.showTitle ?: it.title).lowercase() }, { it.video.season ?: 0 }, { it.video.episode ?: 0 }))
+            val rows = index.countedVideos.sortedWith(compareBy({ it.kind.name }, { (it.showTitle ?: it.title).lowercase() }, { it.video.season ?: 0 }, { it.video.episode ?: 0 }))
             val text = buildString {
                 appendLine("Kind,Title,Year,Show,Season,Episode,Length (min),Watched,Source,File")
                 for (item in rows) {
@@ -2098,7 +2092,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app), AppActions {
         val resolver = getApplication<Application>().contentResolver
         launchSafely("Couldn't save the history") {
             val index = currentIndex()
-            val rows = index.allVideos
+            val rows = index.countedVideos
                 .filter { it.video.lastPlayedAt != null || it.video.playCount > 0 }
                 .sortedByDescending { it.video.lastPlayedAt ?: 0L }
             val text = buildString {

@@ -875,6 +875,26 @@ class UiMappersTest {
         lastPlayedAt = lastPlayedAt,
     )
 
+    /** Preferences › Sources › Folders promises: "Browse still lists them, and nothing is deleted." */
+    @Test
+    fun aFolderTurnedOffIsStillInBrowseAndPlaylists() {
+        val film = video(1, DEVICE, "content://media/1/Film.mkv", kind = VideoKind.MOVIE).copy(folder = "Movies")
+        val clip = video(2, DEVICE, "content://media/2/Clip.mkv").copy(folder = "Private")
+        val small = LibraryIndex.build(listOf(row(film), row(clip)), listOf(device), preferLocalArtwork = false, hiddenFolders = setOf("Private"))
+
+        assertEquals(listOf(1L), small.videos.map { it.id })
+        assertTrue(small.otherVideos.isEmpty())
+        assertTrue(UiMappers.search(small, "Clip").results.isEmpty())
+        assertTrue(small.home.hero.none { it.playVideoId == 2L })
+        assertEquals("not in Preferences' numbers", listOf(1L), small.countedVideos.map { it.id })
+
+        assertEquals(listOf(2L), UiMappers.browseDir(small, DEVICE, "Private", idle)!!.videos.map { it.id })
+        assertEquals(2, UiMappers.sources(small, idle).single().videoCount)
+        assertEquals(listOf(2L, 1L), UiMappers.playlistDetails(small, 7, "Mine", listOf(2L, 1L)).videos.map { it.id })
+        assertNotNull("and it opens", UiMappers.videoDetails(small, 2L))
+        assertTrue("it is not in Hidden Videos", UiMappers.hiddenVideos(small, emptySet()).isEmpty())
+    }
+
     // Extras, new episodes, more sorts
 
     @Test
