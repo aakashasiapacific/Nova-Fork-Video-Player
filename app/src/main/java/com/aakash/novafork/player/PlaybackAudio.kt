@@ -33,6 +33,7 @@ internal class PlaybackAudio(
     private val appContext = context.applicationContext
     private val audioManager: AudioManager = checkNotNull(appContext.getSystemService(AudioManager::class.java))
     private var hasFocus = false
+    private var ducked = false
     private var noisyRegistered = false
 
     private val focusRequest: AudioFocusRequest = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
@@ -98,21 +99,34 @@ internal class PlaybackAudio(
         when (change) {
             AudioManager.AUDIOFOCUS_GAIN -> {
                 hasFocus = true
+                ducked = false
                 listener.onDuck(false)
                 listener.onFocusRegained()
             }
             AudioManager.AUDIOFOCUS_LOSS -> {
                 abandonFocus()
                 listener.onFocusLost(transient = false)
+                endDuck()
             }
             AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> {
                 // Not held meanwhile: played by hand before it comes back, it has to be asked for,
                 // or both apps sound together.
                 hasFocus = false
                 listener.onFocusLost(transient = true)
+                endDuck()
             }
-            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> listener.onDuck(true)
+            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> {
+                ducked = true
+                listener.onDuck(true)
+            }
         }
+    }
+
+    /** Turned down, then paused: played again by hand, no "focus regained" comes to turn it back up. */
+    private fun endDuck() {
+        if (!ducked) return
+        ducked = false
+        listener.onDuck(false)
     }
 
     private companion object {
