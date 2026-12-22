@@ -59,19 +59,43 @@ object SongPulses {
     private var songId: Long? = null
     private var job: Job? = null
 
+    /** Reads the playing song's pulse; set by [prepare], run only while the bars are on screen. */
+    private var read: (() -> Unit)? = null
+
+    /** How many "now playing" bars are on screen ([watch]). */
+    private var watchers = 0
+
     @Volatile private var positionMs = 0L
     @Volatile private var reportedAt = 0L
     @Volatile private var playing = false
 
-    /** [id] (at [uri]) is now the playing song: its pulse, from the cache or read in the background. */
+    /** Bars are on screen: the playing song's pulse is read if it isn't known yet. Main thread, as all but the reading. */
+    fun watch() {
+        watchers++
+        if (_current.value == null && job?.isActive != true) read?.invoke()
+    }
+
+    /** The bars are gone (paused, or the app is off screen): nothing is read for nobody. */
+    fun unwatch() {
+        watchers--
+        if (watchers == 0) job?.cancel()
+    }
+
+    /**
+     * [id] (at [uri]) is now the playing song: its pulse, from the cache or read in the background
+     * while the bars are on screen (reading it decodes the whole song).
+     */
     fun prepare(context: Context, scope: CoroutineScope, id: Long, uri: String) {
         if (id == songId) return
         songId = id
         job?.cancel()
         val cached = synchronized(cache) { cache[id] }
         _current.value = cached
-        if (cached != null) return
-        val appContext = context.applicationContext
+        read = if (cached == null) ({ start(context.applicationContext, scope, id, uri) }) else null
+        if (watchers > 0) read?.invoke()
+    }
+
+    private fun start(appContext: Context, scope: CoroutineScope, id: Long, uri: String) {
         job = scope.launch(Dispatchers.Default) {
             val pulse = try {
                 analyse(appContext, Uri.parse(uri))
@@ -88,6 +112,7 @@ object SongPulses {
     /** Nothing plays any more. */
     fun clear() {
         job?.cancel()
+        read = null
         songId = null
         _current.value = null
         playing = false
@@ -117,6 +142,8 @@ object SongPulses {
             } ?: return null
             extractor.selectTrack(track)
             val format = extractor.getTrackFormat(track)
+            // An audiobook or a mix would take minutes to decode: its bars bounce on their own.
+            if (format.containsKey(MediaFormat.KEY_DURATION) && format.getLong(MediaFormat.KEY_DURATION) > MAX_LENGTH_US) return null
             val mime = format.getString(MediaFormat.KEY_MIME) ?: return null
             var sampleRate = format.getInteger(MediaFormat.KEY_SAMPLE_RATE)
             var channels = format.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
@@ -260,6 +287,7 @@ object SongPulses {
     private const val TAG = "SongPulses"
     private const val CACHE_SIZE = 24
     private const val TIMEOUT_US = 10_000L
+    private const val MAX_LENGTH_US = 20 * 60_000_000L
     private const val MAX_CARRY_MS = 1_500L
     private const val LOUD_PERCENTILE = 0.95f
     private const val BASS_HZ = 150f
