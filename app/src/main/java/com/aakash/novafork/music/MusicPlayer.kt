@@ -229,8 +229,15 @@ class MusicPlayer(
 
     val hasContent: Boolean get() = _state.value.active
 
+    /** Reads the queue kept from last time. */
+    private val restoreJob: Job = scope.launch { restore() }
+
+    /** The queue kept from last time is still being read: what is asked for now waits for it ([awaitRestored]). */
+    val restoring: Boolean get() = restoreJob.isActive
+
+    suspend fun awaitRestored() = restoreJob.join()
+
     init {
-        scope.launch { restore() }
         // The equaliser follows the setting as it changes, on whichever player is current.
         AudioEffects.follow(appContext, scope) { mediaPlayer }
     }

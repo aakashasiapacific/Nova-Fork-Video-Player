@@ -103,7 +103,11 @@ class MusicService : Service() {
         createChannel()
         session = PlaybackSession(this, openAppIntent, controls, seekButtons = false)
         // The home-screen Now Playing widget follows the player while the service runs.
-        NowPlayingWidget.follow(this, player.state, scope)
+        // Not before the queue is back, or it would say Not Playing meanwhile.
+        scope.launch {
+            player.awaitRestored()
+            NowPlayingWidget.follow(this@MusicService, player.state, scope)
+        }
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -119,15 +123,30 @@ class MusicService : Service() {
             // Plain Main: a state change inside a player call is handled after that call.
             scope.launch(Dispatchers.Main) { player.state.collect { sync() } }
         }
-        when (intent?.action) {
+        val action = intent?.action
+        if (player.restoring) {
+            // Started by the widget or a notification after Android ended the app: the queue is
+            // still being read, and the button is for that queue.
+            scope.launch(Dispatchers.Main) {
+                player.awaitRestored()
+                act(action)
+                sync()
+            }
+        } else {
+            act(action)
+            sync()
+        }
+        return START_NOT_STICKY
+    }
+
+    private fun act(action: String?) {
+        when (action) {
             ACTION_PLAY -> player.play()
             ACTION_PAUSE -> player.pause()
             ACTION_NEXT -> player.next()
             ACTION_PREVIOUS -> player.previous()
             ACTION_STOP -> player.close()
         }
-        sync()
-        return START_NOT_STICKY
     }
 
     /** Music plays on in the background, until the app is cleared from recents (owner's choice). */
@@ -158,7 +177,7 @@ class MusicService : Service() {
 
     /** Media session, foreground state and notification in line with the player. */
     private fun sync() {
-        if (destroyed) return
+        if (destroyed || player.restoring) return
         val state = player.state.value
         val now = state.nowPlaying
         loadArtwork(now?.artUri)
