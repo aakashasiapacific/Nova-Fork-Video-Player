@@ -48,6 +48,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -68,6 +69,7 @@ import com.aakash.novafork.ui.common.NovaIcon
 import com.aakash.novafork.ui.common.NovaMenuItem
 import com.aakash.novafork.ui.common.PathCrumb
 import com.aakash.novafork.ui.common.ScanBanner
+import com.aakash.novafork.ui.common.FolderBookmarks
 import com.aakash.novafork.ui.common.VideoMenuBox
 import com.aakash.novafork.ui.common.deviceAccessNotice
 import com.aakash.novafork.ui.common.metaLine
@@ -88,6 +90,7 @@ import com.aakash.novafork.ui.model.SourceUi
 import com.aakash.novafork.ui.model.VideoCardUi
 import com.aakash.novafork.ui.settings.IconTile
 import com.aakash.novafork.ui.settings.tileColor
+import com.aakash.novafork.ui.theme.NovaColors
 
 private val PaneGutter = 28.dp
 
@@ -223,6 +226,14 @@ private fun SourcesPane(
                     item(key = "allowDevice", contentType = "action") {
                         ActionRow(R.drawable.ic_video_library, "Allow Access to Videos", actions::requestPermission)
                     }
+                }
+            }
+
+            val bookmarks = FolderBookmarks.all.toList()
+            if (bookmarks.isNotEmpty()) {
+                sectionHeader("bookmarks", "Bookmarks")
+                items(bookmarks, key = { "mark:${it.sourceId}:${it.path}" }, contentType = { "action" }) { mark ->
+                    ActionRow(R.drawable.ic_bookmark, mark.name) { actions.navigate(Route.BrowseDir(mark.sourceId, mark.path)) }
                 }
             }
 
@@ -647,6 +658,16 @@ private fun BrowseDirHeader(dir: BrowseDirUi, actions: AppActions, modifier: Mod
                     ButtonLabel(R.drawable.ic_shuffle, "Shuffle")
                 }
                 Spacer(Modifier.width(4.dp))
+            }
+            // Bookmark this folder: it then sits among the sources for a quick way back.
+            val context = LocalContext.current
+            val marked = FolderBookmarks.isBookmarked(dir.sourceId, dir.path)
+            IosIconButton(onClick = { FolderBookmarks.toggle(context, dir.sourceId, dir.path, dir.title) }) {
+                NovaIcon(
+                    R.drawable.ic_bookmark,
+                    contentDescription = if (marked) "Remove Bookmark" else "Bookmark Folder",
+                    tint = if (marked) NovaColors.IosBlue else Color.White,
+                )
             }
             IosIconButton(onClick = { actions.rescanSource(dir.sourceId) }, enabled = !dir.isLoading) {
                 NovaIcon(R.drawable.ic_refresh, contentDescription = "Refresh")
