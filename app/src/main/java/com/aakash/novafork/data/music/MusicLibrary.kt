@@ -1,6 +1,7 @@
 package com.aakash.novafork.data.music
 
 import com.aakash.novafork.core.audio.MusicKeys
+import com.aakash.novafork.core.audio.ReleaseKind
 import com.aakash.novafork.core.library.NaturalOrder
 import com.aakash.novafork.data.db.SongEntity
 import com.aakash.novafork.sources.music.SongArt
@@ -18,6 +19,11 @@ data class Album(
     /** Newest file of the album, for "Recently Added". */
     val dateAdded: Long,
 ) {
+    /** On an artist's page it stands under Singles & EPs, as Apple Music sorts them. */
+    val isSingleOrEp: Boolean by lazy(LazyThreadSafetyMode.PUBLICATION) {
+        ReleaseKind.isSingleOrEp(title, songs.map { it.durationMs }, songs.mapNotNull { it.trackNumber }.maxOrNull())
+    }
+
     /** The album's art: its cover file, else the picture in its first song. */
     val artUri: String? get() = songs.firstNotNullOfOrNull { it.coverUri } ?: songs.firstOrNull()?.let { SongArt.embedded(it.uri) }
 }

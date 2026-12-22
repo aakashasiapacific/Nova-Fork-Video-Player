@@ -6,14 +6,17 @@ import android.net.Uri
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.util.Log
+import com.aakash.novafork.core.audio.LyricPauses
 import com.aakash.novafork.core.audio.Lyrics
 import com.aakash.novafork.core.audio.MusicKeys
 import com.aakash.novafork.data.Settings
 import com.aakash.novafork.data.db.SongEntity
 import com.aakash.novafork.data.music.MusicLibrary
+import com.aakash.novafork.data.music.MusicPicks
 import com.aakash.novafork.data.music.MusicRepository
 import com.aakash.novafork.data.music.OnlineLyrics
 import com.aakash.novafork.data.music.SimilarSongs
+import com.aakash.novafork.data.music.WebAudio
 import com.aakash.novafork.player.AudioEffects
 import com.aakash.novafork.player.OpenedMedia
 import com.aakash.novafork.player.PlayQueue
@@ -89,6 +92,8 @@ data class MusicPlayerState(
     val error: String? = null,
     /** The song's .lrc lyrics, once loaded; null when it has none. */
     val lyrics: Lyrics? = null,
+    /** The owner's own timing for these lyrics, in ms (later when positive); already in [lyrics]. */
+    val lyricsShiftMs: Long = 0,
     /**
      * The queue came back after the app was closed (cleared from recents) and hasn't played
      * since: paused at its song and position, shown only on the Audio tab.
@@ -294,10 +299,24 @@ class MusicPlayer(
     /** [song]'s own .lrc lyrics, else LRCLIB's when that setting is on; shown if it is still the song by then. */
     private fun loadLyrics(song: SongEntity) {
         lyricsJob?.cancel()
+        rawLyrics = null
+        if (WebAudio.isWeb(song.id)) return
         lyricsJob = scope.launch {
             val lyrics = music.lyrics(song) ?: if (settings().onlineLyrics) OnlineLyrics.lyrics(appContext, song) else null
-            if (_state.value.nowPlaying?.songId == song.id) _state.update { it.copy(lyrics = lyrics) }
+            val marked = lyrics?.let { withContext(Dispatchers.Default) { LyricPauses.mark(it) } }
+            if (_state.value.nowPlaying?.songId != song.id) return@launch
+            rawLyrics = marked
+            showLyrics(MusicPicks.lyricsShift(settings().lyricsShifts, song))
         }
+    }
+
+    /** The playing song's lyrics as they are timed, before the owner's own shift. */
+    private var rawLyrics: Lyrics? = null
+
+    /** Shows the playing song's lyrics [shiftMs] later (sooner when negative). */
+    fun showLyrics(shiftMs: Long) {
+        val shifted = rawLyrics?.let { LyricPauses.shift(it, shiftMs) }
+        _state.update { it.copy(lyrics = shifted, lyricsShiftMs = shiftMs) }
     }
 
     /** Remembers the queue, song and position for after the app is closed. */
@@ -640,7 +659,7 @@ class MusicPlayer(
                 ).withQueue()
             }
             // The bars follow this song's own rhythm, read from its file in the background.
-            SongPulses.prepare(appContext, scope, song.id, song.uri)
+            if (WebAudio.isWeb(song.id)) SongPulses.clear() else SongPulses.prepare(appContext, scope, song.id, song.uri)
             loadLyrics(song)
             // Opened ahead while the song before played, when it was this one: no gap.
             val opened = takePreloaded(song.id) ?: open(song.uri)
@@ -698,6 +717,9 @@ class MusicPlayer(
                         fd.closeQuietly()
                         throw e
                     }
+                } else if (parsed.scheme == "http" || parsed.scheme == "https") {
+                    // Radio and podcasts. A stream that drops for a moment is picked up again.
+                    OpenedMedia(Media(libVLC, parsed).apply { addOption(":http-reconnect") }, null)
                 } else {
                     OpenedMedia(Media(libVLC, parsed.path ?: uri.removePrefix("file://")), null)
                 }
@@ -836,7 +858,8 @@ class MusicPlayer(
     }
 
     /** Autoplay is on and the queue plays through once (repeat off), as Apple Music's infinity button needs. */
-    private fun autoplayOn() = settings().musicAutoplay && _state.value.repeat == RepeatMode.OFF
+    private fun autoplayOn() = settings().musicAutoplay && _state.value.repeat == RepeatMode.OFF &&
+        queue.currentId?.let(WebAudio::isWeb) != true
 
     /**
      * Album After Album: when the queue was one whole album, another album to follow it, in track
@@ -1059,7 +1082,7 @@ class MusicPlayer(
                 lyrics = null,
             ).withQueue()
         }
-        SongPulses.prepare(appContext, scope, song.id, song.uri)
+        if (WebAudio.isWeb(song.id)) SongPulses.clear() else SongPulses.prepare(appContext, scope, song.id, song.uri)
         loadLyrics(song)
         saveResume()
         // It ended or failed while it faded in, before anyone listened: act on it now, once
@@ -1104,7 +1127,7 @@ class MusicPlayer(
 
     /** The volume (percent) [song]'s loudness tag asks for with Sound Check on; 100 otherwise. */
     private suspend fun volumeOf(song: SongEntity): Int =
-        if (settings().soundCheck) soundCheck.volumeFor(song.uri) else FULL_VOLUME
+        if (settings().soundCheck && !WebAudio.isWeb(song.id)) soundCheck.volumeFor(song.uri) else FULL_VOLUME
 
     private suspend fun findSong(songId: Long): SongEntity? = try {
         music.song(songId)
