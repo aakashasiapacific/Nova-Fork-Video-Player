@@ -1550,7 +1550,9 @@ class PlayerController(
         if (_state.value.error != null && request != null) {
             // Retry, continuing where it stopped when it had started.
             val position = _position.value.takeIf { playbackStarted && it > 0 }
-            openSession(request.copy(startPositionMs = position ?: request.startPositionMs), carry = null)
+            // With the tracks, subtitle files and timing chosen for it; before it was read, there are none.
+            val carry = if (nowPlaying == null) carried else carriedChoices()
+            openSession(request.copy(startPositionMs = position ?: request.startPositionMs), carry)
             return
         }
         if (ended) {
@@ -3190,7 +3192,7 @@ class PlayerController(
                 startOver = startAtMs <= 0L,
                 startPositionMs = startAtMs.takeIf { it > 0 },
             ),
-            carry = null,
+            carriedChoices(),
         )
     }
 
