@@ -39,6 +39,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ButtonColors
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
@@ -74,6 +75,7 @@ import com.aakash.novafork.core.format.Formats
 import com.aakash.novafork.ui.adaptive.LocalNovaDimens
 import com.aakash.novafork.ui.common.ArtPlaceholder
 import com.aakash.novafork.ui.common.BackdropArt
+import com.aakash.novafork.ui.common.FadingText
 import com.aakash.novafork.ui.common.IosButton
 import com.aakash.novafork.ui.common.IosSpinner
 import com.aakash.novafork.ui.common.LandscapeArt
@@ -567,12 +569,11 @@ internal fun TabletStillCard(
         }
         if (!description.isNullOrBlank()) {
             Spacer(Modifier.height(4.dp))
-            Text(
+            FadingText(
                 text = description,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
+                lines = 2,
             )
         }
         if (!footnote.isNullOrBlank()) {
@@ -586,6 +587,11 @@ internal fun TabletStillCard(
         }
     }
 }
+
+/** A grey pill with the accent on icon and label: the secondary Play and Shuffle buttons, as on the phone. */
+@Composable
+internal fun accentPillColors(): ButtonColors =
+    ButtonDefaults.filledTonalButtonColors(contentColor = MaterialTheme.colorScheme.primary)
 
 /** Episode tile for the show grid: still, "E3 · Title", two lines of overview, duration. */
 @Composable

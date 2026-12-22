@@ -123,6 +123,7 @@ private fun PlaylistHeader(playlist: PlaylistDetailsUi, actions: AppActions, mod
             IosFilledTonalButton(
                 onClick = { actions.playPlaylist(playlist.id, shuffle = true) },
                 enabled = hasVideos,
+                colors = accentPillColors(),
                 modifier = Modifier.height(48.dp),
             ) {
                 ButtonLabel(R.drawable.ic_shuffle, "Shuffle")

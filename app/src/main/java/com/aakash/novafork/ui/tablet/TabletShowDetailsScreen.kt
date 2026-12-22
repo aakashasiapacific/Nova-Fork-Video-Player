@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.horizontalScroll
@@ -404,8 +403,6 @@ private fun ShowHeadline(details: ShowDetailsUi, actions: AppActions) {
         Text(
             text = details.title,
             style = MaterialTheme.typography.displaySmall,
-            maxLines = 3,
-            overflow = TextOverflow.Ellipsis,
         )
         val meta = metaLine(
             details.year?.toString(),
@@ -569,6 +566,6 @@ private val ReadableWidth = 640.dp
 @Composable
 private fun AccentPill(onClick: () -> Unit, content: @Composable RowScope.() -> Unit) = IosFilledTonalButton(
     onClick = onClick,
-    colors = ButtonDefaults.filledTonalButtonColors(contentColor = MaterialTheme.colorScheme.primary),
+    colors = accentPillColors(),
     content = content,
 )

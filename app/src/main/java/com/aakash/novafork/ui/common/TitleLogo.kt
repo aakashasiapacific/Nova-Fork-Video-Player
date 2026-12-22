@@ -36,6 +36,8 @@ fun HeroTitle(
     maxWidthFraction: Float = 0.72f,
     textAlign: TextAlign = TextAlign.Center,
     logoAlignment: Alignment = Alignment.BottomCenter,
+    /** How many lines a written title may take; a title page shows it whole. */
+    maxLines: Int = 2,
 ) {
     var failed by remember(logoUrl) { mutableStateOf(false) }
     if (logoUrl != null && !failed) {
@@ -58,7 +60,7 @@ fun HeroTitle(
             fontWeight = FontWeight.Bold,
             color = Color.White,
             textAlign = textAlign,
-            maxLines = 2,
+            maxLines = maxLines,
             overflow = TextOverflow.Ellipsis,
             modifier = modifier,
         )

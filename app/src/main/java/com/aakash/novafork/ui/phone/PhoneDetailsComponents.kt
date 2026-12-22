@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.size
@@ -120,6 +121,9 @@ import kotlinx.coroutines.flow.first
  * details pages alike (so opening a title from the hero keeps the poster where it was).
  */
 internal val PosterOverlap = 40.dp
+
+/** The round back and "…" buttons at the top of a title's page, and a little air under them. */
+private val ButtonRowSpace = 56.dp
 
 /** Extra side margin for a details page's text on a phone in landscape. */
 private val LandscapeExtraGutter = 48.dp
@@ -223,11 +227,12 @@ internal fun BackdropPosterHeader(
             )
         }
         if (!showPoster) {
-            Box(Modifier.fillMaxWidth().height(backdropHeight)) {
+            // As tall as the picture, or taller when an endless title needs it: never up under the round buttons.
+            Box(Modifier.fillMaxWidth().heightIn(min = backdropHeight)) {
                 // Darker towards the foot, so the white text reads over any picture.
                 Box(
                     Modifier
-                        .fillMaxSize()
+                        .matchParentSize()
                         .background(
                             Brush.verticalGradient(
                                 0f to Color.Transparent,
@@ -243,7 +248,7 @@ internal fun BackdropPosterHeader(
                     Modifier
                         .align(Alignment.BottomStart)
                         .fillMaxWidth()
-                        .padding(start = dims.gutter, end = dims.gutter, bottom = 14.dp),
+                        .padding(start = dims.gutter, end = dims.gutter, top = statusBar + ButtonRowSpace, bottom = 14.dp),
                     content = info,
                 )
             }
@@ -423,6 +428,7 @@ internal fun PhoneDetailsHeader(
             logoAlignment = Alignment.BottomStart,
             maxWidthFraction = 1f,
             logoHeight = 48.dp,
+            maxLines = Int.MAX_VALUE,
         )
         if (!originalTitle.isNullOrBlank() && originalTitle != title) {
             Text(

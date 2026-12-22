@@ -730,12 +730,11 @@ internal fun PhoneEpisodeRow(
             )
             val overview = episode.overview.takeUnless { spoilerHidden }
             if (!overview.isNullOrBlank()) {
-                Text(
+                FadingText(
                     text = overview,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
+                    lines = 2,
                     modifier = Modifier.padding(top = Spacing.xs),
                 )
             }

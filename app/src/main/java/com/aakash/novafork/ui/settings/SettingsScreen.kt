@@ -58,6 +58,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aakash.novafork.R
 import com.aakash.novafork.ui.adaptive.DeviceLayout
+import com.aakash.novafork.ui.adaptive.sidebarWidth
 import com.aakash.novafork.ui.common.CollapsedTitleBar
 import com.aakash.novafork.ui.common.IosColors
 import com.aakash.novafork.ui.common.IosTextButton
@@ -72,7 +73,6 @@ import com.aakash.novafork.ui.model.SettingsUi
 import com.aakash.novafork.ui.phone.PhoneTopBar
 
 private val PhoneMargin = 16.dp
-private val TabletListWidth = 300.dp
 private val TabletContentMaxWidth = 720.dp
 
 /**
@@ -485,7 +485,7 @@ private fun TabletSettings(state: SettingsUi, actions: AppActions, modifier: Mod
     Row(modifier.fillMaxSize()) {
         Column(
             Modifier
-                .width(TabletListWidth)
+                .width(sidebarWidth(expanded = 300.dp))
                 .fillMaxHeight()
                 .verticalScroll(rememberScrollState())
                 .padding(contentPadding.extend(horizontal = 16.dp, top = 24.dp, bottom = 16.dp)),
