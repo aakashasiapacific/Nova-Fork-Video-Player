@@ -57,6 +57,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
@@ -76,11 +77,14 @@ import com.aakash.novafork.ui.common.IosButton
 import com.aakash.novafork.ui.common.IosSpinner
 import com.aakash.novafork.ui.common.LandscapeArt
 import com.aakash.novafork.ui.common.LocalPagePull
+import com.aakash.novafork.ui.common.LocalSourceDots
+import com.aakash.novafork.ui.common.LocalSpoilerSafe
 import com.aakash.novafork.ui.common.GlassCircle
 import com.aakash.novafork.ui.common.NovaIcon
 import com.aakash.novafork.ui.common.resumeLine
 import com.aakash.novafork.ui.common.PosterArt
 import com.aakash.novafork.ui.common.ProgressStrip
+import com.aakash.novafork.ui.common.SourceDot
 import com.aakash.novafork.ui.common.WatchedBadge
 import com.aakash.novafork.ui.common.WatchedMark
 import com.aakash.novafork.ui.theme.Spacing
@@ -94,6 +98,8 @@ import com.aakash.novafork.ui.model.LibraryItemUi
 import com.aakash.novafork.ui.model.MediaKind
 import com.aakash.novafork.ui.model.ShowCardUi
 import com.aakash.novafork.ui.model.VideoCardUi
+import com.aakash.novafork.ui.phone.UhdTag
+import com.aakash.novafork.ui.phone.episodeLengthLabel
 import com.aakash.novafork.ui.theme.NovaColors
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
@@ -295,6 +301,9 @@ internal fun TabletPosterCard(
     watched: Boolean = false,
     badge: String? = null,
     selected: Boolean = false,
+    /** The video's source, for the source colour dot (Preferences › Appearance). */
+    sourceId: Long? = null,
+    uhd: Boolean = false,
 ) {
     val dims = LocalNovaDimens.current
     val shape = RoundedCornerShape(dims.cardRadius)
@@ -327,6 +336,8 @@ internal fun TabletPosterCard(
                 watched -> WatchedBadge(Modifier.align(Alignment.TopEnd).padding(8.dp))
                 badge != null -> ImageLabel(badge, Modifier.align(Alignment.TopEnd).padding(8.dp), emphasized = true)
             }
+            if (sourceId != null && LocalSourceDots.current) SourceDot(sourceId, Modifier.align(Alignment.TopStart).padding(9.dp))
+            if (uhd) UhdTag(Modifier.align(Alignment.BottomEnd).padding(8.dp))
             ProgressStrip(progress, Modifier.align(Alignment.BottomCenter))
         }
         Spacer(Modifier.height(Spacing.sm))
@@ -346,52 +357,6 @@ internal fun TabletPosterCard(
             )
         }
     }
-}
-
-/** Poster card for a video: tap opens details (streams play), long-press plays (streams open details). */
-@Composable
-internal fun TabletVideoPosterCard(
-    card: VideoCardUi,
-    onOpen: (Long) -> Unit,
-    onPlay: (Long) -> Unit,
-    modifier: Modifier = Modifier,
-    selected: Boolean = false,
-) {
-    val stream = card.kind == MediaKind.STREAM
-    TabletPosterCard(
-        artwork = card.artwork,
-        title = card.primaryLine(),
-        subtitle = card.secondaryLine(),
-        onClick = { if (stream) onPlay(card.id) else onOpen(card.id) },
-        onLongClick = { if (stream) onOpen(card.id) else onPlay(card.id) },
-        onLongClickLabel = if (stream) "Details" else "Play",
-        modifier = modifier,
-        progress = card.progress,
-        watched = card.watched,
-        selected = selected,
-    )
-}
-
-@Composable
-internal fun TabletShowPosterCard(
-    card: ShowCardUi,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    onLongClick: (() -> Unit)? = null,
-    selected: Boolean = false,
-) {
-    TabletPosterCard(
-        artwork = card.artwork,
-        title = card.title,
-        subtitle = card.subtitleLine(),
-        onClick = onClick,
-        onLongClick = onLongClick,
-        onLongClickLabel = if (onLongClick != null) "Details" else null,
-        modifier = modifier,
-        watched = card.episodeCount > 0 && card.unwatchedCount == 0,
-        badge = if (card.unwatchedCount > 0) "${card.unwatchedCount} new" else null,
-        selected = selected,
-    )
 }
 
 /** Poster card for any library item. */
@@ -416,6 +381,8 @@ internal fun TabletLibraryItemCard(
             progress = item.card.progress,
             watched = item.card.watched,
             selected = selected,
+            sourceId = item.card.sourceId,
+            uhd = item.card.uhd,
         )
         is LibraryItemUi.Show -> TabletPosterCard(
             artwork = item.card.artwork,
@@ -532,6 +499,8 @@ internal fun TabletStillCard(
     badge: String? = null,
     highlighted: Boolean = false,
     onClickLabel: String = "Play",
+    /** Spoiler-safe: the picture is kept blurred. */
+    blurArt: Boolean = false,
 ) {
     val dims = LocalNovaDimens.current
     val shape = RoundedCornerShape(dims.cardRadius)
@@ -560,7 +529,13 @@ internal fun TabletStillCard(
                 .outlineIf(highlighted, MaterialTheme.colorScheme.primary, shape)
                 .indication(interactionSource, LocalIndication.current),
         ) {
-            LandscapeArt(artwork = artwork, title = title, modifier = Modifier.fillMaxSize())
+            LandscapeArt(
+                artwork = artwork,
+                title = title,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .then(if (blurArt) Modifier.clip(shape).blur(24.dp) else Modifier),
+            )
             if (badge != null) ImageLabel(badge, Modifier.align(Alignment.TopStart).padding(10.dp), emphasized = true)
             WatchedMark(watched, Modifier.align(Alignment.TopEnd).padding(10.dp))
             if (cornerLabel != null) {
@@ -615,21 +590,21 @@ internal fun TabletEpisodeCard(
     modifier: Modifier = Modifier,
     isNextUp: Boolean = false,
 ) {
+    // Spoiler-safe: an episode not started yet keeps its picture and summary to itself.
+    val spoilerHidden = LocalSpoilerSafe.current && !episode.watched && (episode.progress ?: 0f) <= 0f
     TabletStillCard(
         artwork = episode.artwork,
         title = metaLine(episode.code.ifBlank { "E${episode.episode}" }, episode.title),
         onClick = onClick,
         onLongClick = onLongClick,
         modifier = modifier,
-        // Spoiler-safe: an episode not started yet keeps its summary to itself.
-        description = episode.overview.takeUnless {
-            com.aakash.novafork.ui.common.LocalSpoilerSafe.current && !episode.watched && (episode.progress ?: 0f) <= 0f
-        },
-        footnote = metaLine(durationLabel(episode.durationMs), airDateLabel(episode.airDate)),
+        description = episode.overview.takeUnless { spoilerHidden },
+        footnote = metaLine(episodeLengthLabel(episode), airDateLabel(episode.airDate)),
         progress = episode.progress,
         watched = episode.watched,
         badge = if (isNextUp) "Next up" else null,
         highlighted = isNextUp,
+        blurArt = spoilerHidden,
     )
 }
 

@@ -308,7 +308,7 @@ internal fun PhonePosterCard(
 
 /** Apple TV's tiny "4K" tag in a poster's corner: white letters on a dark frosted chip. */
 @Composable
-private fun UhdTag(modifier: Modifier = Modifier) {
+internal fun UhdTag(modifier: Modifier = Modifier) {
     Text(
         "4K",
         fontSize = 9.sp,
@@ -766,7 +766,7 @@ internal fun PhoneEpisodeRow(
 }
 
 /** "45m" for an episode not started, "28m left" once part-way; null when the length is unknown. */
-private fun episodeLengthLabel(episode: EpisodeUi): String? {
+internal fun episodeLengthLabel(episode: EpisodeUi): String? {
     val duration = episode.durationMs?.takeIf { it > 0 } ?: return null
     val progress = episode.progress
     if (progress != null && progress > 0f && progress < 1f) {
@@ -780,7 +780,7 @@ private fun episodeLengthLabel(episode: EpisodeUi): String? {
  * unless a pinch has just resized the grid; else fitted to the width.
  */
 @Composable
-private fun libraryColumns(minCell: Dp): GridCells {
+internal fun libraryColumns(minCell: Dp): GridCells {
     val pinched = pinchedCell
     val fixed = LocalPosterColumns.current.count
     return when {
@@ -793,7 +793,7 @@ private fun libraryColumns(minCell: Dp): GridCells {
 
 /** A library title as a list row (Library layout: List): a small poster, the title and its caption. */
 @Composable
-private fun PhoneLibraryListRow(
+internal fun PhoneLibraryListRow(
     title: String,
     subtitle: String?,
     artwork: Artwork,
@@ -1089,7 +1089,7 @@ private var pinchedCell by mutableStateOf<Dp?>(null)
  * posters glide to their new places. One finger still scrolls as before.
  */
 @Composable
-private fun Modifier.pinchColumns(state: LazyGridState): Modifier {
+internal fun Modifier.pinchColumns(state: LazyGridState): Modifier {
     val dims = LocalNovaDimens.current
     val haptics = LocalHapticFeedback.current
     return pointerInput(state, dims) {
