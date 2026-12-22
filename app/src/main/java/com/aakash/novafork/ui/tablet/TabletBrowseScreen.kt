@@ -91,6 +91,7 @@ import com.aakash.novafork.ui.model.ScanUi
 import com.aakash.novafork.ui.model.SourceUi
 import com.aakash.novafork.ui.model.VideoCardUi
 import com.aakash.novafork.ui.settings.IconTile
+import com.aakash.novafork.ui.settings.RowChevron
 import com.aakash.novafork.ui.settings.tileColor
 import com.aakash.novafork.ui.theme.NovaColors
 
@@ -554,6 +555,7 @@ private fun ActionTile(
         modifier = modifier.height(168.dp),
         shape = RoundedCornerShape(24.dp),
         color = MaterialTheme.colorScheme.surfaceContainer,
+        contentColor = Color.White,
     ) {
         Column(Modifier.padding(20.dp)) {
             Box(
@@ -789,6 +791,7 @@ private fun FolderTile(folder: FolderUi, onClick: () -> Unit) {
         onClick = onClick,
         shape = RoundedCornerShape(16.dp),
         color = MaterialTheme.colorScheme.surfaceContainer,
+        contentColor = Color.White,
         modifier = Modifier.fillMaxWidth(),
     ) {
         Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -813,12 +816,8 @@ private fun FolderTile(folder: FolderUi, onClick: () -> Unit) {
                     maxLines = 2,
                 )
             }
-            NovaIcon(
-                R.drawable.ic_chevron_right,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(20.dp),
-            )
+            Spacer(Modifier.width(8.dp))
+            RowChevron()
         }
     }
 }

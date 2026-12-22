@@ -21,18 +21,17 @@ import com.aakash.novafork.ui.model.Artwork
  */
 @Composable
 internal fun FolderPosters(posters: List<Artwork>, modifier: Modifier = Modifier, icon: @Composable () -> Unit) {
-    Box(modifier.size(width = PosterWidth + PosterStep * 2, height = PosterHeight), contentAlignment = Alignment.Center) {
+    Box(modifier.size(width = PosterWidth + PosterStep * 2, height = PosterHeight), contentAlignment = Alignment.CenterStart) {
         if (posters.isEmpty()) {
             icon()
             return@Box
         }
-        val spread = PosterStep * (posters.size - 1)
         posters.forEachIndexed { index, artwork ->
             val shape = RoundedCornerShape(4.dp)
             Box(
                 Modifier
                     .zIndex(-index.toFloat())
-                    .offset(x = PosterStep * index - spread / 2)
+                    .offset(x = PosterStep * index)
                     .size(PosterWidth, PosterHeight)
                     .clip(shape)
                     .background(IosColors.GroupedCard)

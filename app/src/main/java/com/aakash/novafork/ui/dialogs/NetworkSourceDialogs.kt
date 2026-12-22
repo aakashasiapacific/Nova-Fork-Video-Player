@@ -62,6 +62,7 @@ import com.aakash.novafork.ui.model.PlexSignInUi
 import com.aakash.novafork.ui.model.ServerLibraryUi
 import com.aakash.novafork.ui.model.UpnpServerUi
 import com.aakash.novafork.ui.settings.IconTile
+import com.aakash.novafork.ui.settings.RowChevron
 import com.aakash.novafork.ui.settings.tileColor
 
 /** One kind of server the "Add Network Source" picker offers. */
@@ -547,7 +548,7 @@ private fun PlexServerRow(server: PlexServerUi, onClick: () -> Unit) {
                 )
             }
             if (server.reachable) {
-                NovaIcon(R.drawable.ic_chevron_right, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                RowChevron()
             }
         }
     }
