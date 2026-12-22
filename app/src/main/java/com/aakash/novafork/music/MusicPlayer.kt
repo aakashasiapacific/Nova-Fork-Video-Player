@@ -689,13 +689,15 @@ class MusicPlayer(
             // The bars follow this song's own rhythm, read from its file in the background.
             if (WebAudio.isWeb(song.id)) SongPulses.clear() else SongPulses.prepare(appContext, scope, song.id, song.uri)
             loadLyrics(song)
+            // Before the file is opened: skipped in the middle of this, nothing is left open.
+            val volume = volumeOf(song)
             // Opened ahead while the song before played, when it was this one: no gap.
             val opened = takePreloaded(song.id) ?: open(song.uri)
             if (opened == null) {
                 onFailed(song, "Can't open this song")
                 return@launch
             }
-            songVolume = volumeOf(song)
+            songVolume = volume
             val player = try {
                 (mediaPlayer ?: VlcEngine.newMediaPlayer(appContext).also {
                     it.setEventListener(eventListener)
