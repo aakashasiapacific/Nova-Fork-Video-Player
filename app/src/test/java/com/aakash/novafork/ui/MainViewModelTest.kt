@@ -187,6 +187,8 @@ class MainViewModelTest {
         HomeSnapshot.write(app.filesDir, vm.state.value.home)
         vm.hideVideo(DUNE)
         waitUntil("Dune to go") { DUNE !in vm.continueIds() }
+        // The three seconds it waits for more changes have begun.
+        pass(100)
         vm.onShown(false)
         pass(700)
         assertFalse(requireNotNull(HomeSnapshot.read(app.filesDir)).continueWatching.any { it.id == DUNE })
