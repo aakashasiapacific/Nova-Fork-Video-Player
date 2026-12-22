@@ -46,13 +46,7 @@ internal class TvContent(
         /** Opens [uri] once to see that it can be read and how long it is. */
         suspend fun of(context: Context, graph: AppGraph, uri: String, extension: String): TvContent = withContext(Dispatchers.IO) {
             if (uri.startsWith("content:") || uri.startsWith("file:") || uri.startsWith("/")) {
-                val length = openLocal(context, uri).use { it.statSize }
-                if (length <= 0) throw NotForTvException("This file can't be sent to a TV")
-                return@withContext TvContent(length, extension) { from ->
-                    val stream = ParcelFileDescriptor.AutoCloseInputStream(openLocal(context, uri))
-                    stream.channel.position(from)
-                    RemoteRead(stream, from, length)
-                }
+                return@withContext ofFile(context, uri, extension)
             }
             if (StreamQuality.isPlaylist(uri)) throw NotForTvException(LIVE)
             val source = graph.library.sourceForUri(uri)
@@ -76,6 +70,16 @@ internal class TvContent(
             }
             if (length <= 0) throw NotForTvException(LIVE)
             TvContent(length, extension) { from -> open(from, validator) }
+        }
+
+        fun ofFile(context: Context, uri: String, extension: String): TvContent {
+            val length = openLocal(context, uri).use { it.statSize }
+            if (length <= 0) throw NotForTvException("This file can't be sent to a TV")
+            return TvContent(length, extension) { from ->
+                val stream = ParcelFileDescriptor.AutoCloseInputStream(openLocal(context, uri))
+                stream.channel.position(from)
+                RemoteRead(stream, from, length)
+            }
         }
 
         private const val LIVE = "Live streams can't be sent to a TV, only whole videos"

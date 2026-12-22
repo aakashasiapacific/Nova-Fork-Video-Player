@@ -26,6 +26,7 @@ import com.aakash.novafork.download.DownloadItem
 import com.aakash.novafork.download.DownloadState
 import com.aakash.novafork.download.VideoDownloads
 import com.aakash.novafork.ui.model.AppUiState
+import com.aakash.novafork.ui.model.CastDeviceUi
 import com.aakash.novafork.ui.settings.DownloadRows
 import com.aakash.novafork.ui.settings.DownloadedVideo
 import com.aakash.novafork.ui.settings.SettingsCard
@@ -219,4 +220,36 @@ class NetworkPicksScreensTest {
         after("tablet_quality_panel", "Speed 1.0×")
         compose.onNodeWithText("Auto").assertExists()
     }
+
+    private val devices = listOf(CastDeviceUi("Chromecast-1", "Bedroom Chromecast"), CastDeviceUi("dlna:uuid:1", "Living Room TV"))
+
+    @Test
+    fun castToATvOnThePhone() {
+        player("cast", FakePlayer.casting().copy(castDevices = devices, castingTo = "Living Room TV", isPlaying = false))
+        castList("cast_sheet")
+    }
+
+    @Test
+    @Config(qualifiers = "sw800dp-w1280dp-h800dp-land-xhdpi")
+    fun castToATvOnTheTablet() {
+        player("tablet_cast", FakePlayer.casting().copy(castDevices = devices, castingTo = "Living Room TV", isPlaying = false))
+        castList("tablet_cast_sheet")
+    }
+
+    private fun castList(name: String) {
+        compose.onNodeWithContentDescription("Casting to Living Room TV").performClick()
+        after(name)
+        compose.onNodeWithText("Bedroom Chromecast").assertExists()
+    }
+
+    @Test
+    fun aTvThatCantPlayTheFormat() = player(
+        "cast_refused",
+        FakePlayer.casting().copy(
+            castingTo = "Living Room TV",
+            isPlaying = false,
+            isBuffering = false,
+            error = "Living Room TV can't play this video (MKV). A TV only plays the formats it knows itself",
+        ),
+    )
 }

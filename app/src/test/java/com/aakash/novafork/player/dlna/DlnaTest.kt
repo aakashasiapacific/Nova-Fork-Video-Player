@@ -1,5 +1,6 @@
 package com.aakash.novafork.player.dlna
 
+import androidx.test.core.app.ApplicationProvider
 import com.aakash.novafork.sources.LocalVideoServer
 import com.aakash.novafork.sources.RemoteRead
 import java.io.ByteArrayInputStream
@@ -168,6 +169,17 @@ class DlnaTest {
         until { tv.state == "PAUSED_PLAYBACK" }
         assertTrue(events.seen.toString(), "playing" !in events.seen)
         player.unload()
+    }
+
+    @Test
+    fun aFileOfThePhoneIsReadFromAnyPlace() = runBlocking {
+        val file = java.io.File.createTempFile("film", ".mp4").apply { writeBytes(film) }
+        val sent = TvContent.ofFile(ApplicationProvider.getApplicationContext(), "file://${file.path}", "mp4")
+        assertEquals(film.size.toLong(), sent.total)
+        assertEquals("video/mp4", sent.mimeType)
+        assertArrayEquals(film.copyOfRange(500_000, film.size), sent.open(500_000).use { it.stream.readBytes() })
+        file.delete()
+        Unit
     }
 
     @Test

@@ -104,6 +104,12 @@ internal class TvPlayer(
         if (started) command("seek") { control.seek(positionMs) }
     }
 
+    /** The next video can't go to the TV: the one before doesn't play on meanwhile. */
+    fun stop() {
+        unload()
+        command("stop") { control.stop() }
+    }
+
     /** Forgets the video without telling the TV: another one follows, or [close]. */
     fun unload() {
         job?.cancel()
@@ -194,7 +200,7 @@ internal class TvPlayer(
                         if (!wanted) idleSince = now()
                         if (status.failed || now() - idleSince > START_TIMEOUT_MS) return fail(cantPlay(extension))
                     }
-                    durationMs > 0 && timeMs >= durationMs - maxOf(END_MS, durationMs / 50) -> {
+                    durationMs > 0 && timeMs >= durationMs - END_MS -> {
                         isPlaying = false
                         job = null
                         return host.onTvEnded()
@@ -231,6 +237,6 @@ internal class TvPlayer(
         const val MAX_SEEK_TRIES = 4
         const val START_TIMEOUT_MS = 20_000L
         const val STOP_TIMEOUT_MS = 4_000L
-        const val END_MS = 5_000L
+        const val END_MS = 10_000L
     }
 }

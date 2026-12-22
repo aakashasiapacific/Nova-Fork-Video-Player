@@ -32,7 +32,15 @@ import com.aakash.novafork.data.SmbCredentials
 import com.aakash.novafork.data.db.VideoEntity
 import com.aakash.novafork.data.db.VideoKind
 import com.aakash.novafork.data.db.VideoWithMeta
+import com.aakash.novafork.player.dlna.DlnaControl
+import com.aakash.novafork.player.dlna.DlnaDevice
+import com.aakash.novafork.player.dlna.DlnaDiscovery
+import com.aakash.novafork.player.dlna.LanNetwork
+import com.aakash.novafork.player.dlna.NotForTvException
+import com.aakash.novafork.player.dlna.TvContent
+import com.aakash.novafork.player.dlna.TvPlayer
 import com.aakash.novafork.sources.DownloadedSubtitles
+import com.aakash.novafork.sources.LocalVideoServer
 import com.aakash.novafork.sources.RemoteFiles
 import com.aakash.novafork.sources.SubtitleFinder
 import com.aakash.novafork.ui.model.Artwork
@@ -49,6 +57,7 @@ import com.aakash.novafork.ui.model.SleepTimerUi
 import com.aakash.novafork.ui.model.SubtitleSearchUi
 import com.aakash.novafork.ui.model.TrackUi
 import com.aakash.novafork.ui.model.UpNextUi
+import java.io.IOException
 import java.io.File
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicReference
@@ -214,6 +223,49 @@ class PlayerController(
      * at any time); null = playing on this device.
      */
     private var castTarget: RendererItem? = null
+
+    /** Smart TVs (DLNA) beside the Chromecasts; [tv] is the one playing. */
+    private val tvDiscovery = DlnaDiscovery(scope, { graph.http }, { LanNetwork.find(appContext) }) { publishCastDevices() }
+    private var chromecasts = emptyList<CastDeviceUi>()
+    private var tv: TvPlayer? = null
+    private val tvHost = object : TvPlayer.Host {
+        override val startPositionMs get() = pendingSeekMs
+        override fun onTvPlaying() {
+            val first = !playbackStarted
+            started()
+            _playRequested.value = true
+            if (first || !_state.value.isPlaying || _state.value.isBuffering) {
+                _state.update { it.copy(isPlaying = true, isBuffering = false, error = null) }
+            }
+        }
+
+        override fun onTvPaused() {
+            started()
+            _playRequested.value = false
+            _state.update { it.copy(isPlaying = false, isBuffering = false) }
+        }
+
+        /** The TV was told to go to the place to start from before this. */
+        private fun started() {
+            playbackStarted = true
+            val target = pendingSeekMs ?: return
+            pendingSeekMs = null
+            seekTracker.onSeek(target, fromMs = 0L, nowMs = SystemClock.uptimeMillis())
+            _position.value = target
+        }
+
+        override fun onTvBuffering() = _state.update { it.copy(isBuffering = true) }
+
+        override fun onTvTime(positionMs: Long, durationMs: Long) {
+            if (durationMs > 0 && durationMs != _state.value.durationMs) _state.update { it.copy(durationMs = durationMs) }
+            if (!_state.value.seekable) _state.update { it.copy(seekable = true) }
+            onTimeChanged(positionMs)
+        }
+
+        override fun onTvEnded() = onEndReached()
+
+        override fun onTvError(message: String) = showError(message)
+    }
 
     /** The player screen is visible (see [onScreenVisibilityChanged]). */
     private var screenVisible = false
@@ -552,7 +604,7 @@ class PlayerController(
     val usesNetwork: Boolean get() = isCasting || nowPlaying?.kind?.isLocal != true
 
     /** Playback goes to a cast device ([PlayerUiState.castingTo]) rather than this screen. */
-    val isCasting: Boolean get() = castTarget != null
+    val isCasting: Boolean get() = castTarget != null || tv != null
 
     /** Opens one video (or link); it replaces the queue. */
     fun open(request: PlayRequest) {
@@ -706,6 +758,7 @@ class PlayerController(
     private fun openSession(request: PlayRequest, carry: CarriedChoices?) {
         if (released) return
         saveProgress()
+        tv?.unload()
         recovery.onOpened()
         pauseAfterReopen = false
         openJob?.cancel()
@@ -974,6 +1027,11 @@ class PlayerController(
             showError(WifiOnly.MESSAGE)
             return
         }
+        tv?.let { tv ->
+            openOnTv(tv, uri, fileName)
+            loadNeighbours(entry)
+            return
+        }
         val opened = openMedia(uri, kind, settings, decoding)
         if (opened == null) {
             showError(errorMessage(kind))
@@ -1132,6 +1190,25 @@ class PlayerController(
         }
     }
 
+    private suspend fun openOnTv(tv: TvPlayer, uri: String, fileName: String) {
+        val extension = fileName.substringAfterLast('.', "").takeIf { it.length in 2..4 } ?: "mp4"
+        val content = try {
+            TvContent.of(appContext, graph, uri, extension)
+        } catch (e: NotForTvException) {
+            tv.stop()
+            showError(e.message.orEmpty())
+            return
+        } catch (e: IOException) {
+            Log.w(TAG, "Couldn't open a video for the TV: ${e.javaClass.simpleName}")
+            tv.stop()
+            showError(errorMessage(nowPlaying?.kind))
+            return
+        }
+        mediaReady = true
+        tv.load(content, _state.value.title.ifBlank { fileName }, extension)
+        requestStart()
+    }
+
     private fun startMedia(opened: OpenedMedia) {
         mediaPlayer.setMedia(opened.media)
         // The player keeps its own reference.
@@ -1191,7 +1268,7 @@ class PlayerController(
     private fun startPlayback() {
         // A cast plays on the TV: this device's audio (and other apps playing on it) is left alone.
         if (!isCasting) audio.requestFocus()
-        mediaPlayer.play()
+        tv?.play() ?: mediaPlayer.play()
     }
 
     private fun resetSession() {
@@ -1405,8 +1482,8 @@ class PlayerController(
     fun saveProgress() {
         if (released || !playbackStarted || ended || pendingSeekMs != null || _state.value.error != null) return
         val videoId = nowPlaying?.videoId ?: return
-        val clock = mediaPlayer.time
-        val duration = mediaPlayer.length.takeIf { it > 0 } ?: _state.value.durationMs
+        val clock = tv?.timeMs ?: mediaPlayer.time
+        val duration = (tv?.durationMs ?: mediaPlayer.length).takeIf { it > 0 } ?: _state.value.durationMs
         if (clock < 0 || duration <= 0) return
         val position = seekTracker.position(clock)
         if (seekTracker.pending) {
@@ -1451,13 +1528,16 @@ class PlayerController(
         mediaPlayer.release()
         castTarget?.release()
         castTarget = null
+        tvDiscovery.stop()
+        tv?.close()
+        tv = null
         descriptor.closeQuietly()
         descriptor = null
     }
 
     override fun togglePlay() {
         if (released) return
-        if (mediaPlayer.isPlaying) pause() else play()
+        if (tv?.isPlaying ?: mediaPlayer.isPlaying) pause() else play()
     }
 
     override fun play() {
@@ -1493,6 +1573,11 @@ class PlayerController(
         if (released) return
         pausedByFocusLoss = false
         _playRequested.value = false
+        tv?.let {
+            it.pause()
+            if (!playbackStarted || ended) dropStart()
+            return
+        }
         // Not playing yet: requestStart() and onPlaying() see that it is no longer wanted.
         if (mediaPlayer.isPlaying) mediaPlayer.pause() else dropStart()
     }
@@ -1708,6 +1793,7 @@ class PlayerController(
 
     override fun setRate(rate: Float) {
         if (released) return
+        if (tv != null) return showLabel("A TV plays at its own speed")
         val clamped = rate.coerceIn(MIN_RATE, MAX_RATE)
         mediaPlayer.setRate(clamped)
         _state.update { it.copy(rate = clamped) }
@@ -1830,7 +1916,13 @@ class PlayerController(
     }
 
     override fun startCasting(id: String) {
-        if (released || castTarget?.name == id) return
+        if (released || castTarget?.name == id || tv?.device?.id == id) return
+        tvDiscovery.find(id)?.let { device ->
+            PlayerDiagnostics.record("user: cast to a TV")
+            CrashReporter.log("Player: casting")
+            showLabel(if (moveToRenderer(null, device.name, device)) "Playing on ${device.name}" else "Couldn't reach ${device.name}")
+            return
+        }
         // A reference of its own, kept while the player uses it: discovery may drop its one any time.
         val item = castDiscovery.find(id)?.takeIf { it.retain() }
         if (item == null) {
@@ -1850,7 +1942,7 @@ class PlayerController(
 
     /** Called from the player screen: the video comes back to it. */
     override fun stopCasting() {
-        if (released || castTarget == null) return
+        if (released || !isCasting) return
         PlayerDiagnostics.record("user: stop casting")
         CrashReporter.log("Player: casting stopped")
         if (moveToRenderer(null, null)) showLabel("Playing on this device")
@@ -1861,6 +1953,7 @@ class PlayerController(
         PlayerDiagnostics.record("user: look for cast devices")
         // Asked from the screen, so it is shown: looks even if its visibility hasn't been reported yet.
         castDiscovery.rescan()
+        tvDiscovery.rescan()
     }
 
     override fun close() {
@@ -1957,7 +2050,8 @@ class PlayerController(
      * the device can't play). An ended video only gets the renderer: replaying it opens it anew.
      * False when libVLC refused the renderer; playback then goes on where it was.
      */
-    private fun moveToRenderer(target: RendererItem?, targetName: String?): Boolean {
+    private fun moveToRenderer(target: RendererItem?, targetName: String?, device: DlnaDevice? = null): Boolean {
+        val nextTv = if (device == null) null else (newTv(device) ?: return false)
         val request = lastRequest
         val reopen = hasContent && request != null && !ended
         val current = _state.value
@@ -1967,6 +2061,7 @@ class PlayerController(
             else -> currentPositionMs()
         }?.takeIf { it > 0 }
         val carry = carriedChoices()
+        if (hasContent && tv != null) saveProgress()
         if (hasContent && mediaPlayer.hasMedia()) {
             // Stopped before the switch: setting a renderer on a running input would move it
             // there by itself, just before it is stopped and opened again.
@@ -1979,11 +2074,13 @@ class PlayerController(
             val previous = castTarget
             castTarget = target
             previous?.release()
+            tv?.close()
+            tv = nextTv
             // The TV plays the sound: no audio focus or headphone handling on this device.
-            if (target != null) audio.release()
-            val pip = target == null && host?.supportsPictureInPicture == true
+            if (isCasting) audio.release()
+            val pip = !isCasting && host?.supportsPictureInPicture == true
             _state.update { it.copy(castingTo = targetName, canEnterPictureInPicture = pip) }
-            PlayerDiagnostics.record(if (target != null) "cast: renderer set" else "cast: back on this device")
+            PlayerDiagnostics.record(if (isCasting) "cast: renderer set" else "cast: back on this device")
             updateCastDiscovery()
         } else {
             PlayerDiagnostics.record("cast: renderer refused")
@@ -1996,10 +2093,14 @@ class PlayerController(
 
     /** Ends a cast without reopening anything (the session is over). */
     private fun dropCastTarget() {
-        val target = castTarget ?: return
-        mediaPlayer.setRenderer(null)
-        castTarget = null
-        target.release()
+        if (!isCasting) return
+        castTarget?.let { target ->
+            mediaPlayer.setRenderer(null)
+            castTarget = null
+            target.release()
+        }
+        tv?.close()
+        tv = null
         PlayerDiagnostics.record("cast: ended with the session")
         val pip = host?.supportsPictureInPicture == true
         _state.update { it.copy(castingTo = null, canEnterPictureInPicture = pip) }
@@ -2019,11 +2120,29 @@ class PlayerController(
      * Wi-Fi awake, which a whole film's length of it isn't worth.
      */
     private fun updateCastDiscovery() {
-        if (!released && ((screenVisible && castSheetOpen) || isCasting)) castDiscovery.start() else castDiscovery.stop()
+        if (!released && ((screenVisible && castSheetOpen) || castTarget != null)) castDiscovery.start() else castDiscovery.stop()
+        // Kept to the open list: a TV that plays needs no looking for.
+        if (!released && screenVisible && castSheetOpen) tvDiscovery.start() else tvDiscovery.stop()
     }
 
     private fun onCastDevicesChanged(devices: List<CastDeviceUi>) {
+        chromecasts = devices
+        publishCastDevices()
+    }
+
+    /** A TV that is a Chromecast too is listed once, as the Chromecast: that way it plays more formats. */
+    private fun publishCastDevices() {
+        if (released) return
+        val names = chromecasts.mapTo(HashSet()) { it.name }
+        val devices = chromecasts + tvDiscovery.devices.filter { names.add(it.name) }.map { CastDeviceUi(it.id, it.name) }
         if (devices != _state.value.castDevices) _state.update { it.copy(castDevices = devices) }
+    }
+
+    /** Null when the phone is on no Wi-Fi. Its server listens from the first video until the cast ends. */
+    private fun newTv(device: DlnaDevice): TvPlayer? {
+        val lan = LanNetwork.find(appContext) ?: return null
+        val control = DlnaControl(lan.client(graph.http), device)
+        return TvPlayer(device, control, LocalVideoServer(lan.address), scope, graph.appScope, tvHost, SystemClock::elapsedRealtime)
     }
 
     private fun onPlayerEvent(event: MediaPlayer.Event) {
@@ -2655,7 +2774,7 @@ class PlayerController(
      * external file when the video has no subtitles of its own.
      */
     private fun trySetupSubtitles() {
-        if (subtitleSetupDone || !playbackStarted || released) return
+        if (subtitleSetupDone || !playbackStarted || released || tv != null) return
         val external = externalSubtitles ?: return
         subtitleSetupDone = true
         val embedded = realTracks(mediaPlayer.spuTracks)
@@ -3099,12 +3218,12 @@ class PlayerController(
 
     private fun setTime(targetMs: Long) {
         seekTracker.onSeek(targetMs, fromMs = currentPositionMs(), nowMs = SystemClock.uptimeMillis())
-        mediaPlayer.setTime(targetMs)
+        tv?.seekTo(targetMs) ?: mediaPlayer.setTime(targetMs)
     }
 
     /** Where playback is, or is about to be once a seek lands. */
     private fun currentPositionMs(): Long =
-        seekTracker.position(mediaPlayer.time.takeIf { it >= 0 } ?: _position.value)
+        seekTracker.position((tv?.timeMs ?: mediaPlayer.time).takeIf { it >= 0 } ?: _position.value)
 
     private fun clampPosition(positionMs: Long): Long {
         val duration = _state.value.durationMs
