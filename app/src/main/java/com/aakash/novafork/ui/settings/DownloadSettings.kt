@@ -107,7 +107,7 @@ internal fun DownloadRows(
                             text = listOfNotNull(sizeLabel(context, item), downloadLabel(item)).joinToString(" · "),
                             style = MaterialTheme.typography.bodySmall,
                             color = IosColors.SecondaryLabel,
-                            maxLines = 2,
+                            maxLines = 3,
                         )
                     }
                     IosIconButton(onClick = { onToggle(item) }) {

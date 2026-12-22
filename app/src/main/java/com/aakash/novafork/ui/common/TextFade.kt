@@ -54,6 +54,8 @@ fun FadingText(text: String, style: TextStyle, color: Color, lines: Int, modifie
         style = style,
         color = color,
         maxLines = lines,
+        // One line runs on under the fade; wrapped, it would drop its last word unseen ("2h 47m" as "2h").
+        softWrap = lines > 1,
         overflow = TextOverflow.Clip,
         onTextLayout = { cut = it.hasVisualOverflow },
         modifier = modifier.fadeLastLine(lines) { cut },

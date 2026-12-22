@@ -3,6 +3,7 @@ package com.aakash.novafork.ui.settings
 import android.util.Log
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -115,7 +116,7 @@ internal fun SpeedTestLine(test: SourceSpeedTest) {
                 Text(SpeedTest.enoughFor(mbps), style = MaterialTheme.typography.bodySmall, color = IosColors.SecondaryLabel)
             }
         }
-        if (test.running) IosTextButton(onClick = test::stop, modifier = Modifier.height(SpeedTestHeight)) { Text("Stop") }
+        if (test.running) IosTextButton(onClick = test::stop, modifier = Modifier.height(SpeedTestHeight), contentPadding = PaddingValues(horizontal = 12.dp)) { Text("Stop") }
     }
 }
 

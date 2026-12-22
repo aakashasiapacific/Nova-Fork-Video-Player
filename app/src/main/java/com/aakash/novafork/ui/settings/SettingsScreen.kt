@@ -191,13 +191,13 @@ private fun SectionCard(
                 minHeight = TwoLineRowHeight,
             ) {
                 RowIcon(section.icon)
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                Column(Modifier.weight(1f).padding(vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                     RowTitle(section.title)
                     Text(
                         text = sectionSummary(section, state),
                         style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp, lineHeight = 17.sp),
                         color = IosColors.SecondaryLabel,
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
@@ -241,9 +241,9 @@ private fun LibraryCard(state: SettingsUi, onOpenSources: () -> Unit, onScan: ()
                 },
                 style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp, lineHeight = 18.sp),
                 color = IosColors.SecondaryLabel,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).padding(vertical = 6.dp),
             )
             IosTextButton(onClick = onScan, enabled = !scanning) { Text("Scan Now") }
         }
@@ -563,13 +563,13 @@ private fun SectionListItem(section: SettingsSection, selected: Boolean, onClick
             PrefIcon(section.icon)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text(section.title, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(section.title, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text(
                     text = section.summary,
                     style = MaterialTheme.typography.bodySmall,
                     color = if (selected) Color.White.copy(alpha = 0.8f) else IosColors.SecondaryLabel,
-                    // What the section holds or is set to is worth reading whole.
-                    maxLines = 2,
+                    // What the section holds is worth reading whole; the third line is for large text.
+                    maxLines = 3,
                     overflow = TextOverflow.Ellipsis,
                 )
             }

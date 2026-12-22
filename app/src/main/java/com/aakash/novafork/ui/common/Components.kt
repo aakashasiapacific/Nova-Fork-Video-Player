@@ -76,6 +76,8 @@ fun RatingPill(rating: Float?, modifier: Modifier = Modifier, onImage: Boolean =
             text = String.format(Locale.US, "%.1f", rating),
             style = MaterialTheme.typography.labelSmall,
             color = if (onImage) Color.White else MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            softWrap = false,
         )
     }
 }

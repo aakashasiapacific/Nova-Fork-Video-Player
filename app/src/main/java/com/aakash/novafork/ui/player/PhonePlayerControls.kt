@@ -472,6 +472,7 @@ private fun SpeedPill(rate: Float, onClick: () -> Unit) {
             Text(
                 "%.1fx".format(rate),
                 fontSize = 13.sp,
+                lineHeight = 16.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = if (changed) com.aakash.novafork.ui.theme.NovaColors.IosBlue else Color.White,
                 maxLines = 1,

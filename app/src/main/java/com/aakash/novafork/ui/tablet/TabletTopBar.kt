@@ -28,6 +28,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.aakash.novafork.ui.common.NovaTabCapsule
+import com.aakash.novafork.ui.common.tabLabelStyle
 import com.aakash.novafork.ui.model.TopDestination
 
 /** Height of the tablet's top bar, and the room pages below it leave for it. */
@@ -112,7 +113,7 @@ internal fun TabletSideBar(
                 NovaIcon(tab.tabIconRes(), contentDescription = null, tint = tint, modifier = Modifier.size(26.dp))
                 Text(
                     tab.label,
-                    style = MaterialTheme.typography.labelSmall,
+                    style = tabLabelStyle(),
                     color = tint,
                     maxLines = 1,
                     softWrap = false,
