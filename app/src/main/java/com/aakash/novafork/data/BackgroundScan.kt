@@ -16,6 +16,8 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.aakash.novafork.NovaApp
 import com.aakash.novafork.R
+import com.aakash.novafork.core.library.LibraryKeys
+import com.aakash.novafork.data.db.VideoEntity
 import com.aakash.novafork.data.db.VideoKind
 import com.aakash.novafork.data.db.VideoWithMeta
 import com.aakash.novafork.widget.WidgetIntents
@@ -74,34 +76,51 @@ class LibraryScanWorker(context: Context, params: WorkerParameters) : CoroutineW
  * One quiet, grouped note (no sound, no pop-up) when episodes arrived for a show that has been
  * watched and they are not watched yet. The first check only sets the starting point, so turning
  * it on never lists the whole library.
+ *
+ * "Arrived" goes by the library's row ids, which only grow, and not by dates: a file copied to a
+ * share often keeps the date it was made. The highest id seen is all that has to be remembered.
  */
 object NewEpisodeAlerts {
     private const val PREFS = "new_episode_alerts"
     private const val KEY_LAST = "last_check"
+    private const val KEY_LAST_ID = "last_video_id"
     private const val CHANNEL = "new_episodes"
     private const val NOTIFICATION_ID = 4_201
     private const val MAX_LINES = 5
+    private const val NEVER = -1L
 
     suspend fun check(context: Context) {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val now = System.currentTimeMillis()
-        val last = prefs.getLong(KEY_LAST, 0L)
-        prefs.edit().putLong(KEY_LAST, now).apply()
-        if (last == 0L) return
-        val videos = NovaApp.graph(context).database.videoDao().observePresent().first()
-        val lines = newEpisodes(videos, last)
+        val lastCheck = prefs.getLong(KEY_LAST, 0L)
+        val lastId = prefs.getLong(KEY_LAST_ID, NEVER)
+        val database = NovaApp.graph(context).database
+        // Read before the videos: one added in between is then looked at next time, not never.
+        val newestId = database.videoDao().newestId() ?: 0L
+        prefs.edit().putLong(KEY_LAST, now).putLong(KEY_LAST_ID, newestId).apply()
+        if (lastId == NEVER) return
+        val videos = database.videoDao().observePresent().first()
+        // Everything on a source added since is new to the library, but hasn't just come out.
+        val newSources = database.sourceDao().all().filter { it.addedAt > lastCheck }.mapTo(HashSet()) { it.id }
+        val lines = newEpisodes(videos.filter { it.video.id <= newestId }, lastId, newSources)
         if (lines.isEmpty()) return
         notify(context, lines)
     }
 
-    /** "Severance · S2 · E4" for each new, unwatched episode of a show with watched episodes. */
-    fun newEpisodes(videos: List<VideoWithMeta>, since: Long): List<String> {
+    /**
+     * "Severance · S2 · E4" for each unwatched episode added after the video [lastId], of a show
+     * with watched episodes. Those on [newSources] don't count, nor does another copy of an episode
+     * the library had already (a downloaded one).
+     */
+    fun newEpisodes(videos: List<VideoWithMeta>, lastId: Long, newSources: Set<Long> = emptySet()): List<String> {
         val watchedShows = videos
             .filter { it.video.watched || it.video.positionMs > 0 }
-            .mapNotNull { it.video.showKey }
-            .toSet()
+            .flatMapTo(HashSet()) { showKeys(it.video) }
+        val known = videos.filter { it.video.id <= lastId && it.video.episode != null }
+            .flatMapTo(HashSet()) { (v) -> showKeys(v).map { Triple(it, v.season, v.episode) } }
         return videos
-            .filter { (v) -> v.kind == VideoKind.EPISODE && v.dateAdded > since && !v.watched && v.showKey in watchedShows }
+            .filter { (v) -> v.kind == VideoKind.EPISODE && v.id > lastId && !v.watched && v.sourceId !in newSources }
+            .filter { (v) -> showKeys(v).let { keys -> keys.any { it in watchedShows } && keys.none { Triple(it, v.season, v.episode) in known } } }
             .sortedWith(compareBy({ it.video.showKey }, { it.video.season ?: 0 }, { it.video.episode ?: 0 }))
             .map { item ->
                 val show = item.meta?.title ?: item.video.parsedTitle
@@ -109,6 +128,10 @@ object NewEpisodeAlerts {
             }
             .distinct()
     }
+
+    /** An episode that just arrived waits for its TMDB match: until then only its name says which show it is. */
+    private fun showKeys(video: VideoEntity): List<String> =
+        if (video.kind == VideoKind.EPISODE) listOfNotNull(video.showKey, LibraryKeys.showKey(null, video.parsedTitle)).distinct() else emptyList()
 
     private fun notify(context: Context, lines: List<String>) {
         val manager = NotificationManagerCompat.from(context)
