@@ -135,6 +135,10 @@ interface VideoDao {
     )
     suspend fun automaticEpisodeTitles(): List<String>
 
+    /** Every show the library has and the names its files give it. */
+    @Query("SELECT DISTINCT parsedTitle, showKey FROM videos WHERE kind = 'EPISODE' AND present = 1 AND showKey IS NOT NULL")
+    suspend fun showNames(): List<ShowName>
+
     // Queues
 
     /** Present files of one source, the raw material of a folder queue. */
@@ -360,6 +364,9 @@ data class VideoIdentity(
     val sizeBytes: Long?,
     val present: Boolean,
 )
+
+/** A show's library key, and a name its files give it. */
+data class ShowName(val parsedTitle: String, val showKey: String)
 
 /** How many videos of a source are shown ([present]) or hidden. */
 data class SourceVideoCount(
