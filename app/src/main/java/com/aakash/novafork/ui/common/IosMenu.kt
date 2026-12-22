@@ -192,7 +192,8 @@ fun NovaMenuItem(
             leadingIconColor = tint,
             trailingIconColor = tint,
         ),
-        contentPadding = PaddingValues(horizontal = 16.dp),
+        // Above and below too, so a label on two lines keeps off the rows next to it.
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
     )
 }
 

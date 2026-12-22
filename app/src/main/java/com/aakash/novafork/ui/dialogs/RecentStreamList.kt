@@ -32,7 +32,7 @@ internal fun RecentStreamList(onOpen: (url: String) -> Unit) {
     var streams by remember { mutableStateOf(store.list()) }
     if (streams.isEmpty()) return
     Column {
-        Text("Recent", style = MaterialTheme.typography.bodySmall, color = IosColors.SecondaryLabel)
+        Text("Recent", style = MaterialTheme.typography.bodySmall, color = IosColors.SecondaryLabel, modifier = Modifier.padding(start = 4.dp))
         streams.forEach { stream ->
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
@@ -44,7 +44,7 @@ internal fun RecentStreamList(onOpen: (url: String) -> Unit) {
                         .weight(1f)
                         .clickable(onClickLabel = "Play") { onOpen(stream.url) }
                         .heightIn(min = 44.dp)
-                        .padding(vertical = 12.dp),
+                        .padding(start = 4.dp, top = 12.dp, bottom = 12.dp),
                 )
                 IosIconButton(
                     onClick = {
