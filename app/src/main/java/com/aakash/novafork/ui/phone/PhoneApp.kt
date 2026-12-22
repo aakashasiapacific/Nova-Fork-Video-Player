@@ -143,6 +143,8 @@ import com.aakash.novafork.ui.common.LocalPagePull
 import com.aakash.novafork.ui.common.LocalTabReselect
 import com.aakash.novafork.ui.common.NovaIcon
 import com.aakash.novafork.ui.common.TabReselect
+import com.aakash.novafork.ui.common.Shown
+import com.aakash.novafork.ui.common.rememberPageMemory
 import com.aakash.novafork.ui.common.softTopEdge
 import com.aakash.novafork.ui.common.activeColor
 import com.aakash.novafork.ui.common.iosOverscroll
@@ -168,6 +170,7 @@ fun PhoneApp(state: AppUiState, actions: AppActions, modifier: Modifier = Modifi
     // Pages leave the composition when navigated away from; this keeps their scroll positions
     // (and other saveable state) for when the user comes back.
     val pageStates = rememberSaveableStateHolder()
+    val pageMemory = rememberPageMemory(pageStates, state.route.toString(), state.stackDepth, state.previousRoute?.toString())
     val top = state.route.top
     // The docked bar lies over the page's foot: pages run on behind it and pad their lists by
     // LocalBottomBarSpace.
@@ -395,6 +398,7 @@ fun PhoneApp(state: AppUiState, actions: AppActions, modifier: Modifier = Modifi
                                 // Every page is solid, so a page sliding over another never shows it through.
                                 .background(background),
                         ) {
+                            pageMemory.Shown(route.toString())
                             pageStates.SaveableStateProvider(route.toString()) {
                                 // iOS's edge bounce on every page; a movie or show page also closes
                                 // when pulled down from its top, shrinking back toward its poster.

@@ -48,6 +48,8 @@ import com.aakash.novafork.ui.audio.rememberMusicShell
 import com.aakash.novafork.ui.common.LocalBottomBarSpace
 import com.aakash.novafork.ui.common.swipeBetweenTabs
 import com.aakash.novafork.ui.common.Motion
+import com.aakash.novafork.ui.common.Shown
+import com.aakash.novafork.ui.common.rememberPageMemory
 import com.aakash.novafork.ui.model.AppActions
 import com.aakash.novafork.ui.model.AppUiState
 import com.aakash.novafork.ui.model.Route
@@ -73,6 +75,12 @@ fun TabletApp(state: AppUiState, actions: AppActions, layout: DeviceLayout, modi
         // Pages leave the composition when navigated away from; this keeps their scroll positions
         // for when the user comes back.
         val pageStates = rememberSaveableStateHolder()
+        val pageMemory = rememberPageMemory(
+            pageStates,
+            state.route.pageKey().toString(),
+            state.stackDepth,
+            state.previousRoute?.pageKey()?.toString(),
+        )
         // Music (the real app only): a floating mini player at the bottom, Now Playing over all.
         val music = rememberMusicShell()
         // A queue brought back after the app was closed shows only on the Audio tab.
@@ -108,6 +116,7 @@ fun TabletApp(state: AppUiState, actions: AppActions, layout: DeviceLayout, modi
                         contentKey = { it.route.pageKey() },
                         label = "tabletPage",
                     ) { pageState ->
+                        pageMemory.Shown(pageState.route.pageKey().toString())
                         pageStates.SaveableStateProvider(pageState.route.pageKey().toString()) {
                             // Pages with art at the top (Home's hero, details) run under the floating
                             // bar; the others start below it.
