@@ -113,6 +113,10 @@ class MainActivity : ComponentActivity() {
         if (uri != null) viewModel.readBackup(uri)
     }
 
+    private val subtitleFontPicker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) viewModel.addSubtitleFont(uri)
+    }
+
     /** The device video waiting for the user's yes to change its file (see [startDeviceRename]). */
     private var pendingRename: DeviceRename? = null
 
@@ -253,6 +257,15 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
+            override fun pickSubtitleFont() {
+                try {
+                    // Files apps give fonts many types, often only "a file"; what isn't a font is refused after.
+                    subtitleFontPicker.launch(arrayOf("*/*"))
+                } catch (e: ActivityNotFoundException) {
+                    viewModel.showMessage("This device has no file picker to choose a font with")
+                }
+            }
+
             override fun importBackup() {
                 try {
                     backupOpener.launch(BackupManager.OPEN_MIME_TYPES)
@@ -279,15 +292,7 @@ class MainActivity : ComponentActivity() {
                 val settings = NovaApp.graph(this@MainActivity).settings.settings.value
                 VlcEngine.videoLibVLC(
                     applicationContext,
-                    VlcEngine.SubtitleStyle(
-                        settings.subtitleSize,
-                        settings.subtitleBackground,
-                        settings.subtitleMargin,
-                        color = settings.subtitleColor,
-                        bold = settings.subtitleBold,
-                        font = settings.subtitleFont,
-                        outline = settings.subtitleOutline,
-                    ),
+                    VlcEngine.SubtitleStyle.of(applicationContext, settings),
                 )
             } catch (e: Throwable) {
                 // The player makes it itself when a video is opened.

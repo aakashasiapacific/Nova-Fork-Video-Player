@@ -81,6 +81,16 @@ class PlayerScreensTest {
     // Phone, landscape
 
     /** Paused keeps the controls up. */
+    @Test
+    @Config(qualifiers = "w891dp-h411dp-land-420dpi")
+    fun phoneIsTheRemoteForATv() {
+        compose.captureScreen("player_phone_second_screen") {
+            NovaPlayerTheme {
+                PlayerScreen(state = FakePlayer.paused(), actions = remember { NoOpPlayerActions() }, layout = DeviceLayout.PHONE, secondScreen = "LG OLED") {}
+            }
+        }
+    }
+
     @Test fun phonePaused() = capture("paused", FakePlayer.paused(), DeviceLayout.PHONE)
 
     @Test fun phoneSeek() = capture("seek", FakePlayer.seeking(), DeviceLayout.PHONE, settleMs = CONTROLS_HIDDEN_MS)

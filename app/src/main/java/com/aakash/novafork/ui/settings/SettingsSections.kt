@@ -45,6 +45,7 @@ import com.aakash.novafork.data.LayoutMode
 import com.aakash.novafork.data.Settings
 import com.aakash.novafork.data.TmdbHost
 import com.aakash.novafork.data.db.SourceType
+import com.aakash.novafork.player.OwnSubtitleFont
 import com.aakash.novafork.ui.common.IosColors
 import com.aakash.novafork.ui.common.IosIconButton
 import com.aakash.novafork.ui.common.IosSpinner
@@ -612,6 +613,10 @@ private val SubtitleFonts = listOf(
     Option("sans-serif-condensed", "Condensed"),
 )
 
+/** The person's own font, when they added one, after Android's. */
+private fun subtitleFonts(settings: Settings) =
+    if (settings.ownSubtitleFont.isEmpty()) SubtitleFonts else SubtitleFonts + Option(OwnSubtitleFont.CHOSEN, settings.ownSubtitleFont)
+
 private val SubtitleOutlines = listOf(Option(0, "None"), Option(2, "Thin"), Option(4, "Normal"), Option(6, "Thick"))
 
 private val DeinterlaceChoices = listOf(Option(-1, "Automatic"), Option(0, "Off"), Option(1, "On"))
@@ -722,6 +727,16 @@ private fun playerGroups(settings: Settings, actions: AppActions): List<Settings
         footer = "Leaving the app while a video plays shrinks it into a floating window.",
     ),
     SettingsGroup(
+        key = "tv-by-cable",
+        title = null,
+        rows = listOf(
+            switchRow("video-alone-on-tv", R.drawable.ic_cast, "Only the Video on a TV", settings.videoAloneOnTv) { on ->
+                actions.updateSettings { it.copy(videoAloneOnTv = on) }
+            },
+        ),
+        footer = "With a TV or monitor on a cable, the video fills it and the phone is the remote. Off: it shows the phone's screen.",
+    ),
+    SettingsGroup(
         key = "tracks",
         title = "Subtitles and audio",
         rows = listOf(
@@ -769,14 +784,18 @@ private fun playerGroups(settings: Settings, actions: AppActions): List<Settings
             choiceRow("subtitle-position", R.drawable.ic_subtitles, "Position", SubtitlePositions, settings.subtitleMargin) { margin ->
                 actions.updateSettings { it.copy(subtitleMargin = margin) }
             },
-            choiceRow("subtitle-font", R.drawable.ic_subtitles, "Font", SubtitleFonts, settings.subtitleFont) { font ->
+            choiceRow("subtitle-font", R.drawable.ic_subtitles, "Font", subtitleFonts(settings), settings.subtitleFont.takeIf { it != OwnSubtitleFont.CHOSEN || settings.ownSubtitleFont.isNotEmpty() }.orEmpty()) { font ->
                 actions.updateSettings { it.copy(subtitleFont = font) }
+            },
+            actionRow("subtitle-own-font", R.drawable.ic_subtitles, if (settings.ownSubtitleFont.isEmpty()) "Add Font File…" else "Replace Font File…") {
+                actions.pickSubtitleFont()
             },
             choiceRow("subtitle-outline", R.drawable.ic_subtitles, "Outline", SubtitleOutlines, settings.subtitleOutline) { outline ->
                 actions.updateSettings { it.copy(subtitleOutline = outline) }
             },
         ),
-        footer = "Applies from the next video you open.",
+        footer = "Applies from the next video you open. A font file of yours is used for subtitle files (.srt, .vtt); subtitles " +
+            "inside a video use Default, and so do languages your font has no letters for.",
     ),
     SettingsGroup(
         key = "music",

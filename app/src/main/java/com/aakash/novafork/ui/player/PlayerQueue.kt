@@ -321,7 +321,7 @@ private fun CastRow(
  * clear of the transport buttons. In picture-in-picture only the icon and the device name fit.
  */
 @Composable
-internal fun CastingPlaceholder(deviceName: String, title: String, compact: Boolean, modifier: Modifier = Modifier) {
+internal fun CastingPlaceholder(deviceName: String, title: String, compact: Boolean, modifier: Modifier = Modifier, byCable: Boolean = false) {
     Box(modifier.background(Color.Black)) {
         if (compact) {
             Column(
@@ -362,7 +362,7 @@ internal fun CastingPlaceholder(deviceName: String, title: String, compact: Bool
                 Spacer(Modifier.width(16.dp))
                 Column {
                     Text(
-                        text = "Casting to $deviceName",
+                        text = if (byCable) "Playing on $deviceName" else "Casting to $deviceName",
                         style = MaterialTheme.typography.titleLarge,
                         color = Color.White,
                         maxLines = 2,

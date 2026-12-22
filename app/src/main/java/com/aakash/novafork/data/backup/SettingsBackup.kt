@@ -35,6 +35,8 @@ internal object SettingsBackup {
     fun export(prefs: SharedPreferences, includeSecrets: Boolean): List<BackupSetting> =
         prefs.all.entries
             .filter { (key, _) -> includeSecrets || !isSecret(key) }
+            // The font file itself isn't in the backup, so its name would promise what isn't there.
+            .filter { (key, _) -> key != PrefsSettingsStore.KEY_OWN_SUBTITLE_FONT }
             .sortedBy { it.key }
             .mapNotNull { (key, value) -> entry(key, if (includeSecrets) value else withoutSecretLinks(key, value)) }
 

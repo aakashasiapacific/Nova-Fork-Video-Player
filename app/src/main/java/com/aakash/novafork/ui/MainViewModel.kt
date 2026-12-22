@@ -49,6 +49,7 @@ import com.aakash.novafork.sources.DeviceScanner
 import com.aakash.novafork.sources.media.MediaServerSources
 import com.aakash.novafork.sources.media.PlexSignIn
 import com.aakash.novafork.sources.net.FileServerSources
+import com.aakash.novafork.player.OwnSubtitleFont
 import com.aakash.novafork.ui.common.FileRenames
 import com.aakash.novafork.ui.common.FolderBookmarks
 import com.aakash.novafork.ui.model.AppActions
@@ -2129,6 +2130,18 @@ class MainViewModel(app: Application, private val savedState: SavedStateHandle) 
         if (value.any { it == ',' || it == '"' || it == '\n' || it == '\r' }) "\"" + value.replace("\"", "\"\"") + "\"" else value
 
     /** Reads and checks the backup file at [uri]; [BackupUi.confirm] then asks before restoring it. */
+    /** The font shows as chosen in its row; only a file that can't be used needs words. */
+    fun addSubtitleFont(uri: Uri) {
+        viewModelScope.launch {
+            val family = OwnSubtitleFont(getApplication()).add(uri)
+            if (family == null) {
+                showMessage("That file isn't a font subtitles can use. Choose a .ttf or .otf file")
+            } else {
+                updateSettings { it.copy(ownSubtitleFont = family, subtitleFont = OwnSubtitleFont.CHOSEN) }
+            }
+        }
+    }
+
     fun readBackup(uri: Uri) {
         val resolver = getApplication<Application>().contentResolver
         runBackupJob("Couldn't read the backup", viewModelScope) {

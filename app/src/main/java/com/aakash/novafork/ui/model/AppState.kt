@@ -594,6 +594,9 @@ interface AppActions {
     /** Shows only one source's titles in the library (null = every source). */
     fun setLibrarySource(sourceId: Long?) {}
 
+    /** Picks a font file (system picker) for subtitles and chooses it. */
+    fun pickSubtitleFont() {}
+
     /** Picks a backup file (system picker) and reads it; [BackupUi.confirm] then asks before restoring. */
     fun importBackup() {}
 

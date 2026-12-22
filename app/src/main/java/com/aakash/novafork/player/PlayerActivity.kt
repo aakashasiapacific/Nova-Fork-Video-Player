@@ -71,6 +71,7 @@ class PlayerActivity : ComponentActivity(), PlayerController.Host {
     private var bound = false
 
     private lateinit var pip: PipController
+    private lateinit var cableScreen: CableScreen
     private lateinit var subtitlePicker: ActivityResultLauncher<Array<String>>
     private var videoLayout: VLCVideoLayout? = null
 
@@ -112,6 +113,13 @@ class PlayerActivity : ComponentActivity(), PlayerController.Host {
         }
         pip = PipController(this) { controller?.togglePlay() }
         pip.register()
+        cableScreen = CableScreen(this) { layout ->
+            // The phone's own layout is made again by the player screen once this one is gone.
+            if (layout != null) onVideoLayoutCreated(layout) else videoLayout?.let(::onVideoLayoutReleased)
+        }
+        lifecycleScope.launch {
+            graph.settings.settings.map { it.videoAloneOnTv }.distinctUntilChanged().collect(cableScreen::setWanted)
+        }
         subtitlePicker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
             pickingSubtitle = false
             controller?.onSubtitleFilePicked(uri)
@@ -138,6 +146,7 @@ class PlayerActivity : ComponentActivity(), PlayerController.Host {
                         val state by current.state.collectAsStateWithLifecycle()
                         // Handed over unread: only what draws the time is drawn again as it moves.
                         val position = current.position.collectAsStateWithLifecycle()
+                        val secondScreen by cableScreen.name.collectAsStateWithLifecycle()
                         PlayerScreen(
                             state = state,
                             position = remember(position) { { position.value } },
@@ -149,8 +158,9 @@ class PlayerActivity : ComponentActivity(), PlayerController.Host {
                             },
                             settings = settings,
                             onControlsHeight = ::liftSubtitles,
+                            secondScreen = secondScreen,
                         ) {
-                            AndroidView(
+                            if (secondScreen == null) AndroidView(
                                 factory = { context -> VLCVideoLayout(context).also { onVideoLayoutCreated(it) } },
                                 modifier = Modifier
                                     .fillMaxSize()
@@ -282,6 +292,7 @@ class PlayerActivity : ComponentActivity(), PlayerController.Host {
 
     override fun onStart() {
         super.onStart()
+        cableScreen.start()
         attachToService()
     }
 
@@ -313,7 +324,7 @@ class PlayerActivity : ComponentActivity(), PlayerController.Host {
         val current = controller ?: return
         if (pickingSubtitle || isInPictureInPictureMode || !pip.isSupported) return
         if (!NovaApp.graph(this).settings.settings.value.pipOnLeave) return
-        if (!current.state.value.isPlaying || current.isCasting) return
+        if (!current.state.value.isPlaying || current.isCasting || cableScreen.name.value != null) return
         PlayerDiagnostics.record("picture-in-picture: entered on leaving")
         pip.enter()
     }
@@ -336,6 +347,7 @@ class PlayerActivity : ComponentActivity(), PlayerController.Host {
             controller.onHostPaused()
             controller.detachSurface()
         }
+        cableScreen.stop()
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
@@ -345,6 +357,7 @@ class PlayerActivity : ComponentActivity(), PlayerController.Host {
 
     override fun onDestroy() {
         pip.unregister()
+        cableScreen.stop()
         service?.let { playback ->
             videoLayout?.let { playback.controller.detachSurface(it) }
             playback.controller.detachHost(this)
@@ -561,7 +574,8 @@ class PlayerActivity : ComponentActivity(), PlayerController.Host {
     private fun liftSubtitles(controls: Float) {
         val layout = videoLayout ?: return
         val subtitles = layout.findViewById<View>(org.videolan.R.id.surface_subtitles) ?: return
-        val covered = subtitleLift(controls, layoutHeight = layout.height, pictureHeight = subtitles.height)
+        // On a TV the controls aren't over the picture.
+        val covered = if (cableScreen.name.value != null) 0f else subtitleLift(controls, layoutHeight = layout.height, pictureHeight = subtitles.height)
         if (subtitles.translationY != -covered) subtitles.translationY = -covered
     }
 
