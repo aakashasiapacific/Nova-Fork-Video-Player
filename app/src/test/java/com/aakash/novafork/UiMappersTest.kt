@@ -752,6 +752,11 @@ class UiMappersTest {
         assertEquals(listOf(Crumb("Movies", "")), root.crumbs)
         assertEquals(listOf("Anime" to 1, "Sci-Fi" to 2), root.folders.map { it.name to it.videoCount })
         assertEquals(listOf("Anime", "Sci-Fi"), root.folders.map { it.path })
+        // Each shows the posters of what is in it, one per title.
+        root.folders.forEach { folder ->
+            val inside = index.videos.filter { it.video.sourceId == MOVIES_FOLDER && it.relativeFolder.startsWith(folder.path) }
+            assertEquals(inside.mapNotNull { it.card.artwork.posterUrl }.distinct().take(3), folder.posters.map { it.posterUrl })
+        }
         assertEquals(listOf(EVERYTHING, OPPENHEIMER, PARASITE, RRR), root.videos.map { it.id })
 
         val sciFi = requireNotNull(UiMappers.browseDir(index, MOVIES_FOLDER, "Sci-Fi", idle))
