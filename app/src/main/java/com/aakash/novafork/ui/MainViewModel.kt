@@ -1017,7 +1017,7 @@ class MainViewModel(app: Application, private val savedState: SavedStateHandle) 
         viewModelScope.launch {
             val result = try {
                 graph.wifiOnly.check()
-                val list = withContext(Dispatchers.IO) { com.aakash.novafork.data.IptvPlaylist.load(url) }
+                val list = withContext(Dispatchers.IO) { com.aakash.novafork.data.IptvPlaylist.load(graph.http, url) }
                 ChannelsUi(url, loading = false, channels = list, error = if (list.isEmpty()) "No channels in this list" else null)
             } catch (e: CancellationException) {
                 throw e
