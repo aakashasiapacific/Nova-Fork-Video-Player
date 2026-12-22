@@ -1,13 +1,12 @@
 package com.aakash.novafork.ui.phone
 
 import android.graphics.drawable.BitmapDrawable
+import android.os.SystemClock
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
@@ -52,6 +51,7 @@ import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -59,6 +59,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
@@ -116,6 +117,8 @@ import com.aakash.novafork.ui.theme.IosPalette
 import com.aakash.novafork.ui.theme.NovaColors
 import kotlinx.coroutines.delay
 import java.util.Locale
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** A hero without a preview moves on after this long, like Apple TV's. */
 internal const val HERO_AUTO_ADVANCE_MS = 3_500L
@@ -163,26 +166,40 @@ internal fun PhoneHeroPager(
      * them as pages change. Null: always [height].
      */
     pageHeight: ((HeroUi) -> Dp)? = null,
+    /** The page's list is moving: the hero neither turns nor drifts meanwhile. */
+    scrolling: () -> Boolean = { false },
 ) {
     val dragged by pagerState.interactionSource.collectIsDraggedAsState()
     val settled = pagerState.settledPage
     val current = heroes.getOrNull(settled)
     val canPreview = previewEnabled && previewAllowed && current?.previewUri != null
     val dwell = if (canPreview) HERO_PREVIEW_DWELL_MS else HERO_AUTO_ADVANCE_MS
-    val timer = remember { Animatable(0f) }
+    // How much of the page's time has passed, 0 to 1. Plain memory: nothing draws it (the dots only
+    // show which page it is), so it is a wait and not an animation that wakes the screen every frame.
+    val spent = remember { floatArrayOf(0f) }
+    val still = rememberMotionHeld(scrolling)
     // A finger resting on the hero holds it where it is (owner); letting go carries on.
     var held by remember { mutableStateOf(false) }
     var timedPage by remember { mutableIntStateOf(-1) }
-    // Restarts on every settle, so a manual swipe also resets the timer; the active dot fills with
-    // it. While held it stops, and then runs on for what was left.
+    // Restarts on every settle, so a manual swipe also resets the timer. While held (or while the
+    // list scrolls, the page is covered or the app is not in front) it stops, and then runs on for
+    // what was left.
     LaunchedEffect(pagerState, dragged, settled, heroes.size, dwell, held) {
         if (timedPage != settled || dragged) {
-            timer.snapTo(0f)
+            spent[0] = 0f
             timedPage = settled
         }
         if (dragged || held || heroes.size < 2) return@LaunchedEffect
-        val left = ((1f - timer.value) * dwell).toInt().coerceAtLeast(1)
-        timer.animateTo(1f, tween(durationMillis = left, easing = LinearEasing))
+        while (spent[0] < 1f) {
+            snapshotFlow { still() }.first { !it }
+            val started = SystemClock.uptimeMillis()
+            var ranOut = false
+            try {
+                ranOut = withTimeoutOrNull(((1f - spent[0]) * dwell).toLong().coerceAtLeast(1L)) { snapshotFlow { still() }.first { it } } == null
+            } finally {
+                spent[0] = if (ranOut) 1f else (spent[0] + (SystemClock.uptimeMillis() - started).toFloat() / dwell).coerceAtMost(1f)
+            }
+        }
         pagerState.animateScrollToPage((pagerState.currentPage + 1) % heroes.size)
     }
     val targetHeight = pageHeight?.let { forPage -> heroes.getOrNull(pagerState.currentPage)?.let(forPage) } ?: height
@@ -203,14 +220,16 @@ internal fun PhoneHeroPager(
         HorizontalPager(state = pagerState, modifier = Modifier.fillMaxSize()) { page ->
             val hero = heroes.getOrNull(page)
             if (hero != null) {
-                PhoneHeroPage(
-                    hero = hero,
-                    preview = canPreview && page == settled && !dragged,
-                    muted = muted,
-                    actions = actions,
-                    wide = wide,
-                    contentStart = contentStart,
-                )
+                CompositionLocalProvider(LocalMotionHeld provides still) {
+                    PhoneHeroPage(
+                        hero = hero,
+                        preview = canPreview && page == settled && !dragged,
+                        muted = muted,
+                        actions = actions,
+                        wide = wide,
+                        contentStart = contentStart,
+                    )
+                }
             }
         }
         Box(

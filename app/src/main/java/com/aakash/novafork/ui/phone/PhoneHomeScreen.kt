@@ -184,6 +184,7 @@ fun PhoneHomeScreen(
 private fun HomeFeed(home: HomeUi, scan: ScanUi, permission: PermissionUi, actions: AppActions) {
     val dims = LocalNovaDimens.current
     val listState = rememberLazyListState()
+    val scrolling = remember(listState) { { listState.isScrollInProgress } }
     OnTabReselect { listState.animateScrollToItem(0) }
     val hasHero = home.hero.isNotEmpty()
     val pagerState = rememberPagerState { home.hero.size }
@@ -269,6 +270,7 @@ private fun HomeFeed(home: HomeUi, scan: ScanUi, permission: PermissionUi, actio
                         actions = actions,
                         // Landscape: the backdrop fills the hero, the title sits on the left.
                         wide = !portrait,
+                        scrolling = scrolling,
                     )
                 }
             } else {

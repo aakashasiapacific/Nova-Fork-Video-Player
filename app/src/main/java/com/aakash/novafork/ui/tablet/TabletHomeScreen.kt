@@ -125,6 +125,7 @@ internal fun TabletHomeScreen(
 private fun HomeFeed(home: HomeUi, scan: ScanUi, permission: PermissionUi, layout: DeviceLayout, actions: AppActions) {
     val dims = LocalNovaDimens.current
     val listState = rememberLazyListState()
+    val scrolling = remember(listState) { { listState.isScrollInProgress } }
     val pagerState = rememberPagerState { home.hero.size }
     // Short clips play with sound; the hero's mute button silences them.
     var muted by rememberSaveable { mutableStateOf(false) }
@@ -155,6 +156,7 @@ private fun HomeFeed(home: HomeUi, scan: ScanUi, permission: PermissionUi, layou
                         actions = actions,
                         wide = true,
                         contentStart = dims.gutter,
+                        scrolling = scrolling,
                     )
                 }
             } else {
