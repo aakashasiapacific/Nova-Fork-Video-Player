@@ -1,6 +1,9 @@
 package com.aakash.novafork.ui.settings
 
-import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitTouchSlopOrCancellation
+import androidx.compose.foundation.gestures.drag
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
@@ -18,6 +21,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.dp
@@ -62,12 +66,48 @@ private fun HomeRowsEditor(
 ) {
     val haptics = LocalHapticFeedback.current
     val currentOrder by rememberUpdatedState(order)
+    val currentOnOrder by rememberUpdatedState(onOrder)
     var dragging by remember { mutableStateOf<HomeRow?>(null) }
     var offset by remember { mutableFloatStateOf(0f) }
     var rowHeight by remember { mutableIntStateOf(1) }
-    Column {
+    Column(
+        // The list holds the finger, not the row: a row changing places would lose its touch.
+        Modifier.pointerInput(Unit) {
+            awaitEachGesture {
+                val down = awaitFirstDown(requireUnconsumed = false)
+                if (down.position.x > HandleEnd.toPx()) return@awaitEachGesture
+                val row = currentOrder.getOrNull((down.position.y / rowHeight).toInt()) ?: return@awaitEachGesture
+                var past = 0f
+                val start = awaitTouchSlopOrCancellation(down.id) { change, over ->
+                    change.consume()
+                    past = over.y
+                } ?: return@awaitEachGesture
+                dragging = row
+                offset = past
+                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                try {
+                    drag(start.id) { change ->
+                        offset += change.positionChange().y
+                        change.consume()
+                        val rows = currentOrder
+                        val from = rows.indexOf(row)
+                        val to = (from + (offset / rowHeight).toInt()).coerceIn(0, rows.lastIndex)
+                        if (to != from) {
+                            // Moved past a neighbour: swap, and keep the finger's place on the row.
+                            offset -= (to - from) * rowHeight
+                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            currentOnOrder(rows.toMutableList().apply { add(to, removeAt(from)) })
+                        }
+                    }
+                } finally {
+                    dragging = null
+                    offset = 0f
+                }
+            }
+        },
+    ) {
         order.forEachIndexed { index, row ->
-            // Keyed by row, so the finger keeps hold of the one it drags as they change places.
+            // Keyed by row, so each keeps its own switch and lift as they change places.
             key(row) {
                 val lifted = dragging == row
                 if (index > 0) RowSeparator()
@@ -90,37 +130,7 @@ private fun HomeRowsEditor(
                             tint = IosColors.TertiaryLabel,
                             modifier = Modifier
                                 // In the same 28dp place as the other rows' glyphs, so every label starts on one line.
-                                .size(28.dp)
-                                .pointerInput(row) {
-                                    detectDragGestures(
-                                        onDragStart = {
-                                            dragging = row
-                                            offset = 0f
-                                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                                        },
-                                        onDragEnd = {
-                                            dragging = null
-                                            offset = 0f
-                                        },
-                                        onDragCancel = {
-                                            dragging = null
-                                            offset = 0f
-                                        },
-                                    ) { change, amount ->
-                                        change.consume()
-                                        offset += amount.y
-                                        val rows = currentOrder
-                                        val from = rows.indexOf(row)
-                                        val step = (offset / rowHeight).toInt()
-                                        val to = (from + step).coerceIn(0, rows.lastIndex)
-                                        if (to != from) {
-                                            // Moved past a neighbour: swap, and keep the finger's place on the row.
-                                            offset -= (to - from) * rowHeight
-                                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                            onOrder(rows.toMutableList().apply { add(to, removeAt(from)) })
-                                        }
-                                    }
-                                },
+                                .size(28.dp),
                         )
                         RowTitle(row.label, Modifier.weight(1f))
                         IosSwitch(
@@ -133,3 +143,6 @@ private fun HomeRowsEditor(
         }
     }
 }
+
+/** The handles' part of a row: its start padding, the handle, and half the gap after it. */
+private val HandleEnd = 56.dp
