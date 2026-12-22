@@ -55,11 +55,11 @@ enum class DetailsHeaderStyle(val label: String) {
 /** Mirrors libVLC MediaPlayer.ScaleType, in the order the player's aspect button cycles through. */
 enum class AspectMode(val label: String) {
     BEST_FIT("Fit"),
-    FIT_SCREEN("Fit screen"),
+    FIT_SCREEN("Fit Screen"),
     FILL("Stretch"),
     RATIO_16_9("16:9"),
     RATIO_4_3("4:3"),
-    ORIGINAL("Original size"),
+    ORIGINAL("Original Size"),
 }
 
 data class Settings(

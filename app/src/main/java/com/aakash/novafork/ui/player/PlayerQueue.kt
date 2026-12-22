@@ -222,7 +222,7 @@ private fun CastOptions(state: PlayerUiState, actions: PlayerActions, onDismiss:
             )
             CastRow(
                 icon = R.drawable.ic_phone_android,
-                label = "Stop casting",
+                label = "Stop Casting",
                 detail = "Play on this device again",
                 onClick = {
                     onDismiss()
@@ -230,7 +230,7 @@ private fun CastOptions(state: PlayerUiState, actions: PlayerActions, onDismiss:
                 },
             )
         }
-        OptionHeader("Devices on your network")
+        OptionHeader("Devices on Your Network")
         if (state.castDevices.isEmpty()) {
             Row(
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),

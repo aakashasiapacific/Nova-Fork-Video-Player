@@ -68,7 +68,7 @@ internal fun TrackSheet(
         ) {
             when (tab) {
                 TAB_AUDIO -> {
-                    OptionHeader("Audio track")
+                    OptionHeader("Audio Track")
                     TrackOptions(
                         tracks = state.audioTracks,
                         emptyText = "No audio tracks",
@@ -78,7 +78,7 @@ internal fun TrackSheet(
                     SubtitleDelayRow(
                         delayMs = state.audioDelayMs,
                         onChange = actions::setAudioDelay,
-                        title = "Audio delay",
+                        title = "Audio Delay",
                         what = "the sound",
                     )
                 }
@@ -109,9 +109,9 @@ internal fun TrackSheet(
                 }
                 else -> {
                     QualityOptions(state, actions)
-                    OptionHeader("Playback speed")
+                    OptionHeader("Playback Speed")
                     SpeedChips(rate = state.rate, onSelect = actions::setRate)
-                    OptionHeader("Aspect ratio")
+                    OptionHeader("Aspect Ratio")
                     AspectChips(aspect = state.aspect, onSelect = actions::setAspect)
                     // Also here so the "more" button reaches every timing setting without switching tabs.
                     if (state.subtitleTracks.isNotEmpty()) {

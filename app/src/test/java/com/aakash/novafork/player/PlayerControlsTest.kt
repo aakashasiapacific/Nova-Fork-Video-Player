@@ -39,12 +39,12 @@ class PlayerControlsTest {
             }
         }
         compose.mainClock.advanceTimeBy(500)
-        compose.onNodeWithContentDescription("Sleep timer").performClick()
+        compose.onNodeWithContentDescription("Sleep Timer").performClick()
         compose.mainClock.advanceTimeBy(6_000)
         // Open: the menu keeps the controls up.
-        compose.onAllNodesWithContentDescription("Sleep timer").assertCountEquals(1)
+        compose.onAllNodesWithContentDescription("Sleep Timer").assertCountEquals(1)
         compose.onNodeWithText("30 Minutes").performClick()
         compose.mainClock.advanceTimeBy(6_000)
-        compose.onAllNodesWithContentDescription("Sleep timer").assertCountEquals(0)
+        compose.onAllNodesWithContentDescription("Sleep Timer").assertCountEquals(0)
     }
 }

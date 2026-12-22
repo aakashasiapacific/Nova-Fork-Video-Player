@@ -63,7 +63,7 @@ internal fun EqualizerButton(on: Boolean, buttonSize: Dp = 48.dp, iconSize: Dp =
 internal fun NightModeButton(on: Boolean, onClick: () -> Unit, buttonSize: Dp = 48.dp, iconSize: Dp = 24.dp) {
     PlayerToggleButton(
         icon = R.drawable.ic_player_night,
-        contentDescription = "Night mode",
+        contentDescription = "Night Mode",
         checked = on,
         onClick = onClick,
         buttonSize = buttonSize,
@@ -90,9 +90,9 @@ internal fun SleepTimerButton(sleep: SleepTimerUi?, onSet: (Int) -> Unit, button
         PlayerIconButton(
             icon = R.drawable.ic_player_sleep,
             contentDescription = when {
-                sleep == null -> "Sleep timer"
-                sleep.minutesLeft == null -> "Sleep timer, end of video"
-                else -> "Sleep timer, ${sleep.minutesLeft} min left"
+                sleep == null -> "Sleep Timer"
+                sleep.minutesLeft == null -> "Sleep Timer, end of video"
+                else -> "Sleep Timer, ${sleep.minutesLeft} min left"
             },
             onClick = { open = true },
             buttonSize = buttonSize,

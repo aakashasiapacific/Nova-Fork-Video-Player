@@ -62,7 +62,7 @@ internal fun TrackPanel(
     modifier: Modifier = Modifier,
 ) {
     val shownSection = rememberLatestNonNull(section) ?: PlayerPanel.AUDIO
-    PlayerSidePanel(visible = section != null, title = "Playback settings", onDismiss = onDismiss, modifier = modifier) {
+    PlayerSidePanel(visible = section != null, title = "Playback Settings", onDismiss = onDismiss, modifier = modifier) {
         TrackPanelList(section = shownSection, state = state, actions = actions, onDismiss = onDismiss)
     }
 }
@@ -153,7 +153,7 @@ private fun PlayerSidePanel(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(start = 20.dp, end = 8.dp, top = 8.dp, bottom = 4.dp),
+                            .padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
@@ -230,7 +230,7 @@ private fun TrackPanelList(
                     SpeedChips(rate = state.rate, onSelect = actions::setRate)
                 }
                 PlayerPanel.ASPECT -> Column {
-                    OptionHeader("Aspect ratio")
+                    OptionHeader("Aspect Ratio")
                     AspectChips(aspect = state.aspect, onSelect = actions::setAspect)
                 }
             }
