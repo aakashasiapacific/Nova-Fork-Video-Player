@@ -20,6 +20,7 @@ import com.aakash.novafork.data.WifiOnlyException
 import com.aakash.novafork.data.db.SourceEntity
 import com.aakash.novafork.data.db.VideoEntity
 import com.aakash.novafork.data.db.VideoWithMeta
+import com.aakash.novafork.player.PlaybackLocks
 import com.aakash.novafork.sources.RemoteRefusedException
 import com.aakash.novafork.sources.SmbPathException
 import java.io.IOException
@@ -46,6 +47,9 @@ class DownloadService : Service() {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private lateinit var notifications: NotificationManager
+
+    /** With the screen off the phone would sleep between packets: a foreground service alone doesn't stop that. */
+    private val locks by lazy { PlaybackLocks(this) }
 
     /** The download running now; what else is to come is WAITING in [VideoDownloads.items]. */
     private var current: Long? = null
@@ -152,6 +156,7 @@ class DownloadService : Service() {
 
     override fun onDestroy() {
         interruptAll(null)
+        locks.release()
         scope.cancel()
         super.onDestroy()
     }
@@ -170,6 +175,7 @@ class DownloadService : Service() {
         if (job?.isActive == true || current != null) return
         val item = VideoDownloads.items.value.firstOrNull { it.state == DownloadState.WAITING }
         if (item == null) {
+            locks.release()
             if (commands > 0) return
             stopForeground(STOP_FOREGROUND_REMOVE)
             stopSelf(lastStartId)
@@ -178,6 +184,7 @@ class DownloadService : Service() {
         val id = item.videoId
         current = id
         stopAs = null
+        locks.update(awake = true, network = true)
         VideoDownloads.change(id) { it.copy(state = DownloadState.RUNNING, note = null) }
         job = scope.launch {
             val outcome = try {
@@ -350,7 +357,10 @@ class DownloadService : Service() {
     }
 
     private suspend fun post() = withContext(Dispatchers.Main) {
-        if (current != null && job?.isActive == true) notifications.notify(NOTIFICATION_ID, progressNotification())
+        if (current != null && job?.isActive == true) {
+            locks.update(awake = true, network = true)
+            notifications.notify(NOTIFICATION_ID, progressNotification())
+        }
     }
 
     /** "Downloading <title>", the bar (moving while the size is unknown), "2 more waiting", Pause and Cancel. */

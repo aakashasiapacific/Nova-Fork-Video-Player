@@ -30,6 +30,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.android.controller.ServiceController
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowPowerManager
 
 /** The download service with a stand-in for MediaStore: pause, resume, and going on after the app was closed (23). */
 @RunWith(RobolectricTestRunner::class)
@@ -177,6 +178,19 @@ class DownloadServiceTest {
         send(DownloadService.ACTION_START, ids[0])
         waitFor("all of it") { VideoDownloads.items.value.isEmpty() }
         assertArrayEquals(film, media.files.values.single().readBytes())
+    }
+
+    /** With the screen off the phone sleeps between packets, foreground service or not. */
+    @Test
+    fun keepsThePhoneAwakeWhileItDownloadsOnly() {
+        server.delayMs = 20
+        send(DownloadService.ACTION_START, ids[0])
+        waitFor("some of it") { (VideoDownloads.item(ids[0])?.copied ?: 0) > 200_000 }
+        val lock = ShadowPowerManager.getLatestWakeLock()
+        assertTrue(lock?.isHeld == true)
+        send(DownloadService.ACTION_PAUSE, ids[0])
+        waitFor("a pause") { VideoDownloads.item(ids[0])?.state == DownloadState.PAUSED }
+        waitFor("sleep") { lock?.isHeld == false }
     }
 
     @Test
