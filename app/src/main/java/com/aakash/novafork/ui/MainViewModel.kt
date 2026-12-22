@@ -509,7 +509,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app), AppActions {
                 LibraryFilter.WATCHLIST -> LibraryUi(filter = user.filter, sort = user.sort, items = sortedSaved(watchlistMemo[index to saved], user.sort))
                 LibraryFilter.FAVORITES -> LibraryUi(filter = user.filter, sort = user.sort, items = sortedSaved(favoritesMemo[index to starred], user.sort))
                 LibraryFilter.DUPLICATES -> LibraryUi(filter = user.filter, sort = user.sort, items = duplicatesMemo[index])
-                else -> withSourceFilter(index, libraryMemo[Triple(index, user.filter, user.sort)], user.librarySource)
+                else -> UiMappers.withSourceFilter(index, libraryMemo[Triple(index, user.filter, user.sort)], user.librarySource)
             },
             browse = browse,
             browseDir = (route as? Route.BrowseDir)?.let { browseDirFor(index, it, user.listings, scan) },
@@ -829,27 +829,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app), AppActions {
 
     override fun setLibrarySource(sourceId: Long?) {
         local.update { it.copy(librarySource = sourceId) }
-    }
-
-    /** The library page with only [sourceId]'s titles (a show counts when any episode is there). */
-    private fun withSourceFilter(index: LibraryIndex, library: LibraryUi, sourceId: Long?): LibraryUi {
-        val counts = index.videoCountBySource
-        val sources = index.sources.filter { (counts[it.id] ?: 0) > 0 }.map { it.id to it.name }
-        if (sourceId == null || sources.none { it.first == sourceId }) return library.copy(sources = sources)
-        fun onSource(item: LibraryItemUi): Boolean = when (item) {
-            is LibraryItemUi.Video -> item.card.sourceId == sourceId
-            is LibraryItemUi.Show -> index.showsByKey[item.card.key]?.episodes?.any { it.video.sourceId == sourceId } == true
-        }
-        val timeline = library.timeline.filter { it.sourceId == sourceId }
-        return library.copy(
-            items = library.items.filter(::onSource),
-            timeline = timeline,
-            timelineMonths = library.timelineMonths.mapNotNull { month ->
-                month.cards.filter { it.sourceId == sourceId }.takeIf { it.isNotEmpty() }?.let { month.copy(cards = it) }
-            },
-            sources = sources,
-            sourceFilter = sourceId,
-        )
     }
 
     override fun isPinnedToHome(itemKey: String): Boolean = local.value.homePinned == itemKey

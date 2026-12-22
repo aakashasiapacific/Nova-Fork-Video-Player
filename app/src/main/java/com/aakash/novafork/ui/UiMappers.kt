@@ -426,6 +426,27 @@ object UiMappers {
         )
     }
 
+    /** The library page with only [sourceId]'s titles (a show counts when any episode is there). */
+    fun withSourceFilter(index: LibraryIndex, library: LibraryUi, sourceId: Long?): LibraryUi {
+        val counts = index.videoCountBySource
+        val sources = index.sources.filter { (counts[it.id] ?: 0) > 0 }.map { it.id to it.name }
+        if (sourceId == null || sources.none { it.first == sourceId }) return library.copy(sources = sources)
+        fun onSource(item: LibraryItemUi): Boolean = when (item) {
+            is LibraryItemUi.Video -> item.card.sourceId == sourceId
+            is LibraryItemUi.Show -> index.showsByKey[item.card.key]?.episodes?.any { it.video.sourceId == sourceId } == true
+        }
+        val timeline = library.timeline.filter { it.sourceId == sourceId }
+        return library.copy(
+            items = library.items.filter(::onSource),
+            timeline = timeline,
+            timelineMonths = library.timelineMonths.mapNotNull { month ->
+                month.cards.filter { it.sourceId == sourceId }.takeIf { it.isNotEmpty() }?.let { month.copy(cards = it) }
+            },
+            sources = sources,
+            sourceFilter = sourceId,
+        )
+    }
+
     /**
      * Every video (episodes one by one), newest first by when it reached the device, as one
      * gapless grid under month headings; each card's second line is its episode label, year or length.

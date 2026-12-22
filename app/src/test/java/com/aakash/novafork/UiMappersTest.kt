@@ -938,6 +938,29 @@ class UiMappersTest {
     }
 
     @Test
+    fun oneSourcesTitlesAreItsVideosAndShowsWithAnEpisodeThere() {
+        val onPhone = video(1, DEVICE, "content://media/1/A.mkv", kind = VideoKind.MOVIE)
+        val onNas = video(2, NAS, "smb://nas.local/Media/B.mkv", kind = VideoKind.MOVIE)
+        // One show, an episode on each source.
+        val ep1 = episode(id = 3, season = 1, episode = 1)
+        val ep2 = episode(id = 4, season = 1, episode = 2).copy(sourceId = DEVICE)
+        val mixed = LibraryIndex.build(listOf(row(onPhone), row(onNas), row(ep1), row(ep2)), listOf(device, nas), preferLocalArtwork = false)
+        assertTrue("every card knows its source", mixed.allVideos.all { it.card.sourceId == it.video.sourceId })
+
+        val byTitle = UiMappers.library(mixed, LibraryFilter.ALL, LibrarySort.TITLE)
+        fun keys(source: Long?) = UiMappers.withSourceFilter(mixed, byTitle, source).items.map { it.key }.toSet()
+        assertEquals(setOf("v:1", "s:name:show"), keys(DEVICE))
+        assertEquals(setOf("v:2", "s:name:show"), keys(NAS))
+        assertEquals(setOf("v:1", "v:2", "s:name:show"), keys(null))
+        assertEquals("a source that is gone filters nothing", 3, keys(99).size)
+
+        val timeline = UiMappers.withSourceFilter(mixed, UiMappers.library(mixed, LibraryFilter.ALL, LibrarySort.RECENT), DEVICE)
+        assertEquals(setOf(1L, 4L), timeline.timeline.map { it.id }.toSet())
+        assertEquals(timeline.timeline, timeline.timelineMonths.flatMap { it.cards })
+        assertEquals(DEVICE, timeline.sourceFilter)
+    }
+
+    @Test
     fun recentSearchesPutTheNewestFirstWithoutRepeats() {
         val recent = listOf("dune", "Queen", "beatles")
         assertEquals(listOf("queen", "dune", "beatles"), withRecentSearch(recent, " queen "))
