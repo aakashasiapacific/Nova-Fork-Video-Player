@@ -35,6 +35,7 @@ Status words: **Confirmed** means he said it works on his phone. **Fixed (untest
 | 22 Dec | Bug hunt, library and backup: a moved or renamed video lost its place; saved shows and media-server shows weren't found after a restore; passwords in stream links went into backups; new-episode alerts fired for new sources | Commits `e1f3b29` to `d3c2cec` | Fixed (untested) |
 | 22 Dec | Bug hunt, screens: the source filter and Source Colours did nothing; "The Big Short" couldn't be searched; Select Videos failed in the List layout; Channels and History could crash; a Home row stopped following the finger past its neighbours | Commits `d9b62b7` to `811af26`, `5f4ab42` | Fixed (untested) |
 | 22 Dec | Slow start, tabs, Search and scrolling | Smaller start snapshot read off the main thread, fewer redraws (`3a92a24` to `6a24599`). Measured on Linux only | Fixed (untested) |
+| 22 Dec | Second hunt: Import Watched refused or misread a CSV a spreadsheet had saved again (semicolons, tabs, Windows letters); one stray quote swallowed every row after it; two unidentified copies of a film without a year were "not found" | Separator and lettering are read from the file, a quote only opens a field at its start (`WatchedFiles`); copies are accepted together when nothing tells them apart (`WatchedMatcher`) | Fixed (untested) |
 
 **Earlier fixes, 16 Oct to 26 Oct** (from the full read):
 

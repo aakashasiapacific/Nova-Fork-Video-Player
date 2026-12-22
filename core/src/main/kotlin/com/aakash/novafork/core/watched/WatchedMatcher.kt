@@ -88,9 +88,9 @@ object WatchedMatcher {
                 named.filter { other -> year == null || other.year == null || abs(other.year - year) <= 1 }
             }
             // Unmatched copies of one film each have a key of their own; two TMDB films of one name and
-            // year can't be told apart.
+            // year can't be told apart, nor can films of one name from two years.
             val key = chosen.mapTo(HashSet()) { it.key }.singleOrNull()
-                ?: return exact.takeIf { films -> films.mapNotNull { it.tmdbId }.distinct().size <= 1 }.orEmpty()
+                ?: return chosen.takeIf { films -> films.mapNotNull { it.tmdbId }.distinct().size <= 1 && films.distinctBy { it.year }.size <= 1 }.orEmpty()
             return byKey.getValue(key)
         }
 
