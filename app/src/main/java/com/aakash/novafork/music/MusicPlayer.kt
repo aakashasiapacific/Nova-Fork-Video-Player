@@ -739,11 +739,9 @@ class MusicPlayer(
                 moveTo(next)
                 return
             }
-            // Asleep at the queue's end: Autoplay doesn't carry on.
-            if (_state.value.repeat == RepeatMode.OFF) {
-                endQueue()
-                return
-            }
+            // Asleep at the queue's end: neither Autoplay nor Repeat One carries on.
+            endQueue()
+            return
         }
         val repeat = _state.value.repeat
         if (repeat == RepeatMode.ONE) {
