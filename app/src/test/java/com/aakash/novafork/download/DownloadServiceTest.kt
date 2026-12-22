@@ -166,6 +166,20 @@ class DownloadServiceTest {
     }
 
     @Test
+    fun aFileRemovedWhileItDownloadsIsNotCalledDownloaded() {
+        server.delayMs = 20
+        send(DownloadService.ACTION_START, ids[0])
+        waitFor("some of it") { (VideoDownloads.item(ids[0])?.copied ?: 0) > 200_000 }
+        media.files.clear()
+        waitFor("the end") { VideoDownloads.item(ids[0])?.active != true }
+        assertEquals(DownloadState.PAUSED, VideoDownloads.item(ids[0])?.state)
+        server.delayMs = 0
+        send(DownloadService.ACTION_START, ids[0])
+        waitFor("all of it") { VideoDownloads.items.value.isEmpty() }
+        assertArrayEquals(film, media.files.values.single().readBytes())
+    }
+
+    @Test
     fun aMissingFileFailsAndLeavesNothing() {
         server.status = 404
         send(DownloadService.ACTION_START, ids[0])
