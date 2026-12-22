@@ -718,6 +718,8 @@ class PlayerController(
             mediaPlayer.stop()
             dropStaleEvents()
         }
+        // Closed while the sleep timer faded it out: the next video is not to start quiet and dark.
+        if (_state.value.sleepDim > 0f) mediaPlayer.setVolume(FULL_VOLUME)
         // The session is over, and with it the cast: the device goes back to idle.
         dropCastTarget()
         descriptor.closeQuietly()
@@ -744,6 +746,7 @@ class PlayerController(
                 queueIndex = 0,
                 feedback = null,
                 sleepTimer = null,
+                sleepDim = 0f,
             )
         }
         sleepAtEnd = false
