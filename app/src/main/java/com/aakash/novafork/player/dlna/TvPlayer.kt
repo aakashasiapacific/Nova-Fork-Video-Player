@@ -63,9 +63,10 @@ internal class TvPlayer(
     /** Answers from just after a command may still tell of the time before it. */
     private var commandAt = 0L
 
-    /** Hands [content] to the TV; it plays once [play] was called too. */
-    fun load(content: TvContent, title: String, extension: String) {
+    /** Hands [content] to the TV; it plays once [play] was called too. [knownDurationMs] is for a TV that doesn't tell. */
+    fun load(content: TvContent, title: String, extension: String, knownDurationMs: Long = -1L) {
         unload()
+        durationMs = knownDurationMs
         renew()?.let { (newControl, newServer) ->
             server.close()
             control = newControl

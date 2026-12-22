@@ -180,6 +180,23 @@ class DlnaTest {
         player.unload()
     }
 
+    /** Then the end looked like a stop with the remote: nothing followed, and no place was saved. */
+    @Test
+    fun aTvThatDoesNotTellTheLengthStillReachesTheEnd() = runBlocking {
+        tv.duration = "NOT_IMPLEMENTED"
+        val events = Events()
+        val player = player(events)
+        player.load(content, "Film", "mkv", knownDurationMs = 600_000)
+        player.play()
+        until { player.isPlaying }
+        tv.positionMs = 598_000
+        until { "at 598000 of 600000" in events.seen }
+        tv.state = "STOPPED"
+        until { !player.isPlaying }
+        assertEquals("ended", events.seen.last())
+        player.unload()
+    }
+
     /** The Wi-Fi went and came back: sockets made for the old one never work again. */
     @Test
     fun tryAgainWorksAfterTheWifiCameBack() = runBlocking {

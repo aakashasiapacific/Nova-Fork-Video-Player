@@ -1205,7 +1205,7 @@ class PlayerController(
             return
         }
         mediaReady = true
-        tv.load(content, _state.value.title.ifBlank { fileName }, extension)
+        tv.load(content, _state.value.title.ifBlank { fileName }, extension, nowPlaying?.entry?.video?.durationMs?.takeIf { it > 0 } ?: -1L)
         requestStart()
     }
 
