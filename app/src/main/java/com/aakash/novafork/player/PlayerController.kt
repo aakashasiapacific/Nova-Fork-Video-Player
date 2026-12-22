@@ -73,6 +73,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
@@ -577,6 +578,8 @@ class PlayerController(
                 openSession(request.copy(startPositionMs = position), carriedChoices())
             }
         },
+        // The first is how it was: only a change counts.
+        wifiOnly = graph.settings.settings.map { it.networkWifiOnly }.distinctUntilChanged().drop(1),
     )
 
     /** Current position for the activity's saved state. */
