@@ -180,6 +180,16 @@ private fun libraryGroups(state: SettingsUi, actions: AppActions): List<Settings
             footer = "SMB, FTP, SFTP, NFS, WebDAV, DLNA, Jellyfin, Emby or Plex.",
         ),
         SettingsGroup(
+            key = "wifi-only",
+            title = null,
+            rows = listOf(
+                switchRow("wifi-only", R.drawable.ic_wifi, "Wi-Fi Only", state.settings.networkWifiOnly) { on ->
+                    actions.updateSettings { it.copy(networkWifiOnly = on) }
+                },
+            ),
+            footer = "Shares, servers and stream links are not played, scanned or downloaded on mobile data.",
+        ),
+        SettingsGroup(
             key = "rescan",
             title = null,
             rows = listOf(actionRow("rescan", R.drawable.ic_refresh, "Rescan library", onClick = actions::refresh)),

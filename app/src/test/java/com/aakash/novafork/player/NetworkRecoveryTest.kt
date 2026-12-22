@@ -20,6 +20,12 @@ class NetworkRecoveryTest {
         override var wantsToPlay = true
         override var failed = false
         override var positionMs = 60_000L
+        override var blocked = false
+        var blocks = 0
+        override fun block() {
+            blocks++
+            fail(wantsToPlay)
+        }
         var reopened = 0
         lateinit var recovery: NetworkRecovery
 
@@ -95,6 +101,19 @@ class NetworkRecoveryTest {
         changes.emit(LinkChange.BACK)
         advanceTimeBy(60_000)
         assertEquals(listOf(0, 0, 0, 0), listOf(paused, local, failedWhilePaused, old).map { it.reopened })
+    }
+
+    /** Wi-Fi only (26): mobile data stops it, the Wi-Fi carries it on. */
+    @Test
+    fun mobileDataStopsItUntilTheWifiIsBack() = runTest {
+        val host = host().apply { blocked = true }
+        changes.emit(LinkChange.BACK)
+        advanceTimeBy(60_000)
+        assertEquals(1 to 0, host.blocks to host.reopened)
+        host.blocked = false
+        changes.emit(LinkChange.BACK)
+        advanceTimeBy(2_500)
+        assertEquals(1, host.reopened)
     }
 
     @Test

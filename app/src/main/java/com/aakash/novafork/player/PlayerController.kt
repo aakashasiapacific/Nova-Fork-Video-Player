@@ -27,6 +27,7 @@ import com.aakash.novafork.data.AspectMode
 import com.aakash.novafork.data.Connectivity
 import com.aakash.novafork.data.HwDecoding
 import com.aakash.novafork.data.Settings
+import com.aakash.novafork.data.WifiOnly
 import com.aakash.novafork.data.SmbCredentials
 import com.aakash.novafork.data.db.VideoEntity
 import com.aakash.novafork.data.db.VideoKind
@@ -500,6 +501,15 @@ class PlayerController(
             override val failed get() = _state.value.error != null
             override val positionMs get() = _position.value
 
+            override val blocked get() = graph.wifiOnly.blocks
+
+            override fun block() {
+                saveProgress()
+                openJob?.cancel()
+                showError(WifiOnly.MESSAGE)
+                mediaPlayer.stop()
+            }
+
             override fun reopen() {
                 val request = lastRequest ?: return
                 // Ending early at this place again would be the connection again, not a cut-off file.
@@ -952,6 +962,10 @@ class PlayerController(
         val decoding = MediaSource.decodingFor(uri, settings.hardwareDecoding)
         this.decoding = decoding
         PlayerDiagnostics.record("open: ${describeSource(kind, fileName)}, ${decodingLabel(decoding)}")
+        if (!kind.isLocal && graph.wifiOnly.blocks) {
+            showError(WifiOnly.MESSAGE)
+            return
+        }
         val opened = openMedia(uri, kind, settings, decoding)
         if (opened == null) {
             showError(errorMessage(kind))

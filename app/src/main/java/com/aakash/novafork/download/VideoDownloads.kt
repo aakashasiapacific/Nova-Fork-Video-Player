@@ -3,6 +3,7 @@ package com.aakash.novafork.download
 import android.content.Context
 import android.content.Intent
 import android.util.Log
+import com.aakash.novafork.NovaApp
 import com.aakash.novafork.data.db.SourceType
 import com.aakash.novafork.sources.RemoteFiles
 import java.io.File
@@ -73,6 +74,9 @@ object VideoDownloads {
         val app = context.applicationContext
         scope.launch {
             load(app)
+            val graph = (app as? NovaApp)?.graph ?: return@launch
+            // Nothing to go on with yet: the network's return asks again.
+            if (!graph.network.isConnected || graph.wifiOnly.blocks) return@launch
             if (_items.value.any { it.state == DownloadState.INTERRUPTED }) send(app, DownloadService.ACTION_CONTINUE) {}
         }
     }

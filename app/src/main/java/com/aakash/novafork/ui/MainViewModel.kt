@@ -1641,6 +1641,7 @@ class MainViewModel(app: Application, private val savedState: SavedStateHandle) 
         val outcome = try {
             val browser = graph.browsers[source.type]
                 ?: throw IOException("${NetworkForms.typeLabel(source.type)} sources can't be browsed")
+            graph.wifiOnly.check()
             Result.success(browser.list(source, key.path))
         } catch (e: CancellationException) {
             throw e

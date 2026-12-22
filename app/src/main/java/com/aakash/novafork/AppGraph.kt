@@ -20,6 +20,7 @@ import com.aakash.novafork.data.SourceScanner
 import com.aakash.novafork.data.TitleExtras
 import com.aakash.novafork.data.StreamTraitsStore
 import com.aakash.novafork.data.TitleOverrides
+import com.aakash.novafork.data.WifiOnly
 import com.aakash.novafork.data.backup.PendingRestore
 import com.aakash.novafork.data.db.NovaDatabase
 import com.aakash.novafork.data.db.SourceType
@@ -91,6 +92,7 @@ class AppGraph(val app: Application) {
 
     /** The network coming and going. */
     val network: NetworkWatch by lazy { NetworkWatch(app) }
+    val wifiOnly: WifiOnly by lazy { WifiOnly(settings) { network.onMobileData } }
 
     /**
      * FTP, SFTP, NFS, UPnP and WebDAV (sources/net), and Jellyfin, Emby and Plex (sources/media):
@@ -106,8 +108,7 @@ class AppGraph(val app: Application) {
         mapOf<SourceType, SourceScanner>(
             SourceType.DEVICE to DeviceScanner(app),
             SourceType.FOLDER to FolderScanner(app),
-            SourceType.SMB to SmbScanner(smb),
-        ) + fileServers.scanners + mediaServers.scanners
+        ) + wifiOnly.scanners(mapOf(SourceType.SMB to SmbScanner(smb)) + fileServers.scanners + mediaServers.scanners)
     }
 
     /** Folder listings and connection tests for the network types (SMB has [smb]). */
@@ -119,7 +120,7 @@ class AppGraph(val app: Application) {
     }
 
     /** Reads network videos as files: downloads, the speed test, and what the app serves to the player and to TVs. */
-    internal val remoteFiles: RemoteFiles by lazy { RemoteFiles(http = { http }, smb = { smb }, playbackOptions = { playbackOptions }) }
+    internal val remoteFiles: RemoteFiles by lazy { RemoteFiles(http = { http }, smb = { smb }, playbackOptions = { playbackOptions }, mayRead = { wifiOnly.check() }) }
 
     /** Media servers told about playback progress; the library calls them after each save. */
     val progressReporters: Map<SourceType, RemoteProgressReporter> by lazy {

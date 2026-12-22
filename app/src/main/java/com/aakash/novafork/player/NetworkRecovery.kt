@@ -28,6 +28,12 @@ internal class NetworkRecovery(
         val failed: Boolean
         val positionMs: Long
 
+        /** The video may not use the network there is now (mobile data, see [com.aakash.novafork.data.WifiOnly]). */
+        val blocked: Boolean
+
+        /** Stops the video and says why. */
+        fun block()
+
         /** Opens the video again where it is, with the tracks chosen. */
         fun reopen()
     }
@@ -40,7 +46,11 @@ internal class NetworkRecovery(
         scope.launch {
             changes.collect { change ->
                 job?.cancel()
-                if (change == LinkChange.BACK) job = scope.launch { carryOn() }
+                when {
+                    change != LinkChange.BACK -> Unit
+                    host.blocked -> if (host.playsNetworkVideo && !host.failed) host.block()
+                    else -> job = scope.launch { carryOn() }
+                }
             }
         }
     }

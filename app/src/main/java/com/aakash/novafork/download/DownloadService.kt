@@ -16,6 +16,7 @@ import android.os.SystemClock
 import android.util.Log
 import com.aakash.novafork.NovaApp
 import com.aakash.novafork.R
+import com.aakash.novafork.data.WifiOnlyException
 import com.aakash.novafork.data.db.SourceEntity
 import com.aakash.novafork.data.db.VideoEntity
 import com.aakash.novafork.data.db.VideoWithMeta
@@ -275,6 +276,8 @@ class DownloadService : Service() {
                 return Outcome.Stopped(DownloadState.PAUSED, "Couldn't write to the phone's storage")
             } catch (e: NoRoomException) {
                 return Outcome.Stopped(DownloadState.PAUSED, "Not enough space on the phone")
+            } catch (e: WifiOnlyException) {
+                return Outcome.Stopped(DownloadState.INTERRUPTED, "Waiting for Wi-Fi")
             } catch (e: IOException) {
                 if (e is SmbPathException || (e is RemoteRefusedException && e.code in 400..499)) {
                     return Outcome.Failed(e.message ?: "The file can't be read")

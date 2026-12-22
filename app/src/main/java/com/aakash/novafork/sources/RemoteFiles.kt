@@ -63,6 +63,8 @@ internal class RemoteFiles(
     http: () -> OkHttpClient,
     private val smb: () -> SmbBrowser,
     private val playbackOptions: () -> Map<SourceType, PlaybackOptions>,
+    /** Throws when the network may not be used now (see [com.aakash.novafork.data.WifiOnly]). */
+    private val mayRead: () -> Unit = {},
 ) {
     private val client by lazy {
         // No cache (a film would fill it) and patience with slow servers.
@@ -79,6 +81,7 @@ internal class RemoteFiles(
      */
     suspend fun open(source: SourceEntity, uri: String, from: Long = 0L, validator: String? = null): RemoteRead =
         withContext(Dispatchers.IO) {
+            mayRead()
             if (source.type == SourceType.SMB) openSmb(uri, from) else openHttp(source, uri, from, validator)
         }
 
