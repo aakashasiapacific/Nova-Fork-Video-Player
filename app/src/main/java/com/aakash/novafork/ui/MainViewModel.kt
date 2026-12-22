@@ -47,6 +47,7 @@ import com.aakash.novafork.sources.media.MediaServerSources
 import com.aakash.novafork.sources.media.PlexSignIn
 import com.aakash.novafork.sources.net.FileServerSources
 import com.aakash.novafork.ui.common.FileRenames
+import com.aakash.novafork.ui.common.FolderBookmarks
 import com.aakash.novafork.ui.model.AppActions
 import com.aakash.novafork.ui.model.AppUiState
 import com.aakash.novafork.ui.model.BackupUi
@@ -448,6 +449,18 @@ class MainViewModel(app: Application) : AndroidViewModel(app), AppActions {
                 .map { it.backStack.lastOrNull() as? Route.BrowseDir }
                 .distinctUntilChanged()
                 .collect { route -> if (route != null) openListing(route.sourceId, route.path, refresh = false) }
+        }
+        viewModelScope.launch {
+            // Bookmarks left behind by sources removed before that cleaned up after itself.
+            try {
+                for (id in FolderBookmarks.all.map { it.sourceId }.distinct()) {
+                    if (library.source(id) == null) FolderBookmarks.forgetSource(getApplication(), id)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(TAG, "Checking the folder bookmarks failed", e)
+            }
         }
         viewModelScope.launch {
             // A finished scan may have given entries of a restored backup their videos.
@@ -992,6 +1005,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app), AppActions {
         launchSafely("Couldn't remove the source") {
             library.removeSource(sourceId)
             forgetListings(sourceId, relist = false)
+            FolderBookmarks.forgetSource(getApplication(), sourceId)
             local.update { state ->
                 // Folders of a removed source have nothing left to show.
                 val stack = state.backStack.filterNot { it is Route.BrowseDir && it.sourceId == sourceId }

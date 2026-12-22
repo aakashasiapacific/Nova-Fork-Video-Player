@@ -142,7 +142,8 @@ private fun LazyListScope.browseItems(
         }
     }
 
-    val bookmarks = com.aakash.novafork.ui.common.FolderBookmarks.all.toList()
+    // Not those of a source that isn't there now (device storage turned off): nothing would open.
+    val bookmarks = com.aakash.novafork.ui.common.FolderBookmarks.all.filter { mark -> browse.sources.any { it.id == mark.sourceId } }
     if (bookmarks.isNotEmpty()) {
         cardSection(
             "bookmarks",
