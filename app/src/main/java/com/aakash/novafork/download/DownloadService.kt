@@ -5,7 +5,6 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
-import android.content.ContentValues
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.graphics.drawable.Icon
@@ -14,18 +13,15 @@ import android.os.Build
 import android.os.Environment
 import android.os.IBinder
 import android.os.SystemClock
-import android.provider.MediaStore
 import android.util.Log
-import android.webkit.MimeTypeMap
 import com.aakash.novafork.NovaApp
 import com.aakash.novafork.R
 import com.aakash.novafork.data.db.SourceEntity
-import com.aakash.novafork.data.db.SourceType
 import com.aakash.novafork.data.db.VideoEntity
+import com.aakash.novafork.data.db.VideoWithMeta
+import com.aakash.novafork.sources.RemoteRefusedException
+import com.aakash.novafork.sources.SmbPathException
 import java.io.IOException
-import java.io.InputStream
-import java.util.Locale
-import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -33,32 +29,38 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import okhttp3.Credentials
-import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
-import okhttp3.Request
-import kotlin.coroutines.coroutineContext
 
 /**
  * Downloads network videos into Movies/Nova Fork (owner), one after another, in the foreground
- * with a progress notification that can cancel them. The file goes in through MediaStore (pending
- * until it is whole, so no half file shows up in other apps); when it is done MediaStore tells the
- * library, which scans the device quietly, and the copy appears with the rest. Reads an SMB share with the
- * app's smbj browser and everything else over HTTP with the login or token playback uses.
+ * with a progress notification that can pause or cancel them. The file goes in through MediaStore
+ * (pending until it is whole, so no half file shows up in other apps); when it is done MediaStore
+ * tells the library, which scans the device quietly, and the copy appears with the rest. A pause
+ * or a lost connection keeps what has arrived ([VideoDownloads] keeps the list), and
+ * [ResumableCopy] asks for the rest only.
  */
 class DownloadService : Service() {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private lateinit var notifications: NotificationManager
 
-    /** Waiting to start, in order; the one running is [current]. */
-    private val waiting = ArrayDeque<Long>()
+    /** The download running now; what else is to come is WAITING in [VideoDownloads.items]. */
     private var current: Long? = null
-    private var currentTitle: String = ""
     private var job: Job? = null
+
+    /** Why [job] was cancelled: what becomes of its download. */
+    private var stopAs: DownloadState? = null
     private var lastPostAt = 0L
+    private var lastSaveAt = 0L
+    private var lastStartId = 0
+
+    /** Commands that wait for the kept list to be read: the service may not stop before them. */
+    private var commands = 0
+
+    /** Titles finished since the service started: one notification tells of all. */
+    private val finished = mutableListOf<String>()
 
     override fun onCreate() {
         super.onCreate()
@@ -75,58 +77,105 @@ class DownloadService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         // Every start is a startForegroundService(): startForeground() is owed now.
-        goForeground(progressNotification(fraction = null))
-        when (intent?.action) {
-            ACTION_START -> {
-                val id = intent.getLongExtra(EXTRA_VIDEO_ID, -1L)
-                if (id >= 0 && id != current && id !in waiting) {
-                    waiting.addLast(id)
-                    VideoDownloads.report(id, 0f)
-                }
+        goForeground(progressNotification())
+        lastStartId = startId
+        commands++
+        scope.launch {
+            VideoDownloads.load(this@DownloadService)
+            val ids = intent?.getLongArrayExtra(EXTRA_VIDEO_IDS)
+            when (intent?.action) {
+                ACTION_START -> ids?.forEach { enqueue(it) }
+                ACTION_CONTINUE -> VideoDownloads.items.value
+                    .filter { it.state == DownloadState.INTERRUPTED }
+                    .forEach { enqueue(it.videoId) }
+                ACTION_PAUSE -> stop(ids, DownloadState.PAUSED)
+                ACTION_CANCEL -> stop(ids, null)
             }
-            ACTION_CANCEL -> cancelAll()
+            VideoDownloads.save(this@DownloadService)
+            commands--
+            next()
         }
-        next()
         return START_NOT_STICKY
     }
 
-    private fun cancelAll() {
-        waiting.forEach(VideoDownloads::finished)
-        waiting.clear()
-        job?.cancel()
+    private suspend fun enqueue(videoId: Long) {
+        val known = VideoDownloads.item(videoId)
+        if (known?.active == true) return
+        notifications.cancel(PAUSED_ID)
+        if (known != null) {
+            VideoDownloads.put(known.copy(state = DownloadState.WAITING, note = null))
+            return
+        }
+        VideoDownloads.put(DownloadItem(videoId))
+        val item = NovaApp.graph(this).library.video(videoId) ?: return
+        val title = titleOf(item)
+        VideoDownloads.change(videoId) { it.copy(title = title, uri = item.video.uri) }
+    }
+
+    /** Pauses ([state]) or cancels (null) the downloads [ids], or all that are on their way. */
+    private suspend fun stop(ids: LongArray?, state: DownloadState?) {
+        val items = VideoDownloads.items.value.filter { if (ids == null) it.active else it.videoId in ids }
+        val running = items.any { it.videoId == current } && job?.isActive == true
+        // What waits first, so that nothing new starts in between.
+        for (item in items) {
+            if (running && item.videoId == current) continue
+            if (state == null) drop(item) else VideoDownloads.change(item.videoId) { it.copy(state = state) }
+        }
+        if (running) {
+            stopAs = state
+            job?.cancel()
+        }
+        if (state == DownloadState.PAUSED && ids == null) notifyPaused(items)
+    }
+
+    /** A cancelled or failed download: off the list, and its unfinished file with it. */
+    private suspend fun drop(item: DownloadItem) {
+        VideoDownloads.remove(item.videoId)
+        val target = item.target ?: return
+        withContext(NonCancellable + Dispatchers.IO) { MediaStorePartial(contentResolver, Uri.parse(target)).delete() }
     }
 
     /**
      * Android 15 gives a dataSync service six hours a day in the background and takes the app
-     * down when it doesn't stop then: what is left is cancelled (its partial file goes with it).
+     * down when it doesn't stop then: what is left goes on when the app is next opened.
      */
     override fun onTimeout(startId: Int, fgsType: Int) {
         Log.w(TAG, "Android's time for downloads in the background is up")
-        val stopped = current
-        cancelAll()
-        if (stopped != null) notifyResult(stopped, "Download failed", "Android stopped it after six hours in the background")
-        next()
+        interruptAll("Android stopped it")
+        notifyResult("Download paused", "Android stopped it after six hours. It goes on when you open Nova Fork.")
+        stopForeground(STOP_FOREGROUND_REMOVE)
+        stopSelf()
     }
 
     override fun onDestroy() {
+        interruptAll(null)
         scope.cancel()
-        waiting.forEach(VideoDownloads::finished)
-        current?.let(VideoDownloads::finished)
         super.onDestroy()
+    }
+
+    private fun interruptAll(note: String?) {
+        stopAs = DownloadState.INTERRUPTED
+        job?.cancel()
+        VideoDownloads.items.value.filter { it.active }.forEach { item ->
+            VideoDownloads.change(item.videoId) { it.copy(state = DownloadState.INTERRUPTED, note = note) }
+        }
+        VideoDownloads.save(this)
     }
 
     /** Starts the next waiting download, or stops once nothing is left. */
     private fun next() {
-        if (job?.isActive == true) return
-        val id = waiting.removeFirstOrNull()
-        if (id == null) {
-            current = null
+        if (job?.isActive == true || current != null) return
+        val item = VideoDownloads.items.value.firstOrNull { it.state == DownloadState.WAITING }
+        if (item == null) {
+            if (commands > 0) return
             stopForeground(STOP_FOREGROUND_REMOVE)
-            stopSelf()
+            stopSelf(lastStartId)
             return
         }
+        val id = item.videoId
         current = id
-        currentTitle = ""
+        stopAs = null
+        VideoDownloads.change(id) { it.copy(state = DownloadState.RUNNING, note = null) }
         job = scope.launch {
             val outcome = try {
                 download(id)
@@ -136,145 +185,148 @@ class DownloadService : Service() {
                 Log.w(TAG, "Download failed", e)
                 Outcome.Failed(e.message ?: e.javaClass.simpleName)
             }
-            VideoDownloads.finished(id)
-            when (outcome) {
-                // MediaStore reports the new file and the library scans the device for it
-                // (LibraryRepositoryImpl.watchDeviceStorage); shares and servers are left alone.
-                is Outcome.Done -> notifyResult(id, "Downloaded", outcome.title)
-                is Outcome.Failed -> notifyResult(id, "Download failed", outcome.message)
-                null -> Unit
-            }
+            withContext(NonCancellable) { settle(id, outcome) }
+            VideoDownloads.save(this@DownloadService)
             current = null
+            job = null
             next()
         }
     }
 
-    private sealed interface Outcome {
-        class Done(val title: String) : Outcome
-        class Failed(val message: String) : Outcome
+    private suspend fun settle(id: Long, outcome: Outcome?) {
+        val item = VideoDownloads.item(id) ?: return
+        when (outcome) {
+            // MediaStore reports the new file and the library scans the device for it
+            // (LibraryRepositoryImpl.watchDeviceStorage); shares and servers are left alone.
+            Outcome.Done -> {
+                VideoDownloads.remove(id)
+                finished += item.title
+                notifyResult(
+                    if (finished.size == 1) "Downloaded" else "Downloaded ${finished.size} videos",
+                    if (finished.size == 1) item.title else "The last one: ${item.title}",
+                )
+            }
+            is Outcome.Failed -> {
+                drop(item)
+                notifyResult("Download failed", outcome.message, FAILED_ID_BASE + (id % RESULT_IDS).toInt())
+            }
+            is Outcome.Stopped -> {
+                VideoDownloads.change(id) { it.copy(state = outcome.state, note = outcome.note) }
+                notifyResult("Download paused", "${item.title}: ${outcome.note}", PAUSED_ID)
+            }
+            null -> when (val state = stopAs) {
+                null -> drop(item)
+                else -> VideoDownloads.change(id) { it.copy(state = state) }
+            }
+        }
     }
+
+    private sealed interface Outcome {
+        data object Done : Outcome
+
+        /** Hopeless: the part that arrived goes. */
+        class Failed(val message: String) : Outcome
+
+        /** Kept, to go on later. */
+        class Stopped(val state: DownloadState, val note: String) : Outcome
+    }
+
+    private fun titleOf(item: VideoWithMeta): String =
+        item.meta?.title?.takeIf { it.isNotBlank() && item.video.season == null } ?: item.video.fileName
 
     private suspend fun download(videoId: Long): Outcome = withContext(Dispatchers.IO) {
         val graph = NovaApp.graph(this@DownloadService)
-        val item = graph.library.video(videoId) ?: return@withContext Outcome.Failed("The video is no longer in the library")
-        val video = item.video
+        val video = graph.library.video(videoId)?.also { item ->
+            VideoDownloads.change(videoId) { it.copy(title = titleOf(item)) }
+        }?.video ?: return@withContext Outcome.Failed("The video is no longer in the library")
         val source = graph.library.sourceForVideo(videoId) ?: return@withContext Outcome.Failed("Its source was removed")
         if (!VideoDownloads.canDownload(source.type)) return@withContext Outcome.Failed("Videos from this source can't be downloaded")
-        val title = item.meta?.title?.takeIf { it.isNotBlank() && video.season == null } ?: video.fileName
-        withContext(Dispatchers.Main) {
-            currentTitle = title
-            post(progressNotification(fraction = null))
+        VideoDownloads.item(videoId)?.takeIf { it.uri != video.uri }?.let { other ->
+            // Another video under this id by now: nothing that arrived is of any use.
+            other.target?.let { MediaStorePartial(contentResolver, Uri.parse(it)).delete() }
+            VideoDownloads.change(videoId) { it.copy(uri = video.uri, target = null, copied = 0L, total = 0L, validator = null) }
         }
-        val input = open(source, video)
-        input.stream.use { stream -> save(videoId, video, stream, input.length) }
-        Outcome.Done(title)
+        post()
+        copy(videoId, source, video)
     }
 
-    private class Input(val stream: InputStream, val length: Long)
-
-    /** The original file: from the share, or over HTTP with what playback signs in with. */
-    private suspend fun open(source: SourceEntity, video: VideoEntity): Input {
-        val graph = NovaApp.graph(this)
-        if (source.type == SourceType.SMB) {
-            val handle = graph.smb.open(video.uri)
-            return Input(handle.stream, handle.length)
-        }
-        val hook = graph.playbackOptions[source.type]
-        val playUri = hook?.playUri(source, video.uri) ?: video.uri
-        val options = hook?.mediaOptions(source, video.uri).orEmpty()
-        val url = playUri.toHttpUrlOrNull() ?: throw IOException("Not a web address: $playUri")
-        val request = Request.Builder().url(url.newBuilder().username("").password("").build())
-        // libVLC takes a WebDAV login inside the address; HTTP wants it as a header.
-        if (url.username.isNotEmpty()) request.header("Authorization", Credentials.basic(url.username, url.password))
-        for (option in options) {
-            when {
-                option.startsWith(":http-user-agent=") -> request.header("User-Agent", option.substringAfter('='))
-                option.startsWith(":http-referrer=") -> request.header("Referer", option.substringAfter('='))
-            }
-        }
-        // No cache (a film would fill it) and patience with slow servers.
-        val client = graph.http.newBuilder()
-            .cache(null)
-            .readTimeout(60, TimeUnit.SECONDS)
-            .callTimeout(0, TimeUnit.SECONDS)
-            .build()
-        val response = client.newCall(request.build()).execute()
-        if (!response.isSuccessful) {
-            response.close()
-            throw IOException("The server answered ${response.code}")
-        }
-        val body = response.body ?: throw IOException("The server sent nothing")
-        return Input(body.byteStream(), body.contentLength())
-    }
-
-    /** Writes [stream] into Movies/Nova Fork, pending until whole; removed again on failure or cancel. */
-    private suspend fun save(videoId: Long, video: VideoEntity, stream: InputStream, length: Long) {
-        val resolver = contentResolver
-        val name = fileName(video)
-        val values = ContentValues().apply {
-            put(MediaStore.Video.Media.DISPLAY_NAME, name)
-            put(MediaStore.Video.Media.MIME_TYPE, mimeType(name))
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                put(MediaStore.Video.Media.RELATIVE_PATH, Environment.DIRECTORY_MOVIES + "/" + FOLDER)
-                put(MediaStore.Video.Media.IS_PENDING, 1)
-            }
-        }
-        // Android 9 and older want storage access for this, which the app doesn't ask for: the
-        // insert then fails and the notification says so.
-        val target: Uri = try {
-            resolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values)
-        } catch (e: SecurityException) {
-            throw IOException("No access to the phone's Movies folder", e)
-        } ?: throw IOException("Couldn't create the file in Movies")
-        var complete = false
-        try {
-            val output = resolver.openOutputStream(target) ?: throw IOException("Couldn't write to Movies")
-            output.use { out ->
-                val buffer = ByteArray(BUFFER_BYTES)
-                var copied = 0L
-                while (true) {
-                    coroutineContext.ensureActive()
-                    val read = stream.read(buffer)
-                    if (read < 0) break
-                    out.write(buffer, 0, read)
-                    copied += read
-                    reportProgress(videoId, if (length > 0) (copied.toFloat() / length).coerceIn(0f, 1f) else -1f)
+    /** Copies until it is whole, trying again when the connection breaks. */
+    private suspend fun copy(videoId: Long, source: SourceEntity, video: VideoEntity): Outcome {
+        val files = NovaApp.graph(this).remoteFiles
+        val file = partialFile(videoId, video)
+        var tries = 0
+        while (true) {
+            val before = file.size()
+            val item = VideoDownloads.item(videoId) ?: return Outcome.Failed("Cancelled")
+            try {
+                ResumableCopy({ from, validator -> files.open(source, video.uri, from, validator) }, file).run(
+                    known = ResumableCopy.Known(item.total, item.validator),
+                    checkRoom = ::checkRoom,
+                    onStart = { known ->
+                        VideoDownloads.change(videoId) { it.copy(total = known.total, validator = known.validator, note = null) }
+                        VideoDownloads.save(this@DownloadService)
+                    },
+                    onProgress = { copied, _ -> reportProgress(videoId, copied) },
+                )
+                file.publish()
+                return Outcome.Done
+            } catch (e: CopyWriteException) {
+                Log.w(TAG, "Couldn't write a download", e)
+                return Outcome.Stopped(DownloadState.PAUSED, "Couldn't write to the phone's storage")
+            } catch (e: NoRoomException) {
+                return Outcome.Stopped(DownloadState.PAUSED, "Not enough space on the phone")
+            } catch (e: IOException) {
+                if (e is SmbPathException || (e is RemoteRefusedException && e.code in 400..499)) {
+                    return Outcome.Failed(e.message ?: "The file can't be read")
                 }
-            }
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                resolver.update(target, ContentValues().apply { put(MediaStore.Video.Media.IS_PENDING, 0) }, null, null)
-            }
-            complete = true
-        } finally {
-            if (!complete) {
-                withContext(NonCancellable) {
-                    try {
-                        resolver.delete(target, null, null)
-                    } catch (e: Exception) {
-                        Log.w(TAG, "Couldn't remove a partial download", e)
-                    }
-                }
+                Log.w(TAG, "A download broke off", e)
+                // Something arrived: the connection works, so it gets all its tries again.
+                if (file.size() > before) tries = 0
+                val pause = RETRY_AFTER_MS.getOrNull(tries++)
+                    ?: return Outcome.Stopped(DownloadState.INTERRUPTED, "No connection. Goes on when you open the app.")
+                VideoDownloads.change(videoId) { it.copy(note = "Reconnecting…") }
+                delay(pause)
             }
         }
     }
 
-    /** The page's figure on every step; the notification at most every [POST_INTERVAL_MS]. */
-    private suspend fun reportProgress(videoId: Long, fraction: Float) {
-        VideoDownloads.report(videoId, fraction)
+    private class NoRoomException : IOException()
+
+    private fun checkRoom(needed: Long) {
+        val free = Environment.getExternalStorageDirectory()?.usableSpace ?: return
+        if (free in 1 until needed) throw NoRoomException()
+    }
+
+    /** The unfinished file from before, or a new one (pending until it is whole). */
+    private fun partialFile(videoId: Long, video: VideoEntity): MediaStorePartial {
+        VideoDownloads.item(videoId)?.target?.let { target ->
+            val kept = MediaStorePartial(contentResolver, Uri.parse(target))
+            // Android removes unfinished files after a week, and the user can from the Files app.
+            if (kept.renew()) return kept
+            VideoDownloads.change(videoId) { it.copy(target = null, copied = 0L, total = 0L, validator = null) }
+        }
+        val made = MediaStorePartial.create(contentResolver, fileName(video), FOLDER)
+        VideoDownloads.change(videoId) { it.copy(target = made.uri.toString()) }
+        VideoDownloads.save(this)
+        return made
+    }
+
+    /** The page's figure on every step; the notification and the kept list now and then. */
+    private suspend fun reportProgress(videoId: Long, copied: Long) {
+        VideoDownloads.change(videoId) { it.copy(copied = copied) }
         val now = SystemClock.elapsedRealtime()
+        if (now - lastSaveAt >= SAVE_INTERVAL_MS) {
+            lastSaveAt = now
+            VideoDownloads.save(this)
+        }
         if (now - lastPostAt < POST_INTERVAL_MS) return
         lastPostAt = now
-        withContext(Dispatchers.Main) { post(progressNotification(fraction.takeIf { it >= 0f })) }
+        post()
     }
 
     private fun fileName(video: VideoEntity): String {
         val clean = video.fileName.replace(Regex("[\\\\/:*?\"<>|]"), " ").trim().ifEmpty { "Video" }
         return if (clean.substringAfterLast('.', "").isEmpty()) "$clean.mkv" else clean
-    }
-
-    private fun mimeType(name: String): String {
-        val extension = name.substringAfterLast('.', "").lowercase(Locale.ROOT)
-        return MimeTypeMap.getSingleton().getMimeTypeFromExtension(extension)?.takeIf { it.startsWith("video/") } ?: "video/x-matroska"
     }
 
     private fun goForeground(notification: Notification) {
@@ -291,40 +343,59 @@ class DownloadService : Service() {
         }
     }
 
-    private fun post(notification: Notification) {
-        if (current != null) notifications.notify(NOTIFICATION_ID, notification)
+    private suspend fun post() = withContext(Dispatchers.Main) {
+        if (current != null && job?.isActive == true) notifications.notify(NOTIFICATION_ID, progressNotification())
     }
 
-    /** "Downloading <title>", the bar (moving while the size is unknown), "and 2 more", Cancel. */
-    private fun progressNotification(fraction: Float?): Notification {
-        val more = waiting.size
-        val text = buildString {
-            if (fraction != null) append("${(fraction * 100).toInt()}%")
-            if (more > 0) {
-                if (isNotEmpty()) append(" · ")
-                append("$more more waiting")
-            }
-        }
-        val cancel = PendingIntent.getService(
-            this,
-            REQUEST_CANCEL,
-            Intent(this, DownloadService::class.java).setAction(ACTION_CANCEL),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-        )
+    /** "Downloading <title>", the bar (moving while the size is unknown), "2 more waiting", Pause and Cancel. */
+    private fun progressNotification(): Notification {
+        val item = current?.let(VideoDownloads::item)
+        val more = VideoDownloads.items.value.count { it.state == DownloadState.WAITING }
+        val fraction = item?.fraction
+        val text = listOfNotNull(
+            item?.note ?: fraction?.let { "${(it * 100).toInt()}%" },
+            if (more > 0) "$more more waiting" else null,
+        ).joinToString(" · ")
         return Notification.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_download)
-            .setContentTitle(if (currentTitle.isEmpty()) "Downloading" else "Downloading $currentTitle")
+            .setContentTitle(if (item?.title.isNullOrEmpty()) "Downloading" else "Downloading ${item?.title}")
             .setContentText(text.ifEmpty { null })
             .setContentIntent(openApp())
             .setProgress(PROGRESS_MAX, ((fraction ?: 0f) * PROGRESS_MAX).toInt(), fraction == null)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setShowWhen(false)
-            .addAction(Notification.Action.Builder(Icon.createWithResource(this, R.drawable.ic_close), "Cancel", cancel).build())
+            .addAction(action(R.drawable.ic_pause, "Pause", ACTION_PAUSE, null))
+            .addAction(action(R.drawable.ic_close, if (more > 0) "Cancel All" else "Cancel", ACTION_CANCEL, null))
             .build()
     }
 
-    private fun notifyResult(videoId: Long, title: String, text: String) {
+    /** Paused from the notification: one stays, to resume from. */
+    private fun notifyPaused(items: List<DownloadItem>) {
+        if (items.isEmpty()) return
+        val ids = items.map { it.videoId }.toLongArray()
+        val notification = Notification.Builder(this, CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_download)
+            .setContentTitle(if (items.size == 1) "Download paused" else "${items.size} downloads paused")
+            .setContentText(items.first().title)
+            .setContentIntent(openApp())
+            .setAutoCancel(true)
+            .addAction(action(R.drawable.ic_play_arrow, "Resume", ACTION_START, ids))
+            .addAction(action(R.drawable.ic_close, "Cancel", ACTION_CANCEL, ids))
+            .build()
+        notifications.notify(PAUSED_ID, notification)
+    }
+
+    private fun action(icon: Int, label: String, action: String, ids: LongArray?): Notification.Action {
+        val intent = Intent(this, DownloadService::class.java).setAction(action)
+        if (ids != null) intent.putExtra(EXTRA_VIDEO_IDS, ids)
+        val flags = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        // The paused notification's own Cancel names its downloads: not the same as the running one's.
+        val pending = PendingIntent.getForegroundService(this, if (ids == null) REQUEST_RUNNING else REQUEST_PAUSED, intent, flags)
+        return Notification.Action.Builder(Icon.createWithResource(this, icon), label, pending).build()
+    }
+
+    private fun notifyResult(title: String, text: String, id: Int = DONE_ID) {
         val notification = Notification.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_download)
             .setContentTitle(title)
@@ -332,7 +403,7 @@ class DownloadService : Service() {
             .setContentIntent(openApp())
             .setAutoCancel(true)
             .build()
-        notifications.notify(RESULT_ID_BASE + (videoId % RESULT_IDS).toInt(), notification)
+        notifications.notify(id, notification)
     }
 
     private fun openApp(): PendingIntent {
@@ -343,19 +414,27 @@ class DownloadService : Service() {
     companion object {
         private const val TAG = "DownloadService"
         internal const val ACTION_START = "com.aakash.novafork.download.START"
+        internal const val ACTION_CONTINUE = "com.aakash.novafork.download.CONTINUE"
+        internal const val ACTION_PAUSE = "com.aakash.novafork.download.PAUSE"
         internal const val ACTION_CANCEL = "com.aakash.novafork.download.CANCEL"
-        internal const val EXTRA_VIDEO_ID = "video_id"
+        internal const val EXTRA_VIDEO_IDS = "video_ids"
 
         /** Movies/<this>, as the owner asked. */
-        private const val FOLDER = "Nova Fork"
+        internal const val FOLDER = "Nova Fork"
         private const val CHANNEL_ID = "downloads"
         private const val NOTIFICATION_ID = 1003
-        private const val RESULT_ID_BASE = 2000
+        private const val PAUSED_ID = 1998
+        private const val DONE_ID = 1999
+        private const val FAILED_ID_BASE = 2000
         private const val RESULT_IDS = 1000L
-        private const val REQUEST_CANCEL = 1
+        private const val REQUEST_RUNNING = 1
         private const val REQUEST_OPEN = 2
-        private const val BUFFER_BYTES = 256 * 1024
+        private const val REQUEST_PAUSED = 3
         private const val PROGRESS_MAX = 1000
         private const val POST_INTERVAL_MS = 1_000L
+        private const val SAVE_INTERVAL_MS = 5_000L
+
+        /** After a lost connection: once more after each of these. */
+        private val RETRY_AFTER_MS = listOf(3_000L, 10_000L, 35_000L)
     }
 }

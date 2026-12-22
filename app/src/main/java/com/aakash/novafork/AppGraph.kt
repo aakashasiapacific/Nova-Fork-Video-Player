@@ -26,6 +26,7 @@ import com.aakash.novafork.data.music.MusicRepository
 import com.aakash.novafork.music.MusicPlayer
 import com.aakash.novafork.sources.DeviceScanner
 import com.aakash.novafork.sources.FolderScanner
+import com.aakash.novafork.sources.RemoteFiles
 import com.aakash.novafork.sources.SmbBrowserImpl
 import com.aakash.novafork.sources.SmbScanner
 import com.aakash.novafork.sources.SourceImageAuthInterceptor
@@ -112,6 +113,9 @@ class AppGraph(val app: Application) {
     val playbackOptions: Map<SourceType, PlaybackOptions> by lazy {
         fileServers.playbackOptions + mediaServers.playbackOptions
     }
+
+    /** Reads network videos as files: downloads, the speed test, and what the app serves to the player and to TVs. */
+    internal val remoteFiles: RemoteFiles by lazy { RemoteFiles(http = { http }, smb = { smb }, playbackOptions = { playbackOptions }) }
 
     /** Media servers told about playback progress; the library calls them after each save. */
     val progressReporters: Map<SourceType, RemoteProgressReporter> by lazy {

@@ -425,6 +425,8 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         viewModel.onShown(true)
+        // Downloads cut off when the app was closed go on.
+        com.aakash.novafork.download.VideoDownloads.onAppOpened(this)
         // Every return to the app looks for new videos again, silently, as at launch.
         if (started) viewModel.onAppReturned()
         started = true

@@ -7,6 +7,7 @@
        the first-start prompt;
      - media_servers.xml: the install id Jellyfin, Emby and Plex know this device by (two devices
        with one id sign each other out);
+     - downloads.json: unfinished downloads, whose files stay on this device;
      - backup.xml: when a backup file was last saved on this device.
      Caches (image_cache, http, doh, subs under cacheDir) are never backed up by Android.
      The database holds share passwords and server sign-ins: cloud backups only run when Android
@@ -14,12 +15,14 @@
 <data-extraction-rules>
     <cloud-backup disableIfNoEncryptionCapabilities="true">
         <exclude domain="file" path="last_crash.txt" />
+        <exclude domain="file" path="downloads.json" />
         <exclude domain="sharedpref" path="ui.xml" />
         <exclude domain="sharedpref" path="media_servers.xml" />
         <exclude domain="sharedpref" path="backup.xml" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="file" path="last_crash.txt" />
+        <exclude domain="file" path="downloads.json" />
         <exclude domain="sharedpref" path="ui.xml" />
         <exclude domain="sharedpref" path="media_servers.xml" />
         <exclude domain="sharedpref" path="backup.xml" />

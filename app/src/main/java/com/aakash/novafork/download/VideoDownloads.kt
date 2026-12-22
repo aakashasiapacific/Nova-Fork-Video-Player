@@ -4,36 +4,79 @@ import android.content.Context
 import android.content.Intent
 import android.util.Log
 import com.aakash.novafork.data.db.SourceType
+import com.aakash.novafork.sources.RemoteFiles
+import java.io.File
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * Copies of network videos made on the phone (owner): a video on a share or a media server is
  * downloaded into Movies/Nova Fork by [DownloadService], where the device scan finds it, to watch
- * without the network. [progress] tells the title's page how far each one is.
+ * without the network. [items] tells the title's page and the Downloads list how far each one is.
+ * The list is kept in a file: a paused download can be resumed, and an interrupted one goes on,
+ * after the app was closed.
  */
+@OptIn(ExperimentalCoroutinesApi::class)
 object VideoDownloads {
     private const val TAG = "VideoDownloads"
+    private const val FILE = "downloads.json"
 
-    private val _progress = MutableStateFlow<Map<Long, Float>>(emptyMap())
+    /** One at a time, so that a later list is never overwritten by an earlier one. */
+    private val disk = Dispatchers.IO.limitedParallelism(1)
+    private val scope = CoroutineScope(SupervisorJob() + disk)
 
-    /** Videos (by id) being downloaded, with how much has arrived: 0 to 1, or -1 when the size isn't known. */
-    val progress: StateFlow<Map<Long, Float>> = _progress.asStateFlow()
+    @Volatile
+    private var loaded = false
+
+    private val _items = MutableStateFlow<List<DownloadItem>>(emptyList())
+
+    /** Downloads that aren't finished, in the order they were asked for. */
+    val items: StateFlow<List<DownloadItem>> = _items.asStateFlow()
 
     /**
      * Whether a video of [type] can be downloaded: SMB shares (read with smbj) and the sources the
      * app plays over plain HTTP (WebDAV, UPnP and the media servers, which hand out the original
      * file). FTP, SFTP and NFS only play through libVLC's own modules; streams are often live.
      */
-    fun canDownload(type: SourceType?): Boolean = type in DOWNLOADABLE
+    fun canDownload(type: SourceType?): Boolean = RemoteFiles.canRead(type)
 
-    /** Starts downloading [videoId] (nothing new if it is already on its way). */
-    fun start(context: Context, videoId: Long) {
-        val intent = Intent(context, DownloadService::class.java)
-            .setAction(DownloadService.ACTION_START)
-            .putExtra(DownloadService.EXTRA_VIDEO_ID, videoId)
+    /** Downloads [videoIds] one after another; one already on its way goes on if it was stopped. */
+    fun start(context: Context, videoIds: List<Long>) {
+        if (videoIds.isEmpty()) return
+        send(context, DownloadService.ACTION_START) { putExtra(DownloadService.EXTRA_VIDEO_IDS, videoIds.toLongArray()) }
+    }
+
+    fun start(context: Context, videoId: Long) = start(context, listOf(videoId))
+
+    /** Stops [videoId] and keeps what has arrived. */
+    fun pause(context: Context, videoId: Long) =
+        send(context, DownloadService.ACTION_PAUSE) { putExtra(DownloadService.EXTRA_VIDEO_IDS, longArrayOf(videoId)) }
+
+    fun resume(context: Context, videoId: Long) = start(context, videoId)
+
+    /** Stops [videoId] and removes the part that has arrived. */
+    fun cancel(context: Context, videoId: Long) =
+        send(context, DownloadService.ACTION_CANCEL) { putExtra(DownloadService.EXTRA_VIDEO_IDS, longArrayOf(videoId)) }
+
+    /** The app came on screen: what was interrupted goes on (Android only lets a download start then). */
+    fun onAppOpened(context: Context) {
+        val app = context.applicationContext
+        scope.launch {
+            load(app)
+            if (_items.value.any { it.state == DownloadState.INTERRUPTED }) send(app, DownloadService.ACTION_CONTINUE) {}
+        }
+    }
+
+    private inline fun send(context: Context, action: String, extras: Intent.() -> Unit) {
+        val intent = Intent(context, DownloadService::class.java).setAction(action).apply(extras)
         try {
             context.startForegroundService(intent)
         } catch (e: IllegalStateException) {
@@ -42,20 +85,37 @@ object VideoDownloads {
         }
     }
 
-    internal fun report(videoId: Long, fraction: Float) {
-        _progress.update { it + (videoId to fraction) }
+    /** Reads the kept list, once per process. */
+    internal suspend fun load(context: Context) {
+        if (loaded) return
+        withContext(disk) {
+            if (loaded) return@withContext
+            val kept = DownloadFile(File(context.filesDir, FILE)).read()
+            _items.update { now -> kept.filter { old -> now.none { it.videoId == old.videoId } } + now }
+            loaded = true
+        }
     }
 
-    internal fun finished(videoId: Long) {
-        _progress.update { it - videoId }
+    internal fun item(videoId: Long): DownloadItem? = _items.value.firstOrNull { it.videoId == videoId }
+
+    internal fun put(item: DownloadItem) = _items.update { list ->
+        if (list.any { it.videoId == item.videoId }) list.map { if (it.videoId == item.videoId) item else it } else list + item
     }
 
-    private val DOWNLOADABLE = setOf(
-        SourceType.SMB,
-        SourceType.WEBDAV,
-        SourceType.UPNP,
-        SourceType.JELLYFIN,
-        SourceType.EMBY,
-        SourceType.PLEX,
-    )
+    internal fun change(videoId: Long, transform: (DownloadItem) -> DownloadItem) =
+        _items.update { list -> list.map { if (it.videoId == videoId) transform(it) else it } }
+
+    internal fun remove(videoId: Long) = _items.update { list -> list.filter { it.videoId != videoId } }
+
+    /** Saves the list as it is then; never before the kept one was read. */
+    internal fun save(context: Context) {
+        val dir = context.applicationContext.filesDir
+        scope.launch { if (loaded) DownloadFile(File(dir, FILE)).write(_items.value) }
+    }
+
+    /** For tests: as if the process had just started. */
+    internal fun forget() {
+        loaded = false
+        _items.value = emptyList()
+    }
 }

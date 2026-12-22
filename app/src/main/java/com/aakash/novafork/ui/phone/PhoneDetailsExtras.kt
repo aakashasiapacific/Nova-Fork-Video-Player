@@ -17,6 +17,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aakash.novafork.R
+import com.aakash.novafork.download.DownloadItem
+import com.aakash.novafork.download.DownloadState
 import com.aakash.novafork.download.VideoDownloads
 import com.aakash.novafork.ui.adaptive.LocalNovaDimens
 import com.aakash.novafork.ui.common.IosProgressBar
@@ -89,22 +91,43 @@ internal fun ExtrasRow(details: VideoDetailsUi, actions: AppActions, modifier: M
     }
 }
 
-/** "Downloading 42%" and its bar while this video copies to the phone; nothing otherwise. */
+/** "Downloading 42%" and its bar while this video copies to the phone, or why it stands still; nothing otherwise. */
 @Composable
 internal fun DownloadStatus(details: VideoDetailsUi, modifier: Modifier = Modifier) {
-    val downloads by VideoDownloads.progress.collectAsStateWithLifecycle()
-    val fraction = downloads[details.id] ?: return
+    val item = downloadOf(details.id) ?: return
     Column(modifier) {
         Text(
-            if (fraction >= 0f) "Downloading ${(fraction * 100).toInt()}%" else "Downloading…",
+            downloadLabel(item),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        IosProgressBar(
-            progress = if (fraction >= 0f) ({ fraction }) else null,
-            modifier = Modifier.padding(top = 6.dp),
-        )
+        val fraction = item.fraction
+        // The moving bar is for work under way only.
+        if (fraction != null || item.state == DownloadState.RUNNING) {
+            IosProgressBar(
+                progress = if (fraction != null) ({ fraction }) else null,
+                modifier = Modifier.padding(top = 6.dp),
+            )
+        }
     }
+}
+
+/** The unfinished download of [videoId], followed; null when there is none. */
+@Composable
+private fun downloadOf(videoId: Long): DownloadItem? {
+    val downloads by VideoDownloads.items.collectAsStateWithLifecycle()
+    return downloads.firstOrNull { it.videoId == videoId }
+}
+
+/** "Downloading 42%", "Paused at 42%", "Waiting to download", with the reason when it stopped by itself. */
+internal fun downloadLabel(item: DownloadItem): String {
+    val percent = item.fraction?.let { "${(it * 100).toInt()}%" }
+    val state = when (item.state) {
+        DownloadState.WAITING -> "Waiting to download"
+        DownloadState.RUNNING -> if (percent != null) "Downloading $percent" else "Downloading…"
+        DownloadState.PAUSED, DownloadState.INTERRUPTED -> if (percent != null) "Paused at $percent" else "Download paused"
+    }
+    return listOfNotNull(state, item.note).joinToString(" · ")
 }
 
 /** The title page's menu entry that shares its poster with the title and facts on it. */
@@ -124,20 +147,33 @@ internal fun SharePosterCardItem(details: VideoDetailsUi, actions: AppActions, c
     )
 }
 
-/** The title page's menu entry: copies a share or server video into Movies/Nova Fork. */
+/** The title page's menu entries that copy a share or server video into Movies/Nova Fork, pause that and go on. */
 @Composable
 internal fun DownloadMenuItem(details: VideoDetailsUi, close: () -> Unit) {
     if (!details.downloadable) return
     val context = LocalContext.current
-    val downloads by VideoDownloads.progress.collectAsStateWithLifecycle()
-    val running = details.id in downloads
+    val item = downloadOf(details.id)
+    val (label, icon) = when {
+        item == null -> "Download" to R.drawable.ic_download
+        item.active -> "Pause Download" to R.drawable.ic_pause
+        else -> "Resume Download" to R.drawable.ic_download
+    }
     NovaMenuItem(
-        text = { Text(if (running) "Downloading…" else "Download") },
-        leadingIcon = { NovaIcon(R.drawable.ic_download, contentDescription = null) },
-        enabled = !running,
+        text = { Text(label) },
+        leadingIcon = { NovaIcon(icon, contentDescription = null) },
         onClick = {
             close()
-            VideoDownloads.start(context, details.id)
+            if (item?.active == true) VideoDownloads.pause(context, details.id) else VideoDownloads.start(context, details.id)
         },
     )
+    if (item != null) {
+        NovaMenuItem(
+            text = { Text("Cancel Download") },
+            leadingIcon = { NovaIcon(R.drawable.ic_close, contentDescription = null) },
+            onClick = {
+                close()
+                VideoDownloads.cancel(context, details.id)
+            },
+        )
+    }
 }
