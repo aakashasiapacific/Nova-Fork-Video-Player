@@ -7,6 +7,9 @@ import android.os.Environment
 import android.provider.MediaStore
 import android.text.format.Formatter
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -16,10 +19,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aakash.novafork.R
+import com.aakash.novafork.download.DownloadItem
+import com.aakash.novafork.download.VideoDownloads
+import com.aakash.novafork.ui.common.IosIconButton
+import com.aakash.novafork.ui.common.NovaIcon
 import com.aakash.novafork.ui.common.SwipeToDelete
 import com.aakash.novafork.ui.common.IosColors
 import com.aakash.novafork.ui.model.AppActions
+import com.aakash.novafork.ui.phone.downloadLabel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -28,26 +38,55 @@ internal class DownloadedVideo(val id: Long, val name: String, val size: Long)
 
 /**
  * Preferences › Sources › Downloads (owner: a Storage page): what was downloaded from network
- * shares into Movies/Nova Fork, each with its size, and the total. Swiping one left removes that
- * downloaded copy only; the original on the share is never touched.
+ * shares into Movies/Nova Fork, each with its size, what is still on its way with how much of it
+ * has arrived, and the total. Swiping one left removes that downloaded copy only; the original on
+ * the share is never touched.
  */
 internal fun downloadsGroup(actions: AppActions): SettingsGroup = SettingsGroup(
     key = "downloads",
     title = "Downloads",
     rows = listOf(SettingsRow("downloads", "Downloads", R.drawable.ic_storage) { shape -> DownloadsList(shape, actions) }),
-    footer = "Copies from network shares, kept in Movies/Nova Fork. Swipe left to remove one; the original stays.",
+    footer = "Copies from network shares, kept in Movies/Nova Fork. Swipe left to remove one or cancel its download; the original stays.",
 )
 
 @Composable
 private fun DownloadsList(shape: Shape, actions: AppActions) {
     val context = LocalContext.current
     var reload by remember { mutableIntStateOf(0) }
-    val downloads by produceState<List<DownloadedVideo>?>(null, reload) {
+    val unfinished by VideoDownloads.items.collectAsStateWithLifecycle()
+    // Read again when one is finished.
+    val downloads by produceState<List<DownloadedVideo>?>(null, reload, unfinished.size) {
         value = withContext(Dispatchers.IO) { loadDownloads(context) }
     }
-    val list = downloads ?: return
+    DownloadRows(
+        shape = shape,
+        unfinished = unfinished,
+        finished = downloads ?: return,
+        onToggle = { item -> if (item.active) VideoDownloads.pause(context, item.videoId) else VideoDownloads.start(context, item.videoId) },
+        onCancel = { item -> VideoDownloads.cancel(context, item.videoId) },
+        onRemove = { video ->
+            if (removeDownload(context, video.id)) {
+                reload++
+                actions.refreshQuietly()
+            } else {
+                actions.showMessage("Couldn't remove it — remove it from the Files app")
+            }
+        },
+    )
+}
+
+@Composable
+internal fun DownloadRows(
+    shape: Shape,
+    unfinished: List<DownloadItem>,
+    finished: List<DownloadedVideo>,
+    onToggle: (DownloadItem) -> Unit,
+    onCancel: (DownloadItem) -> Unit,
+    onRemove: (DownloadedVideo) -> Unit,
+) {
+    val context = LocalContext.current
     Column {
-        if (list.isEmpty()) {
+        if (finished.isEmpty() && unfinished.isEmpty()) {
             RowSurface(shape = shape) {
                 RowTitle("Nothing downloaded", Modifier.weight(1f))
             }
@@ -55,22 +94,35 @@ private fun DownloadsList(shape: Shape, actions: AppActions) {
         }
         RowSurface(shape = shape) {
             RowTitle("Total", Modifier.weight(1f))
-            RowValue(Formatter.formatShortFileSize(context, list.sumOf { it.size }))
+            // The parts that have arrived take their room too.
+            RowValue(Formatter.formatShortFileSize(context, finished.sumOf { it.size } + unfinished.sumOf { it.copied }))
         }
-        list.forEach { video ->
+        unfinished.forEach { item ->
             RowSeparator()
-            SwipeToDelete(
-                onDelete = {
-                    if (removeDownload(context, video.id)) {
-                        reload++
-                        actions.refreshQuietly()
-                    } else {
-                        actions.showMessage("Couldn't remove it — remove it from the Files app")
+            SwipeToDelete(onDelete = { onCancel(item) }, label = "Cancel", background = IosColors.GroupedCard) {
+                RowSurface(shape = shape) {
+                    Column(Modifier.weight(1f).padding(vertical = 6.dp)) {
+                        RowTitle(item.title.ifEmpty { "Video" })
+                        Text(
+                            text = listOfNotNull(sizeLabel(context, item), downloadLabel(item)).joinToString(" · "),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = IosColors.SecondaryLabel,
+                            maxLines = 2,
+                        )
                     }
-                },
-                label = "Remove",
-                background = IosColors.GroupedCard,
-            ) {
+                    IosIconButton(onClick = { onToggle(item) }) {
+                        NovaIcon(
+                            if (item.active) R.drawable.ic_pause else R.drawable.ic_download,
+                            contentDescription = if (item.active) "Pause ${item.title}" else "Resume ${item.title}",
+                            tint = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                }
+            }
+        }
+        finished.forEach { video ->
+            RowSeparator()
+            SwipeToDelete(onDelete = { onRemove(video) }, label = "Remove", background = IosColors.GroupedCard) {
                 RowSurface(shape = shape) {
                     RowTitle(video.name, Modifier.weight(1f))
                     RowValue(Formatter.formatShortFileSize(context, video.size))
@@ -78,6 +130,13 @@ private fun DownloadsList(shape: Shape, actions: AppActions) {
             }
         }
     }
+}
+
+/** "412 MB of 1.3 GB"; null before anything has arrived. */
+private fun sizeLabel(context: Context, item: DownloadItem): String? {
+    if (item.copied <= 0) return null
+    val copied = Formatter.formatShortFileSize(context, item.copied)
+    return if (item.total > 0) "$copied of ${Formatter.formatShortFileSize(context, item.total)}" else copied
 }
 
 /** The videos in Movies/Nova Fork, largest first. */

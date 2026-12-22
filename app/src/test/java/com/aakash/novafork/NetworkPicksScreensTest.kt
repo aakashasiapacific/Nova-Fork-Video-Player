@@ -1,0 +1,133 @@
+package com.aakash.novafork
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.dp
+import androidx.test.core.app.ApplicationProvider
+import com.aakash.novafork.data.db.SourceEntity
+import com.aakash.novafork.data.db.SourceType
+import com.aakash.novafork.data.db.VideoEntity
+import com.aakash.novafork.data.db.VideoKind
+import com.aakash.novafork.download.DownloadItem
+import com.aakash.novafork.download.DownloadState
+import com.aakash.novafork.download.VideoDownloads
+import com.aakash.novafork.ui.model.AppUiState
+import com.aakash.novafork.ui.settings.DownloadRows
+import com.aakash.novafork.ui.settings.DownloadedVideo
+import com.aakash.novafork.ui.settings.SettingsCard
+import com.aakash.novafork.ui.theme.NovaTheme
+import com.github.takahirom.roborazzi.captureScreenRoboImage
+import java.io.File
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/** The network and download picks (21 to 30) on the phone's and the tablet's pages: build/screens/net_*.png. */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w411dp-h891dp-port-420dpi")
+class NetworkPicksScreensTest {
+    @get:Rule
+    val compose = createComposeRule()
+
+    @Before
+    fun setUp() {
+        FakeImages.install(ApplicationProvider.getApplicationContext())
+        VideoDownloads.forget()
+    }
+
+    @After
+    fun tearDown() {
+        FakeImages.reset()
+        VideoDownloads.forget()
+    }
+
+    private fun page(name: String, state: AppUiState) = compose.captureScreen("net_$name") { AppUnderTest(state) {} }
+
+    private fun after(name: String, vararg taps: String, index: Int = 0) {
+        for (text in taps) {
+            compose.onAllNodesWithText(text)[index].performClick()
+            repeat(6) {
+                compose.mainClock.advanceTimeBy(300)
+                compose.waitForIdle()
+                Thread.sleep(30)
+            }
+        }
+        captureScreenRoboImage(File("build/screens/net_$name.png").path)
+    }
+
+    private fun piece(name: String, content: @Composable () -> Unit) = compose.captureScreen("net_$name") {
+        NovaTheme { Box(Modifier.fillMaxSize().background(Color.Black).padding(16.dp)) { content() } }
+    }
+
+    /** Season 2 of Severance on a share, its first episode on the phone. */
+    private fun seasonInLibrary() = runBlocking(Dispatchers.IO) {
+        val database = NovaApp.graph(ApplicationProvider.getApplicationContext()).database
+        database.clearAllTables()
+        database.sourceDao().insert(SourceEntity(id = 1, type = SourceType.DEVICE, name = "Phone", location = ""))
+        database.sourceDao().insert(SourceEntity(id = 2, type = SourceType.SMB, name = "NAS", location = "smb://nas/tv"))
+        fun episode(id: Long, source: Long, number: Int) = VideoEntity(
+            id = id, sourceId = source, uri = "smb://nas/tv/$source/$number.mkv", fileName = "$number.mkv", folder = "", sizeBytes = 1,
+            parsedTitle = "Severance", kind = VideoKind.EPISODE, showKey = FakeLibrary.SEVERANCE_KEY, season = 2, episode = number,
+        )
+        for (n in 1..4) database.videoDao().insert(episode(FakeLibrary.SEVERANCE_S1E1 + 3 + n, 2, n))
+        database.videoDao().insert(episode(900, 1, 1))
+    }
+
+    @Test
+    fun seasonMenu() {
+        seasonInLibrary()
+        page("season", FakeScreens.showDetails(FakeLibrary.SEVERANCE_KEY))
+        after("season_menu", "Season 2")
+        compose.onNodeWithText("Download 3 More").assertExists()
+    }
+
+    @Test
+    @Config(qualifiers = "sw800dp-w1280dp-h800dp-land-xhdpi")
+    fun seasonMenuRunningOnTablet() {
+        seasonInLibrary()
+        VideoDownloads.put(DownloadItem(FakeLibrary.SEVERANCE_S2E3, title = "3.mkv", copied = 40, total = 100, state = DownloadState.RUNNING))
+        page("tablet_season", FakeScreens.showDetails(FakeLibrary.SEVERANCE_KEY))
+        // Named in the list of seasons first, then over the episodes, which opens the menu.
+        after("tablet_season_menu", "Season 2", index = 1)
+        compose.onNodeWithText("Pause Season Download").assertExists()
+        compose.onAllNodesWithText("Cancel Season Download").assertCountEquals(1)
+    }
+
+    @Test
+    fun downloadsList() = piece("downloads") {
+        SettingsCard {
+            DownloadRows(
+                shape = RoundedCornerShape(20.dp),
+                unfinished = listOf(
+                    DownloadItem(1, "Severance S02E04.mkv", copied = 412_000_000, total = 1_300_000_000, state = DownloadState.RUNNING),
+                    DownloadItem(2, "Dune Part Two", copied = 2_100_000_000, total = 8_000_000_000, state = DownloadState.PAUSED),
+                    DownloadItem(3, "Paddington in Peru", copied = 90_000_000, total = 900_000_000, state = DownloadState.INTERRUPTED, note = "No connection. Goes on when you open the app."),
+                    DownloadItem(4, "Severance S02E05.mkv"),
+                ),
+                finished = listOf(DownloadedVideo(1, "Arrival (2016) 2160p.mkv", 6_400_000_000), DownloadedVideo(2, "Severance S02E03.mkv", 1_100_000_000)),
+                onToggle = {},
+                onCancel = {},
+                onRemove = {},
+            )
+        }
+    }
+}
