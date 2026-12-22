@@ -1,5 +1,9 @@
 package com.aakash.novafork.ui
 
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import com.aakash.novafork.ui.common.LocalLibraryLoading
 import android.app.ActivityOptions
 import android.app.RecoverableSecurityException
@@ -115,6 +119,10 @@ class MainActivity : ComponentActivity() {
 
     private val backupOpener = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) viewModel.readBackup(uri)
+    }
+
+    private val subtitleFontPicker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) viewModel.addSubtitleFont(uri)
     }
 
     /** The device video waiting for the user's yes to change its file (see [startDeviceRename]). */
@@ -266,6 +274,15 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
+            override fun pickSubtitleFont() {
+                try {
+                    // Files apps give fonts many types, often only "a file"; what isn't a font is refused after.
+                    subtitleFontPicker.launch(arrayOf("*/*"))
+                } catch (e: ActivityNotFoundException) {
+                    viewModel.showMessage("This device has no file picker to choose a font with")
+                }
+            }
+
             override fun importBackup() {
                 try {
                     backupOpener.launch(BackupManager.OPEN_MIME_TYPES)
@@ -292,15 +309,7 @@ class MainActivity : ComponentActivity() {
                 val settings = NovaApp.graph(this@MainActivity).settings.settings.value
                 VlcEngine.videoLibVLC(
                     applicationContext,
-                    VlcEngine.SubtitleStyle(
-                        settings.subtitleSize,
-                        settings.subtitleBackground,
-                        settings.subtitleMargin,
-                        color = settings.subtitleColor,
-                        bold = settings.subtitleBold,
-                        font = settings.subtitleFont,
-                        outline = settings.subtitleOutline,
-                    ),
+                    VlcEngine.SubtitleStyle.of(applicationContext, settings),
                 )
             } catch (e: Throwable) {
                 // The player makes it itself when a video is opened.
@@ -334,6 +343,11 @@ class MainActivity : ComponentActivity() {
             }
         }
         setContent {
+            // Locked at the start: nothing of the library is even drawn before the first unlock. A
+            // later lock only covers it, so the page and its place are still there after.
+            var opened by remember { mutableStateOf(!AppLock.locked) }
+            if (!AppLock.locked) SideEffect { opened = true }
+            if (!opened) return@setContent
             val state by viewModel.state.collectAsStateWithLifecycle()
             // One dark theme: light (white) system bar icons on clear bars, except where a page
             // asks for dark ones over a bright picture (the Home hero, see LocalStatusBarIcons).
@@ -437,9 +451,15 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
+        viewModel.onShown(true)
         // Every return to the app looks for new videos again, silently, as at launch.
         if (started) viewModel.onAppReturned()
         started = true
+    }
+
+    override fun onStop() {
+        super.onStop()
+        viewModel.onShown(false)
     }
 
     override fun onResume() {

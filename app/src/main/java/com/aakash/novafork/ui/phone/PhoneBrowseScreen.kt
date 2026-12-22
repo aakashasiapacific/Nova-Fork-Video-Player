@@ -48,6 +48,7 @@ import com.aakash.novafork.ui.common.NovaIcon
 import com.aakash.novafork.ui.common.NovaMenuItem
 import com.aakash.novafork.ui.common.ScanBanner
 import com.aakash.novafork.ui.common.deviceAccessNotice
+import com.aakash.novafork.ui.common.rightClick
 import com.aakash.novafork.ui.dialogs.playlistCountLabel
 import com.aakash.novafork.ui.model.AppActions
 import com.aakash.novafork.ui.model.Route
@@ -316,7 +317,7 @@ private fun SourceRow(source: SourceUi, actions: AppActions) {
 private fun StreamRow(stream: VideoCardUi, onClick: () -> Unit, onLongClick: () -> Unit) {
     val subtitle = stream.subtitle
     ListItem(
-        modifier = Modifier.combinedClickable(onClick = onClick, onLongClick = onLongClick),
+        modifier = Modifier.rightClick(onLongClick).combinedClickable(onClick = onClick, onLongClick = onLongClick),
         leadingContent = { RowIcon(R.drawable.ic_live_tv) },
         headlineContent = { Text(stream.title, maxLines = 2, overflow = TextOverflow.Ellipsis) },
         supportingContent = if (!subtitle.isNullOrBlank()) {

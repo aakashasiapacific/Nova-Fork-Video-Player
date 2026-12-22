@@ -166,12 +166,16 @@ data class Settings(
     val networkBufferMs: Int = 1500,
     /** Leaving the app while a video plays shrinks it into a picture-in-picture window. */
     val pipOnLeave: Boolean = false,
+    /** A TV or monitor on a cable shows only the video, and the phone the controls; off, it mirrors the phone. */
+    val videoAloneOnTv: Boolean = true,
     /** The small ticks on taps, swipes and switches; off silences every one. */
     val haptics: Boolean = true,
     /** Opening Hidden Videos asks for a fingerprint or the screen lock first. */
     val requireFingerprint: Boolean = false,
     /** Subtitle typeface: an Android font family ("serif", "monospace" …) or "" for libVLC's own. */
     val subtitleFont: String = "",
+    /** Family name of the font file the person added for subtitles; "" when there is none. */
+    val ownSubtitleFont: String = "",
     /** Subtitle outline thickness as libVLC takes it: 0 none, 2 thin, 4 normal, 6 thick. */
     val subtitleOutline: Int = 4,
     /** Subtitles turn on by themselves only for a forced track (signs and foreign lines). */
@@ -200,6 +204,16 @@ data class Settings(
     val hiddenFolders: String = "",
     /** A small colour dot on posters says which source a video is on. */
     val sourceDots: Boolean = false,
+    /** Starred albums (their albumKey) and artists (artistKey), one per line, newest first. */
+    val favoriteAlbums: String = "",
+    val favoriteArtists: String = "",
+    /** Folders whose songs stay out of the Audio tab, one per line; what is inside them goes too. */
+    val hiddenMusicFolders: String = "",
+    /** Lyrics moved by hand, one song per line (see MusicPicks). */
+    val lyricsShifts: String = "",
+    /** Radio stations and podcasts, as JSON (see WebAudio). */
+    val radioStations: String = "",
+    val podcasts: String = "",
     /** The Home hero's look; see [HeroStyle]. */
     val heroStyle: HeroStyle = HeroStyle.BACKDROP,
     /** Library pages as a poster grid or a list. */

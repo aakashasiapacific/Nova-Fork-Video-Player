@@ -62,11 +62,6 @@ import java.util.Locale
  */
 object UiMappers {
     private const val CONTINUE_WATCHING_LIMIT = 60
-    private const val MORE_LIKE_THIS_LIMIT = 12
-    /** A shared genre counts for less than a shared actor in More Like This. */
-    private const val GENRE_WEIGHT = 2
-    private const val CAST_WEIGHT = 3
-    private const val RECENTLY_ADDED_LIMIT = 30
     private const val HERO_LIMIT = 6
     private const val UP_NEXT_LIMIT = 15
     /** Newest movies and shows considered for the hero before the backdrop preference is applied. */
@@ -92,10 +87,6 @@ object UiMappers {
                 if (hasNewEpisode(index, video)) card.copy(newEpisode = true) else card
             },
             upNext = upNext(index, inProgress),
-            recentlyAdded = recentlyAdded(index),
-            movies = index.movies.sortedWith(TITLE_ORDER).map { it.card },
-            shows = index.shows.map { it.card },
-            videos = index.otherVideos.map { it.card },
             isEmpty = index.videos.isEmpty(),
         )
     }
@@ -145,29 +136,6 @@ object UiMappers {
         if (lastPlayed <= 0L) return false
         val next = nextEpisode(index, video) ?: return false
         return !next.video.watched && next.video.dateAdded > lastPlayed
-    }
-
-    /** Newest first; a show's new episodes collapse into one card for its newest episode. */
-    private fun recentlyAdded(index: LibraryIndex): List<VideoCardUi> {
-        val cards = ArrayList<VideoCardUi>()
-        val seenShows = HashSet<String>()
-        for (video in index.videos) {
-            if (cards.size == RECENTLY_ADDED_LIMIT) break
-            if (video.id in index.extraIds) continue
-            val showKey = video.showKey
-            if (showKey == null) {
-                cards += video.card
-                continue
-            }
-            if (!seenShows.add(showKey)) continue
-            val showPoster = index.showsByKey[showKey]?.card?.artwork?.posterUrl
-            cards += if (showPoster == null) {
-                video.card
-            } else {
-                video.card.copy(artwork = video.card.artwork.copy(posterUrl = showPoster))
-            }
-        }
-        return cards
     }
 
     /** In-progress items first, then the newest movies and shows; items with a backdrop win. */
@@ -339,6 +307,16 @@ object UiMappers {
         return found.sortedByDescending { it.first }.map { it.second }
     }
 
+    /** A genre's page: every movie and show of the library TMDB files under [name] (whole name, any case), newest first. */
+    fun genre(index: LibraryIndex, name: String): List<LibraryItemUi> {
+        val wanted = name.trim()
+        if (wanted.isEmpty()) return emptyList()
+        val found = ArrayList<Pair<Long, LibraryItemUi>>()
+        index.movies.filter { genreMatch(it.meta, wanted) }.mapTo(found) { it.video.dateAdded to LibraryItemUi.Video(it.card) }
+        index.shows.filter { genreMatch(it.meta, wanted) }.mapTo(found) { it.latestAdded to LibraryItemUi.Show(it.card) }
+        return found.sortedByDescending { it.first }.map { it.second }
+    }
+
     /**
      * The videos hidden from the library that still exist, as Preferences lists them: a show's
      * hidden episodes are one row, every other video its own. By title.
@@ -454,8 +432,7 @@ object UiMappers {
 
     /** The library page with only [sourceId]'s titles (a show counts when any episode is there). */
     fun withSourceFilter(index: LibraryIndex, library: LibraryUi, sourceId: Long?): LibraryUi {
-        val counts = index.videoCountBySource
-        val sources = index.sources.filter { (counts[it.id] ?: 0) > 0 }.map { it.id to it.name }
+        val sources = index.sources.filter { it.id in index.countedSources }.map { it.id to it.name }
         if (sourceId == null || sources.none { it.first == sourceId }) return library.copy(sources = sources)
         fun onSource(item: LibraryItemUi): Boolean = when (item) {
             is LibraryItemUi.Video -> item.card.sourceId == sourceId
@@ -649,8 +626,6 @@ object UiMappers {
             directedBy = meta?.directors.nonBlank(),
             originalLanguage = languageName(meta?.originalLanguage),
             lastWatched = video.lastPlayedAt?.let { watchedLabel(it) },
-            // An episode's page leaves it to its show's page.
-            moreLikeThis = if (isMovie) moreLikeThis(index, meta, item.title) else emptyList(),
             extras = index.extrasByMovie[item.id].orEmpty().map(::extraCard),
             downloadable = item.kind != MediaKind.STREAM && VideoDownloads.canDownload(item.source?.type),
             renamable = item.kind != MediaKind.STREAM && when (item.source?.type) {
@@ -751,7 +726,6 @@ object UiMappers {
             playLabel = showPlayLabel(next),
             isMatched = show.meta != null,
             lastWatched = show.episodes.mapNotNull { it.video.lastPlayedAt }.maxOrNull()?.let { watchedLabel(it) },
-            moreLikeThis = moreLikeThis(index, show.meta, show.title),
             titleKey = show.titleKey,
             titleCustomised = show.titleCustomised,
             originalLanguage = languageName(show.meta?.originalLanguage),
@@ -790,31 +764,6 @@ object UiMappers {
         if (unparsed.isNotEmpty()) groups += HealthGroupUi(HealthKind.UNPARSED_EPISODES, unparsed)
         return LibraryHealthUi(groups, matchable = unmatchedRows(index).size)
     }
-
-    /**
-     * More Like This (Apple TV): the library's other movies and shows sharing the most genres and
-     * cast with [meta], best first (then the better rated), at most [MORE_LIKE_THIS_LIMIT]; none
-     * when [meta] has neither. Other copies of the same title ([title]) are left out.
-     */
-    private fun moreLikeThis(index: LibraryIndex, meta: MetadataEntity?, title: String): List<LibraryItemUi> {
-        val genres = genresOf(meta).mapTo(HashSet()) { it.lowercase(Locale.ROOT) }
-        val cast = namesOf(meta?.castNames)
-        if (genres.isEmpty() && cast.isEmpty()) return emptyList()
-        fun score(other: MetadataEntity?): Int =
-            genresOf(other).count { it.lowercase(Locale.ROOT) in genres } * GENRE_WEIGHT +
-                namesOf(other?.castNames).count { it in cast } * CAST_WEIGHT
-        val movies = index.movies.map { Triple<LibraryItemUi, String, Int>(LibraryItemUi.Video(it.card), it.title, score(it.meta)) to it.card.rating }
-        val shows = index.shows.map { Triple<LibraryItemUi, String, Int>(LibraryItemUi.Show(it.card), it.title, score(it.meta)) to it.card.rating }
-        return (movies + shows)
-            .filter { (entry, _) -> entry.third > 0 && !entry.second.equals(title, ignoreCase = true) }
-            .sortedWith(compareByDescending<Pair<Triple<LibraryItemUi, String, Int>, Float?>> { it.first.third }.thenByDescending { it.second ?: 0f })
-            .distinctBy { it.first.second.lowercase(Locale.ROOT) }
-            .take(MORE_LIKE_THIS_LIMIT)
-            .map { it.first.first }
-    }
-
-    private fun namesOf(list: String?): Set<String> =
-        list.orEmpty().split(',').mapNotNullTo(HashSet()) { it.trim().lowercase(Locale.ROOT).ifEmpty { null } }
 
     /** "Watched today", "Watched yesterday", "Watched 3 days ago", then "Watched 12 Mar" (with the year before this one). */
     internal fun watchedLabel(at: Long, now: Long = System.currentTimeMillis(), zone: ZoneId = ZoneId.systemDefault()): String {
@@ -995,6 +944,7 @@ object UiMappers {
         segments.forEachIndexed { i, segment ->
             crumbs += Crumb(label = segment, path = segments.subList(0, i + 1).joinToString("/"))
         }
+        val posters = folderPosters(index, sourceId, prefix)
         return BrowseDirUi(
             sourceId = source.id,
             sourceType = source.type,
@@ -1002,7 +952,7 @@ object UiMappers {
             title = segments.lastOrNull() ?: source.name,
             crumbs = crumbs,
             folders = subfolderCounts
-                .map { (name, count) -> FolderUi(sourceId = source.id, path = prefix + name, name = name, videoCount = count) }
+                .map { (name, count) -> FolderUi(sourceId = source.id, path = prefix + name, name = name, videoCount = count, posters = posters[name].orEmpty()) }
                 .sortedWith(compareBy(NaturalOrder) { it.name }),
             videos = here.sortedWith(compareBy(NaturalOrder) { it.video.fileName }).map { it.card },
             isLoading = isScanning(source, scan),
@@ -1026,6 +976,7 @@ object UiMappers {
         val listing = listings[ListingKey(source.id, path)]
         val pathFolders = NetworkForms.takesPath(source.type)
         val counts = if (pathFolders) remoteFolderCounts(index, source.id, path) else emptyMap()
+        val posters = if (pathFolders) folderPosters(index, source.id, path.trim('/').let { if (it.isEmpty()) "" else "$it/" }) else emptyMap()
         val folders = ArrayList<FolderUi>()
         val videos = ArrayList<VideoCardUi>()
         val files = ArrayList<RemoteFileUi>()
@@ -1047,6 +998,7 @@ object UiMappers {
                         path.isEmpty() && source.type.isMediaServer -> "Library"
                         else -> "Folder"
                     },
+                    posters = posters[entry.path.trim('/').substringAfterLast('/')].orEmpty(),
                 )
                 continue
             }
@@ -1081,6 +1033,26 @@ object UiMappers {
     }
 
     /** Library videos of the source below each subfolder of [path] (file servers), by subfolder name. */
+    /**
+     * For each folder right under [prefix] ("" or "a/b/"), the posters of up to [FOLDER_POSTERS]
+     * different titles in it or below. From the library alone, so nothing is listed over the network;
+     * hidden videos lend no poster.
+     */
+    private fun folderPosters(index: LibraryIndex, sourceId: Long, prefix: String): Map<String, List<Artwork>> {
+        val found = HashMap<String, LinkedHashMap<String, Artwork>>()
+        for (video in index.videos) {
+            if (video.video.sourceId != sourceId || !video.relativeFolder.startsWith(prefix)) continue
+            val poster = video.card.artwork.posterUrl ?: continue
+            val folder = video.relativeFolder.substring(prefix.length).substringBefore('/')
+            if (folder.isEmpty()) continue
+            val posters = found.getOrPut(folder) { LinkedHashMap() }
+            if (posters.size < FOLDER_POSTERS) posters.getOrPut(poster) { video.card.artwork }
+        }
+        return found.mapValues { it.value.values.toList() }
+    }
+
+    private const val FOLDER_POSTERS = 3
+
     private fun remoteFolderCounts(index: LibraryIndex, sourceId: Long, path: String): Map<String, Int> {
         val dir = path.trim('/')
         val prefix = if (dir.isEmpty()) "" else "$dir/"

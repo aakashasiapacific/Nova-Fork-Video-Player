@@ -39,6 +39,7 @@ import com.aakash.novafork.ui.adaptive.LocalDeviceLayout
 import com.aakash.novafork.ui.adaptive.LocalNovaDimens
 import com.aakash.novafork.ui.adaptive.dimensFor
 import com.aakash.novafork.ui.adaptive.rememberDeviceLayout
+import com.aakash.novafork.ui.common.RightSizePosters
 import com.aakash.novafork.ui.dialogs.NovaDialogs
 import com.aakash.novafork.ui.model.AppActions
 import com.aakash.novafork.ui.model.AppUiState
@@ -66,7 +67,10 @@ object FakeImages {
             .build()
         Coil.setImageLoader(
             ImageLoader.Builder(context)
-                .components { add(engine) }
+                .components {
+                    add(RightSizePosters(memory = { null }, disk = { null }))
+                    add(engine)
+                }
                 .build(),
         )
     }
@@ -84,7 +88,9 @@ private class GeneratedArt(private val resources: Resources) : FakeImageLoaderEn
 
     override suspend fun intercept(chain: Interceptor.Chain): ImageResult {
         val url = chain.request.data.toString()
-        val bitmap = synchronized(cache) { cache.getOrPut(url) { ArtPainter.forUrl(url) } }
+        var bitmap = synchronized(cache) { cache.getOrPut(url) { ArtPainter.forUrl(url) } }
+        // As Coil's own engine does with a loaded picture.
+        for (change in chain.request.transformations) bitmap = change.transform(bitmap, chain.size)
         return SuccessResult(BitmapDrawable(resources, bitmap), chain.request, DataSource.MEMORY)
     }
 }

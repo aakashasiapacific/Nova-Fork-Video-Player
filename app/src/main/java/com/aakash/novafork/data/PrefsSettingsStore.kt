@@ -97,12 +97,14 @@ class PrefsSettingsStore(context: Context) : SettingsStore {
             putInt(KEY_SUBTITLE_MARGIN, s.subtitleMargin)
             putBoolean(KEY_HAPTICS, s.haptics)
             putBoolean(KEY_PIP_ON_LEAVE, s.pipOnLeave)
+            putBoolean(KEY_VIDEO_ALONE_ON_TV, s.videoAloneOnTv)
             putBoolean(KEY_REQUIRE_FINGERPRINT, s.requireFingerprint)
             putString(KEY_HERO_STYLE, s.heroStyle.name)
             putString(KEY_LIBRARY_LAYOUT, s.libraryLayout.name)
             putString(KEY_POSTER_COLUMNS, s.posterColumns.name)
             putString(KEY_DETAILS_HEADER_STYLE, s.detailsHeaderStyle.name)
             putString(KEY_SUBTITLE_FONT, s.subtitleFont)
+            putString(KEY_OWN_SUBTITLE_FONT, s.ownSubtitleFont)
             putInt(KEY_SUBTITLE_OUTLINE, s.subtitleOutline)
             putBoolean(KEY_FORCED_SUBTITLES_ONLY, s.forcedSubtitlesOnly)
             putInt(KEY_DEINTERLACE, s.deinterlace)
@@ -117,6 +119,12 @@ class PrefsSettingsStore(context: Context) : SettingsStore {
             putBoolean(KEY_RESUME_ON_HEADPHONES, s.resumeOnHeadphones)
             putString(KEY_HIDDEN_FOLDERS, s.hiddenFolders)
             putBoolean(KEY_SOURCE_DOTS, s.sourceDots)
+            putString(KEY_FAVORITE_ALBUMS, s.favoriteAlbums)
+            putString(KEY_FAVORITE_ARTISTS, s.favoriteArtists)
+            putString(KEY_HIDDEN_MUSIC_FOLDERS, s.hiddenMusicFolders)
+            putString(KEY_LYRICS_SHIFTS, s.lyricsShifts)
+            putString(KEY_RADIO_STATIONS, s.radioStations)
+            putString(KEY_PODCASTS, s.podcasts)
         }
     }
 
@@ -182,6 +190,8 @@ class PrefsSettingsStore(context: Context) : SettingsStore {
         const val KEY_POSTER_COLUMNS = "poster_columns"
         const val KEY_DETAILS_HEADER_STYLE = "details_header_style"
         const val KEY_SUBTITLE_FONT = "subtitle_font"
+        const val KEY_VIDEO_ALONE_ON_TV = "video_alone_on_tv"
+        const val KEY_OWN_SUBTITLE_FONT = "own_subtitle_font"
         const val KEY_SUBTITLE_OUTLINE = "subtitle_outline"
         const val KEY_FORCED_SUBTITLES_ONLY = "forced_subtitles_only"
         const val KEY_DEINTERLACE = "deinterlace"
@@ -195,6 +205,12 @@ class PrefsSettingsStore(context: Context) : SettingsStore {
         const val KEY_SPOILER_SAFE = "spoiler_safe"
         const val KEY_RESUME_ON_HEADPHONES = "resume_on_headphones"
         const val KEY_HIDDEN_FOLDERS = "hidden_folders"
+        const val KEY_FAVORITE_ALBUMS = "favorite_albums"
+        const val KEY_FAVORITE_ARTISTS = "favorite_artists"
+        const val KEY_HIDDEN_MUSIC_FOLDERS = "hidden_music_folders"
+        const val KEY_LYRICS_SHIFTS = "lyrics_shifts"
+        const val KEY_RADIO_STATIONS = "radio_stations"
+        const val KEY_PODCASTS = "podcasts"
         const val KEY_SOURCE_DOTS = "source_dots"
 
         /**
@@ -256,6 +272,7 @@ class PrefsSettingsStore(context: Context) : SettingsStore {
             KEY_POSTER_COLUMNS to SettingType.STRING,
             KEY_DETAILS_HEADER_STYLE to SettingType.STRING,
             KEY_SUBTITLE_FONT to SettingType.STRING,
+            KEY_VIDEO_ALONE_ON_TV to SettingType.BOOLEAN,
             KEY_SUBTITLE_OUTLINE to SettingType.INT,
             KEY_FORCED_SUBTITLES_ONLY to SettingType.BOOLEAN,
             KEY_DEINTERLACE to SettingType.INT,
@@ -270,6 +287,12 @@ class PrefsSettingsStore(context: Context) : SettingsStore {
             KEY_RESUME_ON_HEADPHONES to SettingType.BOOLEAN,
             KEY_HIDDEN_FOLDERS to SettingType.STRING,
             KEY_SOURCE_DOTS to SettingType.BOOLEAN,
+            KEY_FAVORITE_ALBUMS to SettingType.STRING,
+            KEY_FAVORITE_ARTISTS to SettingType.STRING,
+            KEY_HIDDEN_MUSIC_FOLDERS to SettingType.STRING,
+            KEY_LYRICS_SHIFTS to SettingType.STRING,
+            KEY_RADIO_STATIONS to SettingType.STRING,
+            KEY_PODCASTS to SettingType.STRING,
         )
 
         /**
@@ -342,12 +365,14 @@ class PrefsSettingsStore(context: Context) : SettingsStore {
                 subtitleMargin = prefs.int(KEY_SUBTITLE_MARGIN, defaults.subtitleMargin).coerceIn(0, 300),
                 haptics = prefs.boolean(KEY_HAPTICS, defaults.haptics),
                 pipOnLeave = prefs.boolean(KEY_PIP_ON_LEAVE, defaults.pipOnLeave),
+                videoAloneOnTv = prefs.boolean(KEY_VIDEO_ALONE_ON_TV, defaults.videoAloneOnTv),
                 requireFingerprint = prefs.boolean(KEY_REQUIRE_FINGERPRINT, defaults.requireFingerprint),
                 heroStyle = enumOrDefault(prefs.string(KEY_HERO_STYLE), defaults.heroStyle),
                 libraryLayout = enumOrDefault(prefs.string(KEY_LIBRARY_LAYOUT), defaults.libraryLayout),
                 posterColumns = enumOrDefault(prefs.string(KEY_POSTER_COLUMNS), defaults.posterColumns),
                 detailsHeaderStyle = enumOrDefault(prefs.string(KEY_DETAILS_HEADER_STYLE), defaults.detailsHeaderStyle),
                 subtitleFont = prefs.string(KEY_SUBTITLE_FONT) ?: defaults.subtitleFont,
+                ownSubtitleFont = prefs.string(KEY_OWN_SUBTITLE_FONT) ?: defaults.ownSubtitleFont,
                 subtitleOutline = prefs.int(KEY_SUBTITLE_OUTLINE, defaults.subtitleOutline).coerceIn(0, 6),
                 forcedSubtitlesOnly = prefs.boolean(KEY_FORCED_SUBTITLES_ONLY, defaults.forcedSubtitlesOnly),
                 deinterlace = prefs.int(KEY_DEINTERLACE, defaults.deinterlace).coerceIn(-1, 1),
@@ -362,6 +387,12 @@ class PrefsSettingsStore(context: Context) : SettingsStore {
                 resumeOnHeadphones = prefs.boolean(KEY_RESUME_ON_HEADPHONES, defaults.resumeOnHeadphones),
                 hiddenFolders = prefs.string(KEY_HIDDEN_FOLDERS) ?: defaults.hiddenFolders,
                 sourceDots = prefs.boolean(KEY_SOURCE_DOTS, defaults.sourceDots),
+                favoriteAlbums = prefs.string(KEY_FAVORITE_ALBUMS) ?: defaults.favoriteAlbums,
+                favoriteArtists = prefs.string(KEY_FAVORITE_ARTISTS) ?: defaults.favoriteArtists,
+                hiddenMusicFolders = prefs.string(KEY_HIDDEN_MUSIC_FOLDERS) ?: defaults.hiddenMusicFolders,
+                lyricsShifts = prefs.string(KEY_LYRICS_SHIFTS) ?: defaults.lyricsShifts,
+                radioStations = prefs.string(KEY_RADIO_STATIONS) ?: defaults.radioStations,
+                podcasts = prefs.string(KEY_PODCASTS) ?: defaults.podcasts,
             )
         }
 

@@ -6,9 +6,11 @@ import com.aakash.novafork.ui.model.HeroUi
 import com.aakash.novafork.ui.model.HomeUi
 import com.aakash.novafork.ui.model.LibraryCounts
 import com.aakash.novafork.ui.model.MediaKind
-import com.aakash.novafork.ui.model.ShowCardUi
 import com.aakash.novafork.ui.model.VideoCardUi
 import java.io.File
+import java.util.concurrent.FutureTask
+import java.util.concurrent.atomic.AtomicReference
+import kotlin.concurrent.thread
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -42,10 +44,6 @@ object HomeSnapshot {
         put("hero", buildJsonArray { home.hero.forEach { add(hero(it)) } })
         put("continueWatching", cards(home.continueWatching))
         put("upNext", cards(home.upNext))
-        put("recentlyAdded", cards(home.recentlyAdded))
-        put("movies", cards(home.movies))
-        put("videos", cards(home.videos))
-        put("shows", buildJsonArray { home.shows.forEach { add(show(it)) } })
         put("favorites", home.libraryCounts.favorites)
         put("all", home.libraryCounts.all)
     }.toString()
@@ -56,25 +54,18 @@ object HomeSnapshot {
             null
         } else {
             val heroes = o.list("hero").mapNotNull { hero(it) }
-            val showCards = o.list("shows").mapNotNull { show(it) }
             val cw = o.list("continueWatching").mapNotNull { card(it) }
             val next = o.list("upNext").mapNotNull { card(it) }
-            val recent = o.list("recentlyAdded").mapNotNull { card(it) }
-            val movies = o.list("movies").mapNotNull { card(it) }
-            val videos = o.list("videos").mapNotNull { card(it) }
-            if (heroes.isEmpty() && cw.isEmpty() && recent.isEmpty() && movies.isEmpty() && showCards.isEmpty()) {
+            val all = o["all"]?.int() ?: 0
+            if (heroes.isEmpty() && cw.isEmpty() && all == 0) {
                 null
             } else {
                 HomeUi(
                     hero = heroes,
                     continueWatching = cw,
                     upNext = next,
-                    recentlyAdded = recent,
-                    movies = movies,
-                    shows = showCards,
-                    videos = videos,
                     isEmpty = false,
-                    libraryCounts = LibraryCounts(favorites = o["favorites"]?.int() ?: 0, all = o["all"]?.int() ?: 0),
+                    libraryCounts = LibraryCounts(favorites = o["favorites"]?.int() ?: 0, all = all),
                 )
             }
         }
@@ -82,16 +73,40 @@ object HomeSnapshot {
         null
     }
 
-    fun read(dir: File): HomeUi? = try {
-        file(dir).takeIf { it.isFile }?.readText()?.let(::decode)
+    /** The snapshot being read ahead of the first screen, and the file it was read from. */
+    private class Ahead(val file: File, val changedAt: Long, val home: FutureTask<HomeUi?>)
+
+    private val ahead = AtomicReference<Ahead?>(null)
+
+    /** Starts reading the snapshot in the background as the app starts, so the first screen finds it ready. */
+    fun readAhead(dir: File) {
+        val file = file(dir)
+        val task = Ahead(file, file.lastModified(), FutureTask { load(file) })
+        ahead.set(task)
+        thread(name = "home-snapshot") { task.home.run() }
+    }
+
+    fun read(dir: File): HomeUi? {
+        val file = file(dir)
+        // Used once, and only while the file is still the one it was read from.
+        val early = ahead.getAndSet(null)?.takeIf { it.file == file && it.changedAt == file.lastModified() }
+        return if (early != null) early.home.get() else load(file)
+    }
+
+    private fun load(file: File): HomeUi? = try {
+        file.takeIf { it.isFile }?.readText()?.let(::decode)
     } catch (e: Exception) {
         null
     }
 
+    /** Keeps [home] for the next start; an empty one takes the old one away instead. */
     fun write(dir: File, home: HomeUi) {
-        if (home.isEmpty) return
         try {
             val target = file(dir)
+            if (home.isEmpty) {
+                target.delete()
+                return
+            }
             val temp = File(dir, "home_snapshot.tmp")
             temp.writeText(encode(home))
             if (!temp.renameTo(target)) {
@@ -137,17 +152,6 @@ object HomeSnapshot {
         put("sourceId", c.sourceId)
         put("newEpisode", c.newEpisode)
         put("uhd", c.uhd)
-    }
-
-    private fun show(s: ShowCardUi): JsonObject = buildJsonObject {
-        put("key", s.key)
-        put("title", s.title)
-        put("art", art(s.artwork))
-        put("year", s.year)
-        put("rating", s.rating)
-        put("seasons", s.seasonCount)
-        put("episodes", s.episodeCount)
-        put("unwatched", s.unwatchedCount)
     }
 
     private fun hero(h: HeroUi): JsonObject = buildJsonObject {
@@ -223,21 +227,6 @@ object HomeSnapshot {
             sourceId = o.long("sourceId"),
             newEpisode = o.bool("newEpisode"),
             uhd = o.bool("uhd"),
-        )
-    }
-
-    private fun show(o: JsonObject): ShowCardUi? {
-        val key = o.str("key") ?: return null
-        val title = o.str("title") ?: return null
-        return ShowCardUi(
-            key = key,
-            title = title,
-            artwork = art(o["art"] as? JsonObject),
-            year = o.intv("year"),
-            rating = o.float("rating"),
-            seasonCount = o.intv("seasons") ?: 0,
-            episodeCount = o.intv("episodes") ?: 0,
-            unwatchedCount = o.intv("unwatched") ?: 0,
         )
     }
 

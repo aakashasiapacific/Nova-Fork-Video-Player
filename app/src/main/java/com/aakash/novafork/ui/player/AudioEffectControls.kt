@@ -33,7 +33,11 @@ import com.aakash.novafork.ui.model.SleepTimerUi
  * auto-hide doesn't see the finger in it).
  */
 @Stable
-internal class PlayerAudioHost(val openEqualizer: () -> Unit) {
+internal class PlayerAudioHost(
+    val openEqualizer: () -> Unit,
+    /** Closes what is open and times the subtitles by tapping ([SubtitleSyncBar]). */
+    val openSubtitleSync: () -> Unit = {},
+) {
     /** How many menus hold the controls up. */
     var holds by mutableIntStateOf(0)
 }

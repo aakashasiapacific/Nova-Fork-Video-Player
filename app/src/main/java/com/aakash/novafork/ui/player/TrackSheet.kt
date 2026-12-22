@@ -104,6 +104,7 @@ internal fun TrackSheet(
                         },
                     )
                     SubtitleDelayRow(delayMs = state.subtitleDelayMs, onChange = actions::setSubtitleDelay)
+                    if (state.subtitleTracks.isNotEmpty()) SubtitleSyncRow()
                     SubtitleSizeRow(sizePercent = state.subtitleSize, onChange = actions::setSubtitleSize)
                 }
                 else -> {

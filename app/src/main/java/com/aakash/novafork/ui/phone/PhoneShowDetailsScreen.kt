@@ -25,6 +25,7 @@ import com.aakash.novafork.ui.common.ShowInformation
 import com.aakash.novafork.ui.common.TitlePersonalMenuItems
 import com.aakash.novafork.ui.common.TitlePersonalRow
 import com.aakash.novafork.ui.common.isSet
+import com.aakash.novafork.ui.common.WatchedRing
 import com.aakash.novafork.ui.model.SeasonUi
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -135,6 +136,7 @@ fun PhoneShowDetailsScreen(
                     note = details.nextEpisodeLabel,
                     rating = details.rating,
                     genres = details.genres,
+                    onGenre = actions::openGenre,
                     maxBackdropHeight = backdropHeight,
                     modifier = Modifier.tintBand(tint, from = 1f, to = 0.8f),
                 )
@@ -215,14 +217,16 @@ fun PhoneShowDetailsScreen(
             }
             item(key = "seasons") {
                 Column(Modifier.padding(top = dims.sectionSpacing)) {
-                    if (seasons.size > 1) {
-                        // Apple TV's season picker: "Season 1 ⌄" opening a menu of the seasons.
+                    val hasOptions = season != null && season.episodes.isNotEmpty()
+                    if (seasons.size > 1 || hasOptions) {
+                        // Apple TV's season picker: "Season 1 ⌄" opening a menu of the seasons, then
+                        // how their episodes are listed. A show with one season has only the latter.
                         var seasonMenu by remember { mutableStateOf(false) }
                         Box(Modifier.padding(horizontal = dims.gutter)) {
                             Row(
                                 Modifier
                                     .clip(RoundedCornerShape(8.dp))
-                                    .clickable(onClickLabel = "Choose a season") { seasonMenu = true }
+                                    .clickable(onClickLabel = if (seasons.size > 1) "Choose a season" else "Episode options") { seasonMenu = true }
                                     .padding(vertical = 6.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
@@ -241,19 +245,22 @@ fun PhoneShowDetailsScreen(
                                         .graphicsLayer { rotationZ = turn },
                                 )
                             }
-                            NovaDropdownMenu(expanded = seasonMenu, onDismissRequest = { seasonMenu = false }, title = "Seasons") {
-                                seasons.forEach { s ->
-                                    NovaMenuItem(
-                                        text = { Text("${s.title} · ${s.episodes.size}") },
-                                        checked = s.number == season?.number,
-                                        onClick = {
-                                            seasonMenu = false
-                                            selectedSeason = s.number
-                                        },
-                                    )
+                            NovaDropdownMenu(expanded = seasonMenu, onDismissRequest = { seasonMenu = false }, title = if (seasons.size > 1) "Seasons" else null) {
+                                if (seasons.size > 1) {
+                                    seasons.forEach { s ->
+                                        NovaMenuItem(
+                                            text = { Text("${s.title} · ${s.episodes.size}") },
+                                        trailingIcon = { WatchedRing(s) },
+                                            checked = s.number == season?.number,
+                                            onClick = {
+                                                seasonMenu = false
+                                                selectedSeason = s.number
+                                            },
+                                        )
+                                    }
+                                    if (hasOptions) NovaMenuDivider()
                                 }
-                                if (season != null && season.episodes.isNotEmpty()) {
-                                    NovaMenuDivider()
+                                if (season != null && hasOptions) {
                                     SeasonOptionItems(season, actions, close = { seasonMenu = false })
                                 }
                             }
@@ -375,7 +382,7 @@ internal fun ShowMenuItems(details: ShowDetailsUi, actions: AppActions, close: (
         },
         onClick = {
             close()
-            allEpisodes.forEach { actions.setWatched(it.videoId, !showWatched) }
+            actions.setWatched(allEpisodes.map { it.videoId }, !showWatched)
         },
     )
     RenameInLibraryMenuItems(
@@ -432,7 +439,7 @@ internal fun SeasonOptionItems(season: SeasonUi, actions: AppActions, close: () 
         text = { Text(if (allWatched) "Mark Season Unwatched" else "Mark Season Watched") },
         onClick = {
             close()
-            season.episodes.forEach { actions.setWatched(it.videoId, !allWatched) }
+            actions.setWatched(season.episodes.map { it.videoId }, !allWatched)
         },
     )
 }

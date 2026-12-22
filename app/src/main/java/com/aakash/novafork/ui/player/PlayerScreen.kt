@@ -33,6 +33,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -84,6 +85,10 @@ fun PlayerScreen(
     settings: Settings = Settings(),
     /** Where playback is, while it runs; null = where [state] says. */
     position: (() -> Long)? = null,
+    /** Told how far (px) the bar under the picture reaches up while it shows, 0 when it is gone, as it moves. */
+    onControlsHeight: (Float) -> Unit = {},
+    /** The TV or monitor on a cable the video plays on; this screen is its remote then. */
+    secondScreen: String? = null,
     surface: @Composable () -> Unit,
 ) {
     // How far the video has been pulled down to close the player (iOS), px.
@@ -131,13 +136,22 @@ fun PlayerScreen(
                 modifier = Modifier.fillMaxSize(),
             )
         }
+        if (secondScreen != null && castingTo == null) {
+            CastingPlaceholder(
+                deviceName = secondScreen,
+                title = state.title,
+                compact = state.inPictureInPicture,
+                modifier = Modifier.fillMaxSize(),
+                byCable = true,
+            )
+        }
         if (state.inPictureInPicture) {
             if (state.isBuffering) BufferingIndicator(Modifier.align(Alignment.Center))
         } else {
             val still = state.positionMs
             val shownPosition = position ?: remember(still) { { still } }
             CompositionLocalProvider(LocalPlayerPosition provides shownPosition) {
-                PlayerChrome(state = state, actions = actions, layout = layout, dismiss = dismiss, copyFrame = copyFrame, settings = settings)
+                PlayerChrome(state = state, actions = actions, layout = layout, dismiss = dismiss, copyFrame = copyFrame, settings = settings, onControlsHeight = onControlsHeight)
             }
         }
     }
@@ -151,6 +165,7 @@ private fun PlayerChrome(
     dismiss: Animatable<Float, AnimationVector1D>,
     copyFrame: ((onCopied: (Bitmap?) -> Unit) -> Unit)?,
     settings: Settings,
+    onControlsHeight: (Float) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
     val backDispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
@@ -160,7 +175,17 @@ private fun PlayerChrome(
     var panel by rememberSaveable { mutableStateOf<PlayerPanel?>(null) }
     var sheet by rememberSaveable { mutableStateOf<PlayerSheet?>(null) }
     var equalizerOpen by rememberSaveable { mutableStateOf(false) }
-    val audioHost = remember { PlayerAudioHost(openEqualizer = { equalizerOpen = true }) }
+    var syncingSubtitles by rememberSaveable { mutableStateOf(false) }
+    val audioHost = remember {
+        PlayerAudioHost(
+            openEqualizer = { equalizerOpen = true },
+            openSubtitleSync = {
+                panel = null
+                sheet = null
+                syncingSubtitles = true
+            },
+        )
+    }
     // The full length, as Samsung's player shows it; a tap on it switches to the time left.
     var showRemaining by rememberSaveable { mutableStateOf(false) }
     var touching by remember { mutableStateOf(false) }
@@ -199,6 +224,7 @@ private fun PlayerChrome(
             panel = null
             sheet = null
             equalizerOpen = false
+            syncingSubtitles = false
             if (state.subtitleSearch != null) actions.dismissSubtitleSearch()
             unlockHintRequests += 1
         } else {
@@ -269,6 +295,13 @@ private fun PlayerChrome(
         targetValue = if (controlsVisible) with(density) { bottomBarHeightPx.toDp() } else 0.dp,
         label = "bannerLift",
     )
+    // Subtitles ride up over the controls and settle back as they go.
+    val currentControlsHeight by rememberUpdatedState(onControlsHeight)
+    val controlsHeight = remember { Animatable(0f) }
+    LaunchedEffect(controlsVisible, bottomBarHeightPx) {
+        controlsHeight.animateTo(if (controlsVisible) bottomBarHeightPx.toFloat() else 0f, Motion.content()) { currentControlsHeight(value) }
+        currentControlsHeight(controlsHeight.value)
+    }
     // With the controls up, feedback moves above the play button instead of covering it.
     val feedbackBias by animateFloatAsState(if (controlsVisible) -0.5f else 0f, label = "feedbackBias")
 
@@ -277,6 +310,12 @@ private fun PlayerChrome(
             Modifier
                 .fillMaxSize()
                 .observeTouches { touching = it }
+                .playerWheel(
+                    enabled = !state.locked,
+                    seekBarHeight = { if (controlsVisible) bottomBarHeightPx else 0 },
+                    onVolume = actions::stepVolume,
+                    onSeek = { forward -> seekStep(forward) },
+                )
                 // While the video is pulled down to close, everything over it fades away.
                 .graphicsLayer {
                     val height = size.height.coerceAtLeast(1f)
@@ -407,6 +446,17 @@ private fun PlayerChrome(
                     )
                 }
             }
+            if (syncingSubtitles && state.error == null) {
+                SubtitleSyncBar(
+                    state = state,
+                    onDelay = actions::setSubtitleDelay,
+                    onDone = { syncingSubtitles = false },
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .safeDrawingPadding()
+                        .padding(start = 16.dp, end = 16.dp, top = if (controlsVisible) 84.dp else 16.dp),
+                )
+            }
             val error = state.error
             if (error != null) {
                 ErrorCard(
@@ -469,6 +519,7 @@ private fun PlayerChrome(
     }
 
     // The phone sheets handle back themselves; this closes the tablet panels before back leaves the player.
+    BackHandler(enabled = syncingSubtitles) { syncingSubtitles = false }
     BackHandler(enabled = panel != null || sheet != null || (layout.isTablet && searchOpen)) {
         if (layout.isTablet && searchOpen) actions.dismissSubtitleSearch()
         panel = null

@@ -6,9 +6,12 @@ import android.content.Context
 import android.os.Bundle
 import coil.ImageLoader
 import coil.ImageLoaderFactory
+import com.aakash.novafork.ui.AppLock
+import com.aakash.novafork.ui.HomeSnapshot
 import com.aakash.novafork.ui.MainActivity
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 class NovaApp : Application(), ImageLoaderFactory {
@@ -19,9 +22,12 @@ class NovaApp : Application(), ImageLoaderFactory {
         // First, so a crash anywhere below still leaves a report for the next start.
         CrashReporter.install(this)
         super.onCreate()
+        HomeSnapshot.readAhead(filesDir)
         com.aakash.novafork.player.MediaSource.loadPerVideoDecoding(this)
         graph = AppGraph(this)
         registerActivityLifecycleCallbacks(MainScreenLaunches())
+        // Preferences › Appearance › Lock Nova Fork: covers every activity until the owner is confirmed.
+        AppLock.install(this)
         // Preferences › Sources › Scan schedule: keeps the background scan in step with the setting.
         graph.appScope.launch {
             graph.settings.settings
@@ -37,13 +43,17 @@ class NovaApp : Application(), ImageLoaderFactory {
             if (activity is MainActivity) graph.onMainScreenCreated()
         }
 
-        override fun onActivityStarted(activity: Activity) = Unit
+        override fun onActivityStarted(activity: Activity) {
+            graph.startedActivities.update { it + 1 }
+        }
 
         override fun onActivityResumed(activity: Activity) = Unit
 
         override fun onActivityPaused(activity: Activity) = Unit
 
-        override fun onActivityStopped(activity: Activity) = Unit
+        override fun onActivityStopped(activity: Activity) {
+            graph.startedActivities.update { it - 1 }
+        }
 
         override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) = Unit
 

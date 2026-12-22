@@ -23,7 +23,9 @@ import com.aakash.novafork.data.TitleOverrides
 import com.aakash.novafork.data.backup.PendingRestore
 import com.aakash.novafork.data.db.NovaDatabase
 import com.aakash.novafork.data.db.SourceType
+import com.aakash.novafork.data.music.MusicPicks
 import com.aakash.novafork.data.music.MusicRepository
+import com.aakash.novafork.data.music.WebAudio
 import com.aakash.novafork.music.MusicPlayer
 import com.aakash.novafork.sources.DeviceScanner
 import com.aakash.novafork.sources.FolderScanner
@@ -38,6 +40,7 @@ import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import okhttp3.OkHttpClient
@@ -55,11 +58,17 @@ class AppGraph(val app: Application) {
         },
     )
 
+    /** How many of the app's screens are started: 0 once the whole app has been left (NovaApp counts them). */
+    val startedActivities = MutableStateFlow(0)
+
     val settings: SettingsStore by lazy { PrefsSettingsStore(app) }
 
     val database: NovaDatabase by lazy { NovaDatabase.create(app) }
 
     val http: OkHttpClient by lazy { Network.createOkHttp(app, settings) }
+
+    /** Radio stations and podcasts of the Audio tab. */
+    val webAudio: WebAudio by lazy { WebAudio(app, settings, http) }
 
     val tmdb: TmdbClient by lazy {
         TmdbClient(
@@ -159,6 +168,8 @@ class AppGraph(val app: Application) {
                 if (pending.exists()) pending.apply(library, identify = false)
             },
             minSongMs = settings.settings.map { it.minSongSeconds * 1000L }.distinctUntilChanged(),
+            leftOutFolders = settings.settings.map { it.hiddenMusicFolders }.distinctUntilChanged().map(MusicPicks::lines),
+            web = webAudio,
         ).also { it.watchSources() }
     }
 
@@ -171,7 +182,7 @@ class AppGraph(val app: Application) {
         // Artwork on WebDAV and Plex servers needs that source's login or token, which stored URLs never carry.
         val imageAuth = SourceImageAuthInterceptor(appScope) { library.observeSources() }
         val imageHttp = http.newBuilder().addNetworkInterceptor(imageAuth).build()
-        Network.createImageLoader(app, imageHttp, smb)
+        Network.createImageLoader(app, imageHttp, smb, appScope)
     }
 
     private companion object {

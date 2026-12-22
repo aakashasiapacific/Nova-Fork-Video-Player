@@ -8,8 +8,10 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
@@ -151,6 +153,7 @@ internal val LocalPlayerPosition = compositionLocalOf<() -> Long> { { 0L } }
 internal val PlayerUiState.canShuffle: Boolean get() = queue.size > 1
 
 /** White icon button for chrome drawn over video; tint follows LocalContentColor (white in the player). */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun PlayerIconButton(
     @DrawableRes icon: Int,
@@ -161,7 +164,21 @@ internal fun PlayerIconButton(
     iconSize: Dp = 24.dp,
     enabled: Boolean = true,
     tint: Color = LocalContentColor.current,
+    /** What holding it does; null = nothing. */
+    onHold: (() -> Unit)? = null,
 ) {
+    if (onHold != null) {
+        Box(
+            modifier
+                .size(buttonSize)
+                .clip(CircleShape)
+                .combinedClickable(enabled = enabled, role = Role.Button, onLongClickLabel = "$contentDescription chapter", onLongClick = onHold, onClick = onClick),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(painterResource(icon), contentDescription = contentDescription, modifier = Modifier.size(iconSize), tint = tint)
+        }
+        return
+    }
     IosIconButton(onClick = onClick, modifier = modifier.size(buttonSize), enabled = enabled) {
         Icon(painterResource(icon), contentDescription = contentDescription, modifier = Modifier.size(iconSize), tint = tint)
     }

@@ -50,6 +50,7 @@ import com.aakash.novafork.ui.model.UpNextUi
 import java.io.File
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicReference
+import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
@@ -155,15 +156,7 @@ class PlayerController(
     private val libVLC = graph.settings.settings.value.let { settings ->
         VlcEngine.videoLibVLC(
             appContext,
-            VlcEngine.SubtitleStyle(
-                settings.subtitleSize,
-                settings.subtitleBackground,
-                settings.subtitleMargin,
-                color = settings.subtitleColor,
-                bold = settings.subtitleBold,
-                font = settings.subtitleFont,
-                outline = settings.subtitleOutline,
-            ),
+            VlcEngine.SubtitleStyle.of(appContext, settings),
         )
     }
     private val mediaPlayer: MediaPlayer = MediaPlayer(libVLC)
@@ -173,10 +166,15 @@ class PlayerController(
         graph.library.smbCredentials(server, share)
     }
     private val subtitleDownloads = SubtitleDownloads(appContext, graph, subtitleFinder)
+    private val ownFont = OwnSubtitleFont(appContext)
+
+    /** Subtitle files as they are drawn in the person's own font, by the path of the file itself. */
+    private val inOwnFont = HashMap<String, File>()
     private val subtitleDelays = SubtitleDelays(appContext)
     private val showPreferences = ShowPreferences(appContext)
     private val audioDelays = AudioDelays(appContext)
     private val bookmarkStore = VideoBookmarkStore(appContext)
+    private val leftPlaces = LeftPlaces()
     private var subtitleSizeJob: Job? = null
 
     /** A video paused when its subtitle size changed stays paused after it reopens. */
@@ -853,6 +851,7 @@ class PlayerController(
         _state.update {
             it.copy(
                 bookmarks = bookmarkStore.bookmarks(current.videoKey).map(::bookmarkUi),
+                leftPlaces = leftPlaces.of(current.videoKey),
                 title = titles.title,
                 subtitle = titles.subtitle,
                 overview = entry?.meta?.overview?.takeIf { text -> text.isNotBlank() },
@@ -1278,6 +1277,15 @@ class PlayerController(
         }
     }
 
+    /** Another app opened a subtitle with Nova: it goes to the video that is playing, if one is. */
+    fun onSubtitleFileOpened(uri: Uri): Boolean {
+        if (released || !hasContent || !mediaReady || _state.value.error != null) return false
+        // Asked for by name, so there is nothing to go on with afterwards.
+        resumeAfterPicker = false
+        onSubtitleFilePicked(uri)
+        return true
+    }
+
     fun onSubtitleFilePicked(uri: Uri?) {
         if (released) return
         if (uri == null) {
@@ -1287,7 +1295,7 @@ class PlayerController(
         val pickedFor = session
         scope.launch {
             val file = try {
-                subtitleFinder.importPicked(uri)
+                subtitleFinder.importPicked(uri)?.also { prepareOwnFont(it) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -1407,7 +1415,9 @@ class PlayerController(
         if (released || !_state.value.seekable) return
         seekSeriesStartMs = null
         seekSeriesTargetMs = null
-        seekInternal(clampPosition(positionMs))
+        val target = clampPosition(positionMs)
+        rememberPlace(currentPositionMs(), target)
+        seekInternal(target)
     }
 
     override fun seekBy(deltaMs: Long) {
@@ -1417,6 +1427,9 @@ class PlayerController(
         val target = clampPosition((seekSeriesTargetMs ?: start) + deltaMs)
         seekSeriesStartMs = start
         seekSeriesTargetMs = target
+        // Once the steps have added up to a real jump, and only then.
+        val before = target - deltaMs
+        if (abs(before - start) < LeftPlaces.MIN_JUMP_MS) rememberPlace(start, target)
         seekInternal(target)
         showFeedback(GestureFeedback.Seek(target, target - start, _state.value.durationMs), GESTURE_FEEDBACK_MS)
     }
@@ -1436,6 +1449,7 @@ class PlayerController(
             seekSeriesTargetMs = null
             frameJob?.cancel()
             _state.update { it.copy(scrubFrame = null) }
+            rememberPlace(start, target)
             seekInternal(target)
             showFeedback(feedback, GESTURE_FEEDBACK_MS)
         } else {
@@ -1485,6 +1499,10 @@ class PlayerController(
      * ([PlayerUiState.volumeHud]). False when the system should handle the key: a device with
      * fixed volume, or a change it refused.
      */
+    override fun stepVolume(up: Boolean) {
+        onVolumeKey(if (up) KeyEvent.KEYCODE_VOLUME_UP else KeyEvent.KEYCODE_VOLUME_DOWN)
+    }
+
     fun onVolumeKey(keyCode: Int): Boolean {
         if (released || audioManager.isVolumeFixed) return false
         val direction = when (keyCode) {
@@ -1816,7 +1834,7 @@ class PlayerController(
         val forSession = session
         subtitleDownloadJob = scope.launch {
             val message = try {
-                val file = subtitleDownloads.download(current.subtitleTarget, result)
+                val file = subtitleDownloads.download(current.subtitleTarget, result).also { prepareOwnFont(it) }
                 // Kept for its video either way; only that video's session gets the track.
                 if (released || session != forSession) return@launch
                 addDownloadedSubtitle(file)
@@ -2525,6 +2543,7 @@ class PlayerController(
                 Log.w(TAG, "Subtitle search failed", e)
                 emptyList()
             }
+            (files + pickedSubtitles.toList()).forEach { prepareOwnFont(it) }
             externalSubtitles = files
             trySetupSubtitles()
         }
@@ -2669,9 +2688,15 @@ class PlayerController(
         }
     }
 
+    /** Call before [addSubtitleFile]: with a font of the person's own, the file is drawn in it. */
+    private suspend fun prepareOwnFont(file: File) {
+        val drawn = ownFont.styled(file, graph.settings.settings.value)
+        if (drawn == null) inOwnFont -= file.absolutePath else inOwnFont[file.absolutePath] = drawn
+    }
+
     private fun addSubtitleFile(file: File, select: Boolean): Boolean {
         if (tracksBeforeFiles == null) tracksBeforeFiles = realTracks(mediaPlayer.spuTracks).map { it.id }.toSet()
-        if (!mediaPlayer.addSlave(IMedia.Slave.Type.Subtitle, Uri.fromFile(file), select)) return false
+        if (!mediaPlayer.addSlave(IMedia.Slave.Type.Subtitle, Uri.fromFile(inOwnFont[file.absolutePath] ?: file), select)) return false
         addedSubtitleFiles += file.absolutePath
         return true
     }
@@ -2741,7 +2766,7 @@ class PlayerController(
                         return@launch
                     }
                 }
-                val file = subtitleDownloads.download(target, best)
+                val file = subtitleDownloads.download(target, best).also { prepareOwnFont(it) }
                 subtitleDownloads.settleAutoDownload(current.videoKey)
                 if (released || session != forSession) return@launch
                 PlayerDiagnostics.record("subtitles: downloaded automatically")
@@ -2796,7 +2821,7 @@ class PlayerController(
                     SubtitleDownloadRules.AutoPick.Later -> return@launch
                 }
                 subtitleDownloads.markQuietAttempt(current.videoKey)
-                val file = subtitleDownloads.download(target, best)
+                val file = subtitleDownloads.download(target, best).also { prepareOwnFont(it) }
                 if (released || session != forSession || !mediaReady) return@launch
                 if (file.absolutePath !in addedSubtitleFiles && addSubtitleFile(file, select = false)) {
                     PlayerDiagnostics.record("subtitles: fetched quietly")
@@ -2946,6 +2971,14 @@ class PlayerController(
             ),
             carry = null,
         )
+    }
+
+    /** A jump from [fromMs] to [toMs]: where it started is offered in the Bookmarks list. */
+    private fun rememberPlace(fromMs: Long, toMs: Long) {
+        val playing = nowPlaying ?: return
+        if (!playbackStarted || ended) return
+        val places = leftPlaces.onJump(playing.videoKey, fromMs, toMs)
+        if (places != _state.value.leftPlaces) _state.update { it.copy(leftPlaces = places) }
     }
 
     private fun seekInternal(targetMs: Long) {

@@ -65,6 +65,7 @@ import com.aakash.novafork.ui.common.EpisodeView
 import com.aakash.novafork.ui.common.RatingPill
 import com.aakash.novafork.ui.common.VideoMenuBox
 import com.aakash.novafork.ui.common.isSet
+import com.aakash.novafork.ui.common.WatchedRing
 import com.aakash.novafork.ui.common.metaLine
 import com.aakash.novafork.ui.model.AppActions
 import com.aakash.novafork.ui.model.EpisodeUi
@@ -118,7 +119,7 @@ private fun ShowSideBySide(
                     TabletDetailsPoster(details.artwork, details.title, SideBySidePosterWidth)
                     Spacer(Modifier.height(20.dp))
                 }
-                ShowHeadline(details)
+                ShowHeadline(details, actions)
                 Spacer(Modifier.height(20.dp))
                 ShowActions(details, actions, onRename, onPlay = playId?.let { id -> { actions.play(id) } })
                 NextUpLine(details, Modifier.padding(top = 10.dp))
@@ -221,6 +222,7 @@ private fun SeasonListRow(season: SeasonUi, selected: Boolean, onClick: () -> Un
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        WatchedRing(season, Modifier.padding(start = 12.dp))
     }
 }
 
@@ -366,7 +368,7 @@ private fun ShowHeader(
                         .weight(1f, fill = false)
                         .widthIn(max = 760.dp),
                 ) {
-                    ShowHeadline(details)
+                    ShowHeadline(details, actions)
                     Spacer(Modifier.height(24.dp))
                     ShowActions(details, actions, onRename, onPlay)
                     NextUpLine(details, Modifier.padding(top = 10.dp))
@@ -381,7 +383,7 @@ private fun ShowHeader(
                     Spacer(Modifier.width(28.dp))
                 }
                 Column(Modifier.weight(1f)) {
-                    ShowHeadline(details)
+                    ShowHeadline(details, actions)
                     Spacer(Modifier.height(20.dp))
                     ShowActions(details, actions, onRename, onPlay)
                     NextUpLine(details, Modifier.padding(top = 10.dp))
@@ -394,7 +396,7 @@ private fun ShowHeader(
 }
 
 @Composable
-private fun ShowHeadline(details: ShowDetailsUi) {
+private fun ShowHeadline(details: ShowDetailsUi, actions: AppActions) {
     val episodeCount = details.seasons.sumOf { it.episodes.size }
     Column {
         Text(
@@ -425,7 +427,7 @@ private fun ShowHeadline(details: ShowDetailsUi) {
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                details.genres.forEach { TabletTag(it) }
+                details.genres.forEach { TabletTag(it, onClick = { actions.openGenre(it) }) }
             }
         }
         val next = details.nextEpisodeLabel
@@ -535,6 +537,7 @@ private fun SeasonSelector(
                     seasons.forEach { season ->
                         NovaMenuItem(
                             text = { Text("${season.title} · ${season.episodes.size}") },
+                            trailingIcon = { WatchedRing(season) },
                             checked = season.number == current.number,
                             onClick = {
                                 open = false

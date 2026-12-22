@@ -8,16 +8,16 @@ Mark each one here as it lands: `[x]` with its commit, or `[-]` with the reason 
 by type. He had not picked them in November; he has now approved them.
 
 ## Video player
-- [ ] 1. Subtitles rise above the controls while they show, then settle back.
-- [ ] 2. The seek bar shows how much of a network video has loaded.
-- [ ] 3. Hold Next or Previous to jump by chapter.
-- [ ] 4. Jump back to the last five places you left in this video.
-- [ ] 5. Fix subtitle timing by tapping the moment a line is spoken.
-- [ ] 6. Use your own subtitle font from a file.
-- [ ] 7. Open a subtitle from your Files app and it attaches to the playing video.
-- [ ] 8. Smaller controls when the player has half the screen.
-- [ ] 9. Mouse wheel for volume and seeking (DeX).
-- [ ] 10. Play on a TV or monitor by cable, with the phone as the remote.
+- [x] 1. Subtitles rise above the controls while they show, then settle back. (`f0137ab`)
+- [-] 2. The seek bar shows how much of a network video has loaded. (not possible: libVLC 3.7.2 keeps about a second ahead and does not say what is loaded, so the bar would be made up)
+- [x] 3. Hold Next or Previous to jump by chapter. (`f0137ab`)
+- [x] 4. Jump back to the last five places you left in this video. (`f0137ab`)
+- [x] 5. Fix subtitle timing by tapping the moment a line is spoken. (`f0137ab`)
+- [x] 6. Use your own subtitle font from a file. (`d58cc91`; .srt and .vtt files, not subtitles inside a video)
+- [x] 7. Open a subtitle from your Files app and it attaches to the playing video. (`f0137ab`)
+- [x] 8. Smaller controls when the player has half the screen. (`f0137ab`)
+- [x] 9. Mouse wheel for volume and seeking (DeX). (`f0137ab`)
+- [x] 10. Play on a TV or monitor by cable, with the phone as the remote. (`d58cc91`; needs a real TV to confirm)
 
 ## Library
 - [x] 11. Your own star rating on any title.
@@ -45,20 +45,20 @@ by type. He had not picked them in November; he has now approved them.
 - [x] 31. Restore only watch progress from a backup.
 
 ## Music
-- [ ] 32. Favourite albums and artists.
-- [ ] 33. Lyrics stored inside the song file.
-- [ ] 34. Adjust lyrics timing per song.
-- [ ] 35. Leave chosen folders out of Music.
-- [ ] 36. Find duplicate songs.
-- [ ] 37. Three pulsing dots in instrumental gaps, as in Apple Music.
-- [ ] 38. Artist pages split Albums from Singles & EPs.
-- [ ] 39. Internet radio stations.
-- [ ] 40. Podcasts from a feed link.
+- [x] 32. Favourite albums and artists. (`7366560`)
+- [x] 33. Lyrics stored inside the song file. (`7366560`)
+- [x] 34. Adjust lyrics timing per song. (`7366560`)
+- [x] 35. Leave chosen folders out of Music. (`7366560`)
+- [x] 36. Find duplicate songs. (`7366560`)
+- [x] 37. Three pulsing dots in instrumental gaps, as in Apple Music. (`7366560`)
+- [x] 38. Artist pages split Albums from Singles & EPs. (`7366560`)
+- [x] 39. Internet radio stations. (`7366560`)
+- [x] 40. Podcasts from a feed link. (`7366560`)
 
 ## Look and feel
-- [ ] 41. A small watched ring beside each season in the menu.
-- [ ] 42. Tap a genre to see that genre.
-- [ ] 43. Folder rows show their posters.
-- [ ] 44. Tablet: lyrics beside the cover in Now Playing.
-- [ ] 45. DeX: right-click opens the "…" menu.
-- [ ] 46. Lock the whole app with your fingerprint.
+- [x] 41. A small watched ring beside each season in the menu. (`bd525cc`)
+- [x] 42. Tap a genre to see that genre. (`abba716`)
+- [x] 43. Folder rows show their posters. (`d1ba5c0`)
+- [x] 44. Tablet: lyrics beside the cover in Now Playing. (`7366560`)
+- [x] 45. DeX: right-click opens the "…" menu. (`6d4238f`)
+- [x] 46. Lock the whole app with your fingerprint. (`fa8271b`)

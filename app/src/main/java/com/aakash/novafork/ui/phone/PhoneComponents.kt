@@ -114,10 +114,12 @@ import com.aakash.novafork.ui.common.WatchedBadge
 import com.aakash.novafork.ui.common.WatchedMark
 import com.aakash.novafork.ui.common.fadeLastLine
 import com.aakash.novafork.ui.common.iosScrollIndicator
+import com.aakash.novafork.ui.common.listPadding
 import com.aakash.novafork.ui.common.metaLine
 import com.aakash.novafork.ui.common.pressDim
 import com.aakash.novafork.ui.common.pressScale
 import com.aakash.novafork.ui.common.pressTilt
+import com.aakash.novafork.ui.common.rightClick
 import com.aakash.novafork.ui.common.searchHighlighted
 import com.aakash.novafork.ui.common.sourceTypeIcon
 import com.aakash.novafork.ui.common.staggeredAppear
@@ -233,6 +235,7 @@ private fun PosterCardLayout(
             .pressScale(press, pressed = CardPressScale)
             .pressTilt()
             .clip(shape)
+            .rightClick(onLongClick)
             .combinedClickable(interactionSource = press, indication = null, onClick = onClick, onLongClick = onLongClick)
             .then(if (bare) Modifier.semantics(mergeDescendants = true) { contentDescription = title } else Modifier),
     ) {
@@ -448,6 +451,7 @@ private fun WideCardLayout(
             .pressScale(press, pressed = CardPressScale)
             .pressTilt()
             .clip(shape)
+            .rightClick(onLongClick)
             .combinedClickable(interactionSource = press, indication = null, onClick = onClick, onLongClick = onLongClick),
     ) {
         Box(
@@ -587,6 +591,7 @@ internal fun PhoneVideoRow(
     Row(
         modifier
             .fillMaxWidth()
+            .rightClick(onLongClick)
             .combinedClickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = SoftRowIndication,
@@ -686,6 +691,7 @@ internal fun PhoneEpisodeRow(
     Row(
         modifier
             .fillMaxWidth()
+            .rightClick(onLongClick)
             .combinedClickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = SoftRowIndication,
@@ -810,6 +816,7 @@ internal fun PhoneLibraryListRow(
     Row(
         Modifier
             .fillMaxWidth()
+            .rightClick(tick ?: onLongClick)
             .combinedClickable(onClick = tick ?: onClick, onLongClick = tick ?: onLongClick)
             .padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -865,7 +872,7 @@ internal fun PhoneLibraryGrid(
         columns = libraryColumns(dims.gridMinCell),
         modifier = modifier.fillMaxSize().pinchColumns(state).iosScrollIndicator(state),
         state = state,
-        contentPadding = PaddingValues(start = dims.gutter, end = dims.gutter, top = Spacing.sm, bottom = EndOfListGap + LocalBottomBarSpace.current),
+        contentPadding = listPadding(start = dims.gutter, end = dims.gutter, top = Spacing.sm),
         horizontalArrangement = Arrangement.spacedBy(dims.rowSpacing),
         verticalArrangement = Arrangement.spacedBy(Spacing.md),
     ) {
@@ -1013,7 +1020,7 @@ internal fun PhoneSearchPosterGrid(
         columns = GridCells.Fixed(SearchWallColumns),
         modifier = modifier.fillMaxSize().iosScrollIndicator(state),
         state = state,
-        contentPadding = PaddingValues(start = dims.gutter, end = dims.gutter, top = 0.dp, bottom = EndOfListGap + LocalBottomBarSpace.current),
+        contentPadding = listPadding(start = dims.gutter, end = dims.gutter, top = 0.dp),
         horizontalArrangement = Arrangement.spacedBy(SearchWallGap),
         verticalArrangement = Arrangement.spacedBy(SearchWallGap),
     ) {

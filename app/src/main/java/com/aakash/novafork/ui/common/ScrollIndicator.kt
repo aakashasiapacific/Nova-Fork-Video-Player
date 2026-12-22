@@ -36,7 +36,8 @@ fun Modifier.iosScrollIndicator(state: LazyGridState): Modifier {
         }
     }
     val alpha by animateFloatAsState(if (showing) 1f else 0f, tween(if (showing) 120 else 300), label = "scrollIndicator")
-    val bottomSpace = LocalBottomBarSpace.current
+    val bars = LocalBottomBarSpace.current
+    val keyboard = LocalKeyboardSpace.current
     return drawWithContent {
         drawContent()
         if (alpha <= 0f) return@drawWithContent
@@ -45,6 +46,7 @@ fun Modifier.iosScrollIndicator(state: LazyGridState): Modifier {
         val visible = info.visibleItemsInfo.size
         if (total == 0 || visible == 0 || total < visible * 3) return@drawWithContent
         val top = 4.dp.toPx()
+        val bottomSpace = if (keyboard == null) bars else maxOf(keyboard(), bars)
         val track = size.height - top - bottomSpace.toPx() - 4.dp.toPx()
         if (track <= 0f) return@drawWithContent
         val thumb = (track * visible / total).coerceAtLeast(36.dp.toPx())

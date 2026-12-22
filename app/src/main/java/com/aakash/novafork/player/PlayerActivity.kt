@@ -8,13 +8,16 @@ import android.content.ServiceConnection
 import android.content.pm.ActivityInfo
 import android.content.res.Configuration
 import android.media.AudioManager
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.IBinder
 import android.os.PowerManager
 import android.util.Log
 import android.view.KeyEvent
+import android.view.View
 import android.view.WindowManager
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.compose.setContent
@@ -36,6 +39,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import com.aakash.novafork.NovaApp
+import com.aakash.novafork.ui.MainActivity
 import com.aakash.novafork.ui.adaptive.rememberDeviceLayout
 import com.aakash.novafork.ui.common.HapticsSetting
 import com.aakash.novafork.ui.common.LocalGlassTint
@@ -67,6 +71,7 @@ class PlayerActivity : ComponentActivity(), PlayerController.Host {
     private var bound = false
 
     private lateinit var pip: PipController
+    private lateinit var cableScreen: CableScreen
     private lateinit var subtitlePicker: ActivityResultLauncher<Array<String>>
     private var videoLayout: VLCVideoLayout? = null
 
@@ -108,6 +113,13 @@ class PlayerActivity : ComponentActivity(), PlayerController.Host {
         }
         pip = PipController(this) { controller?.togglePlay() }
         pip.register()
+        cableScreen = CableScreen(this) { layout ->
+            // The phone's own layout is made again by the player screen once this one is gone.
+            if (layout != null) onVideoLayoutCreated(layout) else videoLayout?.let(::onVideoLayoutReleased)
+        }
+        lifecycleScope.launch {
+            graph.settings.settings.map { it.videoAloneOnTv }.distinctUntilChanged().collect(cableScreen::setWanted)
+        }
         subtitlePicker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
             pickingSubtitle = false
             controller?.onSubtitleFilePicked(uri)
@@ -134,6 +146,7 @@ class PlayerActivity : ComponentActivity(), PlayerController.Host {
                         val state by current.state.collectAsStateWithLifecycle()
                         // Handed over unread: only what draws the time is drawn again as it moves.
                         val position = current.position.collectAsStateWithLifecycle()
+                        val secondScreen by cableScreen.name.collectAsStateWithLifecycle()
                         PlayerScreen(
                             state = state,
                             position = remember(position) { { position.value } },
@@ -144,8 +157,10 @@ class PlayerActivity : ComponentActivity(), PlayerController.Host {
                                 if (layout == null) onCopied(null) else FrameCapture.copy(layout, onCopied)
                             },
                             settings = settings,
+                            onControlsHeight = ::liftSubtitles,
+                            secondScreen = secondScreen,
                         ) {
-                            AndroidView(
+                            if (secondScreen == null) AndroidView(
                                 factory = { context -> VLCVideoLayout(context).also { onVideoLayoutCreated(it) } },
                                 modifier = Modifier
                                     .fillMaxSize()
@@ -210,6 +225,11 @@ class PlayerActivity : ComponentActivity(), PlayerController.Host {
      */
     private fun handleIntent(controller: PlayerController, intent: Intent, restore: Bundle?) {
         if (restore != null && controller.hasContent) return
+        val subtitle = SubtitleIntents.subtitleOf(this, intent)
+        if (subtitle != null) {
+            openSubtitle(controller, subtitle)
+            return
+        }
         val position = restore?.getLong(KEY_POSITION, 0L)?.takeIf { it > 0 }
         val restoredVideoId = restore?.getLong(KEY_VIDEO_ID, 0L)?.takeIf { it > 0 }
         val notedAt = restore?.getLong(KEY_NOTED_AT, 0L)?.takeIf { it > 0 }
@@ -238,12 +258,28 @@ class PlayerActivity : ComponentActivity(), PlayerController.Host {
         }
     }
 
+    /** A subtitle file opened from another app joins the playing video; with none, the library opens. */
+    private fun openSubtitle(controller: PlayerController, uri: Uri) {
+        if (controller.onSubtitleFileOpened(uri)) return
+        Toast.makeText(this, "Play the video first, then open its subtitle", Toast.LENGTH_LONG).show()
+        if (!controller.hasContent) {
+            startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            finish()
+        }
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         PlayerDiagnostics.record("new intent")
         // The notification's tap: whatever plays is shown, and the intent that opened it stays
         // the one a re-created screen falls back on.
         if (intent.action == PlayerIntents.ACTION_SHOW_PLAYER) return
+        val playing = controller
+        val subtitle = SubtitleIntents.subtitleOf(this, intent)
+        if (playing != null && subtitle != null) {
+            openSubtitle(playing, subtitle)
+            return
+        }
         setIntent(intent)
         val current = controller
         if (current != null) {
@@ -256,6 +292,7 @@ class PlayerActivity : ComponentActivity(), PlayerController.Host {
 
     override fun onStart() {
         super.onStart()
+        cableScreen.start()
         attachToService()
     }
 
@@ -287,7 +324,7 @@ class PlayerActivity : ComponentActivity(), PlayerController.Host {
         val current = controller ?: return
         if (pickingSubtitle || isInPictureInPictureMode || !pip.isSupported) return
         if (!NovaApp.graph(this).settings.settings.value.pipOnLeave) return
-        if (!current.state.value.isPlaying || current.isCasting) return
+        if (!current.state.value.isPlaying || current.isCasting || cableScreen.name.value != null) return
         PlayerDiagnostics.record("picture-in-picture: entered on leaving")
         pip.enter()
     }
@@ -310,6 +347,7 @@ class PlayerActivity : ComponentActivity(), PlayerController.Host {
             controller.onHostPaused()
             controller.detachSurface()
         }
+        cableScreen.stop()
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
@@ -319,6 +357,7 @@ class PlayerActivity : ComponentActivity(), PlayerController.Host {
 
     override fun onDestroy() {
         pip.unregister()
+        cableScreen.stop()
         service?.let { playback ->
             videoLayout?.let { playback.controller.detachSurface(it) }
             playback.controller.detachHost(this)
@@ -526,6 +565,18 @@ class PlayerActivity : ComponentActivity(), PlayerController.Host {
             // never turns into a picture-in-picture window by itself: the PiP button does that.
             autoEnter = false,
         )
+    }
+
+    /**
+     * libVLC draws subtitles on a surface of their own over the picture's: it moves up by as much
+     * of the picture's foot as the player's controls cover ([controls] px from the screen's bottom).
+     */
+    private fun liftSubtitles(controls: Float) {
+        val layout = videoLayout ?: return
+        val subtitles = layout.findViewById<View>(org.videolan.R.id.surface_subtitles) ?: return
+        // On a TV the controls aren't over the picture.
+        val covered = if (cableScreen.name.value != null) 0f else subtitleLift(controls, layoutHeight = layout.height, pictureHeight = subtitles.height)
+        if (subtitles.translationY != -covered) subtitles.translationY = -covered
     }
 
     private fun onVideoLayoutCreated(layout: VLCVideoLayout) {

@@ -4,14 +4,10 @@ import android.content.res.Configuration
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.VisibilityThreshold
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.withInfiniteAnimationFrameMillis
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -43,14 +39,19 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
@@ -70,20 +71,26 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.coerceAtMost
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.currentStateAsState
 import com.aakash.novafork.R
 import com.aakash.novafork.ui.adaptive.LocalNovaDimens
+import com.aakash.novafork.ui.audio.LocalNowPlayingSheet
 import com.aakash.novafork.ui.common.ArtImage
 import com.aakash.novafork.ui.common.ArtPlaceholder
 import com.aakash.novafork.ui.common.ArtViewer
@@ -105,6 +112,8 @@ import com.aakash.novafork.ui.common.bottomScrim
 import com.aakash.novafork.ui.common.GlassCircle
 import com.aakash.novafork.ui.common.easedVerticalFade
 import com.aakash.novafork.ui.model.Artwork
+import kotlin.math.abs
+import kotlinx.coroutines.flow.first
 
 /**
  * How far the poster reaches up into the backdrop's faded lower edge, on the Home hero and the
@@ -381,6 +390,7 @@ internal fun PhoneDetailsHeader(
     meta: String,
     rating: Float?,
     genres: List<String>,
+    onGenre: (String) -> Unit,
     modifier: Modifier = Modifier,
     originalTitle: String? = null,
     maxBackdropHeight: Dp = Dp.Infinity,
@@ -444,7 +454,13 @@ internal fun PhoneDetailsHeader(
         if (genres.isNotEmpty()) {
             Spacer(Modifier.height(8.dp))
             Text(
-                text = genres.joinToString(", "),
+                // Each name opens its genre's page; it looks the same as before.
+                text = buildAnnotatedString {
+                    genres.forEachIndexed { index, genre ->
+                        if (index > 0) append(", ")
+                        withLink(LinkAnnotation.Clickable(genre) { onGenre(genre) }) { append(genre) }
+                    }
+                },
                 style = MaterialTheme.typography.bodySmall,
                 color = secondary,
                 maxLines = 2,
@@ -776,17 +792,58 @@ private fun Modifier.fadeBeforeMore(lines: Int): Modifier = this
         )
     }
 
-/** A slow zoom in and back out over half a minute (Ken Burns), on a picture clipped to its box. */
+/** Whether what is around a moving picture holds it still: its page is being scrolled. Null: nothing does. */
+internal val LocalMotionHeld = staticCompositionLocalOf<(() -> Boolean)?> { null }
+
+/**
+ * True while a moving picture has nobody to move for, or something better to spend the frames on:
+ * its page scrolls ([around]), Now Playing covers it, or the app is not in front.
+ */
+@Composable
+internal fun rememberMotionHeld(around: (() -> Boolean)? = LocalMotionHeld.current): () -> Boolean {
+    val sheet = LocalNowPlayingSheet.current
+    val lifecycle = LocalLifecycleOwner.current.lifecycle.currentStateAsState()
+    return remember(around, sheet, lifecycle) {
+        {
+            !lifecycle.value.isAtLeast(Lifecycle.State.RESUMED) || around?.invoke() == true ||
+                (sheet != null && sheet.openFraction >= 1f)
+        }
+    }
+}
+
+/**
+ * A slow zoom in and back out over half a minute (Ken Burns), on a picture clipped to its box. It
+ * waits where it is while [rememberMotionHeld] says so, then drifts on.
+ */
 @Composable
 internal fun Modifier.slowZoom(): Modifier {
-    val zoom by rememberInfiniteTransition(label = "slowZoom").animateFloat(
-        initialValue = 1f,
-        targetValue = 1.1f,
-        animationSpec = infiniteRepeatable(tween(durationMillis = 15_000, easing = LinearEasing), RepeatMode.Reverse),
-        label = "slowZoomScale",
-    )
+    val held = rememberMotionHeld()
+    val drifted = remember { mutableFloatStateOf(0f) }
+    LaunchedEffect(held) {
+        val speed = coroutineContext[MotionDurationScale]?.scaleFactor ?: 1f
+        if (speed == 0f) {
+            // Animations are off in the phone's settings: the picture rests zoomed in.
+            drifted.floatValue = DriftMs
+            return@LaunchedEffect
+        }
+        while (true) {
+            snapshotFlow { held() }.first { !it }
+            var last = -1L
+            while (!held()) {
+                withInfiniteAnimationFrameMillis { now ->
+                    if (last >= 0L) drifted.floatValue = (drifted.floatValue + (now - last) / speed) % (DriftMs * 2)
+                    last = now
+                }
+            }
+        }
+    }
     return clipToBounds().graphicsLayer {
+        // In over the first half, back out over the second.
+        val zoom = 1f + DriftZoom * (1f - abs(1f - drifted.floatValue / DriftMs))
         scaleX = zoom
         scaleY = zoom
     }
 }
+
+private const val DriftMs = 15_000f
+private const val DriftZoom = 0.1f

@@ -160,11 +160,6 @@ data class HomeUi(
     val upNext: List<VideoCardUi> = emptyList(),
     /** Movies, shows and videos saved with the hero's "+", most recently added first. */
     val watchlist: List<LibraryItemUi> = emptyList(),
-    val recentlyAdded: List<VideoCardUi> = emptyList(),
-    val movies: List<VideoCardUi> = emptyList(),
-    val shows: List<ShowCardUi> = emptyList(),
-    /** Home videos, unmatched files and streams. */
-    val videos: List<VideoCardUi> = emptyList(),
     /** True when the library has no videos at all (show onboarding). */
     val isEmpty: Boolean = true,
     /** How many each Library link leads to, shown beside it. */
@@ -273,8 +268,6 @@ data class VideoDetailsUi(
     val isMatched: Boolean = false,
     /** "Watched 3 days ago"; null when it was never played. */
     val lastWatched: String? = null,
-    /** More Like This: the library's titles closest to this one, best first. */
-    val moreLikeThis: List<LibraryItemUi> = emptyList(),
     /** A movie's trailers, featurettes and other bonus videos found beside it; tapping one plays it. */
     val extras: List<VideoCardUi> = emptyList(),
     /** A movie's TMDB collection ("Dune Collection") when the library has 2+ of its films. */
@@ -369,8 +362,6 @@ data class ShowDetailsUi(
     val isMatched: Boolean = false,
     /** "Watched yesterday", from the episode played last; null when none was. */
     val lastWatched: String? = null,
-    /** More Like This: the library's titles closest to this show, best first. */
-    val moreLikeThis: List<LibraryItemUi> = emptyList(),
     /** The show's age rating ("TV-MA") once TMDB has told; null until known. */
     val ageRating: String? = null,
     /** "New episode Fri, 7 Nov" when TMDB knows the next air date and it is not past; null otherwise. */
@@ -479,6 +470,8 @@ data class FolderUi(
     val videoCount: Int = 0,
     /** Shown instead of the video count when that isn't known (live listings): "Library", "Folder". */
     val note: String? = null,
+    /** Up to three posters of the library's titles in it, shown in place of the folder's icon. */
+    val posters: List<Artwork> = emptyList(),
 )
 
 @Immutable

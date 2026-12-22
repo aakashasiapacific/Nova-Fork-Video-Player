@@ -81,6 +81,16 @@ class PlayerScreensTest {
     // Phone, landscape
 
     /** Paused keeps the controls up. */
+    @Test
+    @Config(qualifiers = "w891dp-h411dp-land-420dpi")
+    fun phoneIsTheRemoteForATv() {
+        compose.captureScreen("player_phone_second_screen") {
+            NovaPlayerTheme {
+                PlayerScreen(state = FakePlayer.paused(), actions = remember { NoOpPlayerActions() }, layout = DeviceLayout.PHONE, secondScreen = "LG OLED") {}
+            }
+        }
+    }
+
     @Test fun phonePaused() = capture("paused", FakePlayer.paused(), DeviceLayout.PHONE)
 
     @Test fun phoneSeek() = capture("seek", FakePlayer.seeking(), DeviceLayout.PHONE, settleMs = CONTROLS_HIDDEN_MS)
@@ -103,6 +113,16 @@ class PlayerScreensTest {
     @Test
     @Config(qualifiers = "w411dp-h891dp-port-420dpi")
     fun phonePortraitQueue() = capture("portrait_queue", FakePlayer.queued(), DeviceLayout.PHONE, frame = episodeFrame)
+
+    /** Split screen, the top half: the same controls, smaller, with the picture still between them. */
+    @Test
+    @Config(qualifiers = "w411dp-h430dp-port-420dpi")
+    fun phoneHalfTop() = capture("half_top", FakePlayer.queued(), DeviceLayout.PHONE, frame = episodeFrame)
+
+    /** Split screen, side by side. */
+    @Test
+    @Config(qualifiers = "w435dp-h411dp-land-420dpi")
+    fun phoneHalfSide() = capture("half_side", FakePlayer.paused(), DeviceLayout.PHONE)
 
     // Tablet, landscape
 

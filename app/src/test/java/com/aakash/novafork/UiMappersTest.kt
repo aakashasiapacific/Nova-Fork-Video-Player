@@ -135,25 +135,14 @@ class UiMappersTest {
     }
 
     @Test
-    fun homeRows() {
-        val home = index.home
-        assertFalse(home.isEmpty)
+    fun moviesShowsAndVideos() {
+        assertFalse(index.home.isEmpty)
         assertEquals(
-            listOf(DUNE, EVERYTHING, INTERSTELLAR, OPPENHEIMER, PARASITE, RRR, SPIRITED_AWAY),
-            home.movies.map { it.id },
+            setOf(DUNE, EVERYTHING, INTERSTELLAR, OPPENHEIMER, PARASITE, RRR, SPIRITED_AWAY),
+            index.movies.map { it.id }.toSet(),
         )
-        assertEquals(listOf("The Office", "Panchayat", "Severance", "Shōgun"), home.shows.map { it.title })
-        assertEquals("newest first", listOf(TEARS, BUNNY, BEACH_CLIP, CAMERA_CLIP), home.videos.map { it.id })
-    }
-
-    @Test
-    fun recentlyAddedCollapsesAShowIntoItsNewestEpisode() {
-        val recent = index.home.recentlyAdded
-        assertEquals(listOf(SHOGUN_S1E1 + 3, DUNE, SEVERANCE_S2E4), recent.take(3).map { it.id })
-        val perShow = recent.filter { it.kind == MediaKind.EPISODE }.groupingBy { it.showTitle }.eachCount()
-        assertEquals(mapOf("Shōgun" to 1, "Severance" to 1, "Panchayat" to 1, "The Office" to 1), perShow)
-        // The card wears the show's poster rather than a season or episode image.
-        assertEquals("https://image.tmdb.org/t/p/w500/shogun.jpg", recent.first().artwork.posterUrl)
+        assertEquals(listOf("The Office", "Panchayat", "Severance", "Shōgun"), index.shows.map { it.title })
+        assertEquals("newest first", listOf(TEARS, BUNNY, BEACH_CLIP, CAMERA_CLIP), index.otherVideos.map { it.id })
     }
 
     @Test
@@ -228,6 +217,26 @@ class UiMappersTest {
     }
 
     @Test
+    fun aGenrePageListsItsMoviesAndShowsNewestFirst() {
+        fun row(video: VideoEntity, type: String, genres: String): VideoWithMeta {
+            val meta = MetadataEntity(key = "$type:${video.id}", tmdbId = video.id.toInt(), type = type, title = "T${video.id}", genres = genres)
+            return VideoWithMeta(video.copy(metadataKey = meta.key), meta)
+        }
+        val rows = listOf(
+            row(creditedMovie(1, "Older", cast = null).video, "movie", "Drama, Science Fiction"),
+            row(creditedMovie(2, "Newer", cast = null).video, "movie", "science fiction"),
+            row(creditedMovie(3, "Other", cast = null).video, "movie", "Fiction"),
+            row(episode(id = 10, season = 1, episode = 1), "tv", "Science Fiction,Mystery"),
+        )
+        val small = LibraryIndex.build(rows, listOf(device, nas), preferLocalArtwork = false)
+        val keys = UiMappers.genre(small, "Science Fiction").map { it.key }
+        assertEquals(setOf("v:1", "v:2", "s:name:show"), keys.toSet())
+        assertTrue(keys.indexOf("v:2") < keys.indexOf("v:1"))
+        assertEquals(listOf("v:3"), UiMappers.genre(small, "Fiction").map { it.key })
+        assertTrue(UiMappers.genre(small, " ").isEmpty())
+    }
+
+    @Test
     fun hiddenVideosLeaveEveryListButBrowse() {
         val rows = listOf(
             creditedMovie(1, "Hidden Film", cast = "A B"),
@@ -246,7 +255,7 @@ class UiMappersTest {
         assertEquals(listOf(2L), small.videos.map { it.id })
         assertTrue(UiMappers.search(small, "Hidden").results.isEmpty())
         assertEquals(listOf("v:2"), UiMappers.person(small, "A B").map { it.key })
-        assertTrue(small.home.recentlyAdded.none { it.id in hidden })
+        assertTrue(small.home.hero.none { it.playVideoId in hidden })
         // The files are still there: Browse lists them and their pages still open.
         assertEquals(4, small.allVideos.size)
         assertTrue(UiMappers.browseDir(small, DEVICE, "Movies", idle)!!.videos.any { it.id == 1L })
@@ -732,6 +741,11 @@ class UiMappersTest {
         assertEquals(listOf(Crumb("Movies", "")), root.crumbs)
         assertEquals(listOf("Anime" to 1, "Sci-Fi" to 2), root.folders.map { it.name to it.videoCount })
         assertEquals(listOf("Anime", "Sci-Fi"), root.folders.map { it.path })
+        // Each shows the posters of what is in it, one per title.
+        root.folders.forEach { folder ->
+            val inside = index.videos.filter { it.video.sourceId == MOVIES_FOLDER && it.relativeFolder.startsWith(folder.path) }
+            assertEquals(inside.mapNotNull { it.card.artwork.posterUrl }.distinct().take(3), folder.posters.map { it.posterUrl })
+        }
         assertEquals(listOf(EVERYTHING, OPPENHEIMER, PARASITE, RRR), root.videos.map { it.id })
 
         val sciFi = requireNotNull(UiMappers.browseDir(index, MOVIES_FOLDER, "Sci-Fi", idle))
@@ -888,6 +902,26 @@ class UiMappersTest {
         lastPlayedAt = lastPlayedAt,
     )
 
+    /** Preferences › Sources › Folders promises: "Browse still lists them, and nothing is deleted." */
+    @Test
+    fun aFolderTurnedOffIsStillInBrowseAndPlaylists() {
+        val film = video(1, DEVICE, "content://media/1/Film.mkv", kind = VideoKind.MOVIE).copy(folder = "Movies")
+        val clip = video(2, DEVICE, "content://media/2/Clip.mkv").copy(folder = "Private")
+        val small = LibraryIndex.build(listOf(row(film), row(clip)), listOf(device), preferLocalArtwork = false, hiddenFolders = setOf("Private"))
+
+        assertEquals(listOf(1L), small.videos.map { it.id })
+        assertTrue(small.otherVideos.isEmpty())
+        assertTrue(UiMappers.search(small, "Clip").results.isEmpty())
+        assertTrue(small.home.hero.none { it.playVideoId == 2L })
+        assertEquals("not in Preferences' numbers", listOf(1L), small.countedVideos.map { it.id })
+
+        assertEquals(listOf(2L), UiMappers.browseDir(small, DEVICE, "Private", idle)!!.videos.map { it.id })
+        assertEquals(2, UiMappers.sources(small, idle).single().videoCount)
+        assertEquals(listOf(2L, 1L), UiMappers.playlistDetails(small, 7, "Mine", listOf(2L, 1L)).videos.map { it.id })
+        assertNotNull("and it opens", UiMappers.videoDetails(small, 2L))
+        assertTrue("it is not in Hidden Videos", UiMappers.hiddenVideos(small, emptySet()).isEmpty())
+    }
+
     // Extras, new episodes, more sorts
 
     @Test
@@ -900,8 +934,7 @@ class UiMappersTest {
         val ids = UiMappers.library(small, LibraryFilter.ALL, LibrarySort.RECENT).items
             .map { (it as LibraryItemUi.Video).card.id }
         assertEquals("the matched extra is gone, the unmatched one stays", listOf(3L, 1L), ids)
-        assertFalse(2L in small.home.recentlyAdded.map { it.id })
-        assertFalse(2L in small.home.videos.map { it.id })
+        assertFalse(2L in small.otherVideos.map { it.id })
         assertTrue(UiMappers.search(small, "Making").results.isEmpty())
         assertEquals(listOf(2L), requireNotNull(UiMappers.videoDetails(small, 1)).extras.map { it.id })
         assertEquals("named by its file", "Making of", requireNotNull(UiMappers.videoDetails(small, 1)).extras.single().title)

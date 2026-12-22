@@ -1,5 +1,6 @@
 package com.aakash.novafork.ui.phone
 
+import androidx.compose.runtime.SideEffect
 import com.aakash.novafork.ui.common.HomeRow
 import com.aakash.novafork.ui.common.LocalHomeRows
 import com.aakash.novafork.ui.common.HomeSkeleton
@@ -60,7 +61,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -130,7 +130,8 @@ import com.aakash.novafork.ui.model.ScanUi
 import com.aakash.novafork.ui.model.ShowCardUi
 import com.aakash.novafork.ui.model.VideoCardUi
 import com.aakash.novafork.ui.theme.NovaColors
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** Scrolled less than this, the hero counts as on screen. */
 private const val HERO_VISIBLE_SCROLL_PX = 600
@@ -182,6 +183,7 @@ fun PhoneHomeScreen(
 private fun HomeFeed(home: HomeUi, scan: ScanUi, permission: PermissionUi, actions: AppActions) {
     val dims = LocalNovaDimens.current
     val listState = rememberLazyListState()
+    val scrolling = remember(listState) { { listState.isScrollInProgress } }
     OnTabReselect { listState.animateScrollToItem(0) }
     val hasHero = home.hero.isNotEmpty()
     val pagerState = rememberPagerState { home.hero.size }
@@ -212,14 +214,20 @@ private fun HomeFeed(home: HomeUi, scan: ScanUi, permission: PermissionUi, actio
     val keyboard = WindowInsets.isImeVisible
     val canRest = rest != null && previewEnabled && hasHero && atTop && resumed && !rest.blocked &&
         !clipWithSound && !keyboard && (sheets?.open ?: 0) == 0
-    var touches by remember { mutableIntStateOf(0) }
-    LaunchedEffect(canRest, touches) {
+    // Touches are counted here rather than in state: every finger movement would rebuild Home.
+    val touches = remember { Channel<Unit>(Channel.CONFLATED) }
+    LaunchedEffect(canRest) {
         if (!canRest) {
             rest?.resting = false
             return@LaunchedEffect
         }
-        delay(REST_AFTER_MS)
-        rest?.resting = true
+        while (true) {
+            // Each touch starts the wait again; after a rest, the first one does.
+            if (withTimeoutOrNull(REST_AFTER_MS) { touches.receive() } == null) {
+                rest?.resting = true
+                touches.receive()
+            }
+        }
     }
     DisposableEffect(rest) { onDispose { rest?.resting = false } }
     val resting = rest?.resting == true
@@ -232,7 +240,7 @@ private fun HomeFeed(home: HomeUi, scan: ScanUi, permission: PermissionUi, actio
                 awaitPointerEventScope {
                     while (true) {
                         awaitPointerEvent(PointerEventPass.Initial)
-                        touches++
+                        touches.trySend(Unit)
                         rest?.resting = false
                     }
                 }
@@ -261,6 +269,7 @@ private fun HomeFeed(home: HomeUi, scan: ScanUi, permission: PermissionUi, actio
                         actions = actions,
                         // Landscape: the backdrop fills the hero, the title sits on the left.
                         wide = !portrait,
+                        scrolling = scrolling,
                     )
                 }
             } else {
@@ -455,7 +464,9 @@ private fun WatchlistRow(items: List<LibraryItemUi>, actions: AppActions) {
             Box(Modifier.rowEntrance(entrance, index)) {
                 CompositionLocalProvider(LocalCardParallax provides remember(rowState, index) { rowState.parallaxAt(index) }) {
                     when (item) {
-                        is LibraryItemUi.Video -> PhoneWideVideoCard(card = item.card, onClick = { actions.openVideo(item.card.id) })
+                        is LibraryItemUi.Video -> VideoMenuBox(videoId = item.card.id, title = item.card.displayTitle(), actions = actions) { openMenu ->
+                            PhoneWideVideoCard(card = item.card, onClick = { actions.openVideo(item.card.id) }, onLongClick = openMenu)
+                        }
                         is LibraryItemUi.Show -> ShowMenuBox(showKey = item.card.key, actions = actions) { openMenu ->
                             PhoneWideShowCard(show = item.card, onClick = { actions.openShow(item.card.key) }, onLongClick = openMenu)
                         }
@@ -502,6 +513,16 @@ private fun UpNextRow(cards: List<VideoCardUi>, actions: AppActions) {
 private fun LandscapeRow(cards: List<VideoCardUi>, actions: AppActions) {
     val dims = LocalNovaDimens.current
     val rowState = rememberLazyListState()
+    // Keyed rows hold on to the card they show: when a video just played moves to the front, a row
+    // resting at its start stays at the start, so the newest card is the one seen.
+    val first = cards.firstOrNull()?.id ?: -1L
+    val shownFirst = remember { longArrayOf(first) }
+    SideEffect {
+        if (shownFirst[0] != first) {
+            shownFirst[0] = first
+            if (rowState.firstVisibleItemIndex == 0 && rowState.firstVisibleItemScrollOffset == 0) rowState.requestScrollToItem(0)
+        }
+    }
     val entrance = rememberRowEntrance()
     LazyRow(
         state = rowState,
@@ -511,7 +532,7 @@ private fun LandscapeRow(cards: List<VideoCardUi>, actions: AppActions) {
         contentPadding = PaddingValues(horizontal = dims.gutter),
         horizontalArrangement = Arrangement.spacedBy(dims.rowSpacing),
     ) {
-        itemsIndexed(cards) { index, card ->
+        itemsIndexed(cards, key = { _, card -> card.id }) { index, card ->
             Box(Modifier.rowEntrance(entrance, index)) {
                 CompositionLocalProvider(LocalCardParallax provides remember(rowState, index) { rowState.parallaxAt(index) }) {
                     ContinueWatchingCard(card, actions)

@@ -3,6 +3,8 @@ package com.aakash.novafork.player
 import android.content.Context
 import android.util.Log
 import com.aakash.novafork.BuildConfig
+import com.aakash.novafork.data.Settings
+import java.io.File
 import org.videolan.libvlc.LibVLC
 import org.videolan.libvlc.MediaPlayer
 
@@ -52,10 +54,16 @@ object VlcEngine {
         val font: String = "",
         /** 0 none, 2 thin, 4 normal (libVLC's own), 6 thick. */
         val outline: Int = 4,
+        /** Where the person's own font file is, or "". */
+        val fontFolder: String = "",
+        /** Changes with the file, so that another font in its place is read. */
+        val fontStamp: Long = 0,
     ) {
         val options: List<String>
             get() = buildList {
-                if (size != 100) add("--sub-text-scale=$size")
+                // Named in full: in here, plain "size" is the length of the list being built.
+                val scale = this@SubtitleStyle.size
+                if (scale != 100) add("--sub-text-scale=$scale")
                 if (background) {
                     add("--freetype-background-opacity=160")
                     add("--freetype-background-color=0")
@@ -65,7 +73,25 @@ object VlcEngine {
                 if (bold) add("--freetype-bold")
                 if (font.isNotBlank()) add("--freetype-font=$font")
                 if (outline != 4) add("--freetype-outline-thickness=${outline.coerceIn(0, 6)}")
+                if (fontFolder.isNotEmpty()) add("--ssa-fontsdir=$fontFolder")
             }
+
+        companion object {
+            fun of(context: Context, settings: Settings): SubtitleStyle {
+                val folder = OwnSubtitleFont.folder(context, settings)
+                return SubtitleStyle(
+                    settings.subtitleSize,
+                    settings.subtitleBackground,
+                    settings.subtitleMargin,
+                    color = settings.subtitleColor,
+                    bold = settings.subtitleBold,
+                    font = settings.subtitleFont.takeIf { it != OwnSubtitleFont.CHOSEN }.orEmpty(),
+                    outline = settings.subtitleOutline,
+                    fontFolder = folder,
+                    fontStamp = if (folder.isEmpty()) 0 else File(folder, "font").lastModified(),
+                )
+            }
+        }
     }
 
     @Volatile
