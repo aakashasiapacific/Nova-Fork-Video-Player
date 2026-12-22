@@ -88,6 +88,10 @@ fun ArtImage(
                         if (rightSizePosters) rightSized()
                         if (current == frameSource && !useSystem) {
                             if (frameAtMs != null) videoFrameMillis(frameAtMs) else videoFramePercent(0.1)
+                            val frame = "$current@${frameAtMs ?: "10%"}"
+                            savedFrame(frame)
+                            // The same picture in memory whether it came from the video or was kept from before.
+                            memoryCacheKey("frame:$frame")
                         }
                     }
                     .build()

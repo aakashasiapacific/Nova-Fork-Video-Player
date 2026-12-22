@@ -164,7 +164,7 @@ class AppGraph(val app: Application) {
         // Artwork on WebDAV and Plex servers needs that source's login or token, which stored URLs never carry.
         val imageAuth = SourceImageAuthInterceptor(appScope) { library.observeSources() }
         val imageHttp = http.newBuilder().addNetworkInterceptor(imageAuth).build()
-        Network.createImageLoader(app, imageHttp, smb)
+        Network.createImageLoader(app, imageHttp, smb, appScope)
     }
 
     private companion object {
