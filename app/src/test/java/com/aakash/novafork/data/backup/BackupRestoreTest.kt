@@ -581,6 +581,46 @@ class BackupRestoreTest {
         assertEquals(1, b.database.videoFavoriteDao().all().size)
     }
 
+    @Test
+    fun aMediaServersShowIsSavedUnderItsSourceHere() = runBlocking<Unit> {
+        fun jelly(location: String) = SourceEntity(type = SourceType.JELLYFIN, name = "Jelly", location = location, username = "bob")
+        val a = fixture()
+        val oldId = a.database.sourceDao().insert(jelly("http://jelly.local:8096"))
+        a.database.videoFavoriteDao().add(VideoFavoriteEntity("s:server:$oldId:tv:abc", 1_000L))
+        a.database.watchlistDao().add(WatchlistEntity("s:server:$oldId:tv:abc", 2_000L))
+        a.database.watchlistDao().add(WatchlistEntity("s:tv:95396", 3_000L))
+        val backup = manager(a).read(exportText(manager(a), includeSecrets = false).byteInputStream())
+
+        newDeviceSettings()
+        val b = fixture()
+        repeat(3) { b.database.sourceDao().insert(jelly("http://other$it:8096")) }
+        manager(b).restore(backup)
+
+        val newId = requireNotNull(b.database.sourceDao().byLocation("JELLYFIN", "http://jelly.local:8096")).id
+        assertNotEquals(oldId, newId)
+        assertEquals(listOf("s:server:$newId:tv:abc"), b.database.videoFavoriteDao().all().map { it.itemKey })
+        assertEquals(setOf("s:server:$newId:tv:abc", "s:tv:95396"), b.database.watchlistDao().all().map { it.itemKey }.toSet())
+    }
+
+    @Test
+    fun loginsInStreamAddressesAreSecrets() = runBlocking<Unit> {
+        val secret = listOf(
+            "http://tv.example/get.php?username=bob&password=hunter9&type=m3u",
+            "http://tv.example/live/bob/hunter9/12.ts",
+            "http://tv.example:8080/bob/hunter9/12",
+            "https://tv.example/movie/bob/hunter9/12.mkv?x=1",
+        )
+        val open = listOf("https://example.com/live/channel/720p/index.m3u8", "https://example.com/2024/12.mp4", "https://example.com/a?channel=pass")
+        val a = fixture()
+        (secret + open).forEach { a.repository.addStream(null, it) }
+        a.repository.savePlayback(a.videoAt(secret.first()).id, 5_000L, 60_000L)
+
+        val plain = exportText(manager(a), includeSecrets = false)
+        assertFalse("hunter9" in plain)
+        assertEquals(open.toSet(), BackupCodec.decode(plain).sources.map { it.location }.toSet())
+        assertEquals(7, BackupCodec.decode(exportText(manager(a), includeSecrets = true)).sources.size)
+    }
+
     private companion object {
         const val SMB_PASSWORD = "hunter2"
         const val DEVICE_LOCATION = "device"

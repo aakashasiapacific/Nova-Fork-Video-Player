@@ -183,12 +183,16 @@ data class BackupSongState(
 
 /**
  * A watchlist or favorites entry: a movie or video by [video] (its id differs on every device),
- * or a show by its library key [showKey], which is the same everywhere.
+ * or a show by its library key [showKey]. That key is the same everywhere, except a media server's
+ * show ("server:<sourceId>:tv:<id>"): [sourceType] and [sourceLocation] say which source it is on.
  */
 @Serializable
 data class BackupSavedItem(
     val video: BackupVideoRef? = null,
     val showKey: String? = null,
+    /** Only with a media server's [showKey]. Older apps ignore these two. */
+    val sourceType: String? = null,
+    val sourceLocation: String? = null,
     /** Epoch ms; 0 = unknown. */
     val addedAt: Long = 0,
 )
