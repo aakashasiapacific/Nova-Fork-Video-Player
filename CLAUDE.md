@@ -1,6 +1,6 @@
 # CLAUDE.md: Nova Fork
 
-Quick rules for Claude Code and any other agent working on Nova Fork, the owner's (Aakash's) Android video and music player. The detail lives in `docs/`; read the file that matches your task before you start. Last updated 12 Dec 2026 (build 286).
+Quick rules for Claude Code and any other agent working on Nova Fork, the owner's (Aakash's) Android video and music player. The detail lives in `docs/`; read the file that matches your task before you start. Last updated 22 Dec 2026 (build 294).
 
 **Authority:** his newest message in the current chat, then this file, then `docs/decisions.md`, `docs/rejected-ideas.md`, `docs/bug-history.md`, then `docs/REDESIGN-IDEAS.md` and `docs/APPLE-TV-SPEC.md`.
 
@@ -9,7 +9,7 @@ Quick rules for Claude Code and any other agent working on Nova Fork, the owner'
 - `docs/decisions.md`: vision, UI and design rules, features built, build workflow, technical constraints, how he likes to work, open issues and conflicts to check with him.
 - `docs/rejected-ideas.md`: everything he removed, declined by number or deferred, and the "never do again" list. Check it before offering any idea.
 - `docs/bug-history.md`: every bug, its cause and fix, and whether he confirmed it on his phone.
-- `docs/ARCHITECTURE.md`: modules, fixed library list, code contracts. `docs/ROUND-5-PICKS.md`: the 46 features he approved on 22 Dec, with what is built. `docs/IDEAS-ROUND-4.md`: superseded, do not offer from it.
+- `docs/ARCHITECTURE.md`: modules, fixed library list, code contracts. `docs/ROUND-5-PICKS.md`: the 46 features he approved on 22 Dec, all built but one that libVLC can't do. `docs/IDEAS-ROUND-4.md`: superseded, do not offer from it.
 
 ## Quick rules
 

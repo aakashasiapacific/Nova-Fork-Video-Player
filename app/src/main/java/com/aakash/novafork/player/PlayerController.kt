@@ -1748,6 +1748,8 @@ class PlayerController(
 
     override fun stepFrame(forward: Boolean) {
         if (released || !_state.value.seekable) return
+        // A TV jumps by whole seconds.
+        if (tv != null) return showLabel("A TV can't go frame by frame")
         if (mediaPlayer.isPlaying) pause()
         // libVLC 3 has no frame step backwards; a seek of one frame (24 fps) each way does both alike.
         val target = clampPosition(currentPositionMs() + if (forward) FRAME_MS else -FRAME_MS)
