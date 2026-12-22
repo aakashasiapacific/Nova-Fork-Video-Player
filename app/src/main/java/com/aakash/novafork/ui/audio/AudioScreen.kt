@@ -1249,7 +1249,7 @@ private fun AlbumTile(album: Album, ctx: PageContext, modifier: Modifier = Modif
                 leadingIcon = { NovaIcon(R.drawable.ic_shuffle, contentDescription = null) },
                 onClick = {
                     close()
-                    ctx.actions.play(album.songs, 0, true)
+                    ctx.actions.shuffle(album.songs)
                 },
             )
             QueueItems(album.songs, ctx, close)
@@ -1317,7 +1317,7 @@ private fun AlbumTileContent(album: Album, onClick: () -> Unit, onLongClick: () 
 private fun PlayShuffle(songs: List<SongEntity>, actions: AudioActions) {
     Row(Modifier.padding(vertical = 14.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
         GreyPill(R.drawable.ic_play_arrow, "Play", Modifier.weight(1f)) { actions.play(songs, 0, false) }
-        GreyPill(R.drawable.ic_shuffle, "Shuffle", Modifier.weight(1f)) { actions.play(songs, 0, true) }
+        GreyPill(R.drawable.ic_shuffle, "Shuffle", Modifier.weight(1f)) { actions.shuffle(songs) }
     }
 }
 
