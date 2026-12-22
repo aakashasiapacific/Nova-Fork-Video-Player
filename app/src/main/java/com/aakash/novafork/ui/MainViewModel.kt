@@ -30,6 +30,7 @@ import com.aakash.novafork.data.Settings
 import com.aakash.novafork.data.SmbCredentials
 import com.aakash.novafork.data.StoragePermissions
 import com.aakash.novafork.data.TmdbSearchResult
+import com.aakash.novafork.data.setAllWatched
 import com.aakash.novafork.data.backup.AutoBackup
 import com.aakash.novafork.data.backup.BackupFormatException
 import com.aakash.novafork.data.backup.BackupManager
@@ -1016,6 +1017,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app), AppActions {
 
     override fun setWatched(videoId: Long, watched: Boolean) {
         launchSafely("Couldn't update the video") { library.setWatched(videoId, watched) }
+    }
+
+    override fun setWatched(videoIds: List<Long>, watched: Boolean) {
+        launchSafely("Couldn't update the videos") { library.setAllWatched(graph.database, videoIds, watched) }
     }
 
     /** Called by MainActivity once the picked folder's permission is persisted. */

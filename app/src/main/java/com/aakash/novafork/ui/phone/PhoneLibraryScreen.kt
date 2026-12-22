@@ -278,7 +278,7 @@ private fun SelectionBar(picked: VideoSelection, actions: AppActions, onDone: ()
             modifier = Modifier.padding(start = 8.dp),
         )
         IosTextButton(enabled = ids.isNotEmpty(), onClick = {
-            ids.forEach { actions.setWatched(it, true) }
+            actions.setWatched(ids, true)
             onDone()
         }) { Text("Watched") }
         IosTextButton(enabled = ids.isNotEmpty(), onClick = {

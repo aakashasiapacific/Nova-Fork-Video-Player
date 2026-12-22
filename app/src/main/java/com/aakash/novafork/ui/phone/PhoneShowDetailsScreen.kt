@@ -263,7 +263,7 @@ fun PhoneShowDetailsScreen(
                                         text = { Text(if (allWatched) "Mark Season Unwatched" else "Mark Season Watched") },
                                         onClick = {
                                             seasonMenu = false
-                                            season.episodes.forEach { actions.setWatched(it.videoId, !allWatched) }
+                                            actions.setWatched(season.episodes.map { it.videoId }, !allWatched)
                                         },
                                     )
                                 }
@@ -369,7 +369,7 @@ fun PhoneShowDetailsScreen(
                         },
                         onClick = {
                             close()
-                            allEpisodes.forEach { actions.setWatched(it.videoId, !showWatched) }
+                            actions.setWatched(allEpisodes.map { it.videoId }, !showWatched)
                         },
                     )
                     RenameInLibraryMenuItems(

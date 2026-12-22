@@ -285,7 +285,7 @@ internal fun TabletShowDetailsScreen(
                                     text = { Text(if (showWatched) "Mark Show Unwatched" else "Mark Show Watched") },
                                     onClick = {
                                         menuOpen = false
-                                        allEpisodes.forEach { actions.setWatched(it.videoId, !showWatched) }
+                                        actions.setWatched(allEpisodes.map { it.videoId }, !showWatched)
                                     },
                                 )
                                 RenameInLibraryMenuItems(
@@ -312,7 +312,7 @@ internal fun TabletShowDetailsScreen(
                         selected = season.number,
                         onSelect = { selectedSeason = it },
                         modifier = Modifier.padding(top = 8.dp),
-                        onMarkSeason = { watched -> season.episodes.forEach { actions.setWatched(it.videoId, watched) } },
+                        onMarkSeason = { watched -> actions.setWatched(season.episodes.map { it.videoId }, watched) },
                     )
                 }
                 if (season.episodes.isNotEmpty()) {

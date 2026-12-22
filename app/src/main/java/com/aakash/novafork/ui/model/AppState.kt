@@ -455,6 +455,9 @@ interface AppActions {
     fun identifyPick(videoId: Long, result: IdentifyResultUi)
     fun setWatched(videoId: Long, watched: Boolean)
 
+    /** Marks a whole season, show or selection in one go. */
+    fun setWatched(videoIds: List<Long>, watched: Boolean) = videoIds.forEach { setWatched(it, watched) }
+
     /**
      * "Rename in Library": shows [title] for the movie, show or video stored under [key]
      * ([VideoDetailsUi.titleKey]) from now on; null or blank goes back to the original title.
