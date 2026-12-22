@@ -32,15 +32,15 @@ by type. He had not picked them in November; he has now approved them.
 - [x] 20. Year in Review: your top titles and hours. Each video counts once, in the year it was last played: the app stores no other dates. (`25687db`)
 
 ## Network and downloads
-- [ ] 21. Load the start of the next episode early.
-- [ ] 22. Download a whole season.
-- [ ] 23. Pause and resume downloads.
-- [ ] 24. See the space each download uses.
-- [ ] 25. Reconnect to a share when Wi-Fi returns.
-- [ ] 26. Use network sources on Wi-Fi only.
-- [ ] 27. Speed test for a network source.
-- [ ] 28. Reopen recent stream links.
-- [ ] 29. Quality picker for .m3u8 streams.
+- [x] 21. Load the start of the next episode early. (`15928bc`)
+- [x] 22. Download a whole season. (`f2caca6`)
+- [x] 23. Pause and resume downloads. (`0afa3cd`)
+- [x] 24. See the space each download uses. (`4690ff3`)
+- [x] 25. Reconnect to a share when Wi-Fi returns. (`ced723b`)
+- [x] 26. Use network sources on Wi-Fi only. (`5311bdd`)
+- [x] 27. Speed test for a network source. (`99aeb17`)
+- [x] 28. Reopen recent stream links. (`7ab4b8d`)
+- [x] 29. Quality picker for .m3u8 streams. (`9e60ce6`)
 - [ ] 30. Play to DLNA smart TVs.
 - [x] 31. Restore only watch progress from a backup. (`25687db`)
 
