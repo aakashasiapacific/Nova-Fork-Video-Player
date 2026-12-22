@@ -145,6 +145,10 @@ interface WatchlistDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun add(entry: WatchlistEntity)
 
+    /** The saved item goes by another key now; nothing changes when that one is saved already. */
+    @Query("UPDATE OR IGNORE watchlist SET itemKey = :to WHERE itemKey = :from")
+    suspend fun rename(from: String, to: String)
+
     @Query("DELETE FROM watchlist WHERE itemKey = :itemKey")
     suspend fun remove(itemKey: String)
 
@@ -182,6 +186,10 @@ interface VideoFavoriteDao {
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun add(entry: VideoFavoriteEntity)
+
+    /** The saved item goes by another key now; nothing changes when that one is saved already. */
+    @Query("UPDATE OR IGNORE video_favorites SET itemKey = :to WHERE itemKey = :from")
+    suspend fun rename(from: String, to: String)
 
     @Query("DELETE FROM video_favorites WHERE itemKey = :itemKey")
     suspend fun remove(itemKey: String)

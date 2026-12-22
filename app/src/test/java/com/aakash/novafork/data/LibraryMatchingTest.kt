@@ -2,9 +2,6 @@ package com.aakash.novafork.data
 
 import android.app.Application
 import android.content.Context
-import android.net.ConnectivityManager
-import android.net.NetworkCapabilities
-import androidx.test.core.app.ApplicationProvider
 import com.aakash.novafork.core.library.LibraryKeys
 import com.aakash.novafork.data.db.MatchState
 import com.aakash.novafork.data.db.SourceEntity
@@ -23,7 +20,6 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
-import org.robolectric.shadows.ShadowNetworkCapabilities
 
 /**
  * Automatic matching: the repository runs with a live scope, so its background metadata pass
@@ -54,23 +50,6 @@ class LibraryMatchingTest {
         } finally {
             if (::fx.isInitialized) fx.close()
         }
-    }
-
-    private fun connectivityManager(): ConnectivityManager =
-        requireNotNull(ApplicationProvider.getApplicationContext<Context>().getSystemService(ConnectivityManager::class.java))
-
-    /**
-     * Robolectric's default network has no internet capability, and the metadata pass waits for
-     * a validated one. Returns the capabilities now reported for the active network.
-     */
-    private fun setNetwork(validated: Boolean): NetworkCapabilities {
-        val manager = connectivityManager()
-        val network = requireNotNull(manager.activeNetwork)
-        val capabilities = ShadowNetworkCapabilities.newInstance()
-        shadowOf(capabilities).addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
-        if (validated) shadowOf(capabilities).addCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
-        shadowOf(manager).setNetworkCapabilities(network, capabilities)
-        return capabilities
     }
 
     /** The network is validated again, and the system tells the registered callbacks so. */
