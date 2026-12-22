@@ -53,6 +53,14 @@ Status words: **Confirmed** means he said it works on his phone. **Fixed (untest
 | 22 Dec | The next video could start quiet and dark after closing one during the sleep timer's fade | `PlayerController.stop` ended the fade without putting the volume back. Commit `6f9531d` | Fixed (untested) |
 | 22 Dec | After taking earbuds out mid-video, the speaker kept the earbuds' audio delay | The delay per output was only looked up when a video started; now on every resume. Commit `b50bf4a` | Fixed (untested) |
 | 22 Dec | An own font added while a video waited paused didn't show in the next video, and subtitles converted earlier kept the old layout | libVLC learned the font's folder only when it started; it is a per-video option now. Converted copies are renewed. Commit `ca91147` | Fixed (untested) |
+| 22 Dec | Turned down for another app's sound and then paused by it, video or music could play on at 30% volume | Only Android's "focus regained" turned it back up, which doesn't come when Play is pressed by hand. `PlaybackAudio` ends the turning down when the sound is lost. Commit `832a315` | Fixed (untested) |
+| 22 Dec | Music cleared from recents didn't come back paused on the Audio tab when the app was opened again soon after | The kept queue was read only when the app's process starts, and Android usually keeps it running. `MusicPlayer.close` reads it back now. Commit `ec670c0` | Fixed (untested) |
+| 22 Dec | After a long pause or a restart, Next, Previous or a song in Up Next played without a notification, and the music could stop on leaving the app | Only Play started `MusicService` again. Commit `37aa052` | Fixed (untested) |
+| 22 Dec | With repeat on, a damaged file, or a queue whose files are gone, was opened again for ever, also with the screen off | Video and music stop once everything in the queue (three tries at least) ended or failed without playing (`SilentRuns`). Commit `9f66799` | Fixed (untested) |
+| 22 Dec | With background play on, leaving the player after a video had finished kept the notification and the phone awake | The end with nothing to follow didn't clear `playRequested` in `PlayerController`. Commit `899fa1b` | Fixed (untested) |
+| 22 Dec | With a crossfade set, the next song could start at full volume just as the sleep timer faded the music out | The crossfade wasn't held back in the timer's last seconds. Commit `985809a` | Fixed (untested) |
+| 22 Dec | Skipping quickly through songs with Sound Check on left files open, in the end too many | The loudness tag was read after the song was opened; a skip in between never closed it. Commit `ee8c2f7` | Fixed (untested) |
+| 22 Dec | If the app ended during a sleep timer (Android 16), its "Music stops in" note stayed | It now has the timer's own end as its time limit. Commit `3e98ea8` | Fixed (untested) |
 
 **Earlier fixes, 16 Oct to 26 Oct** (from the full read):
 
