@@ -96,12 +96,14 @@ class PrefsSettingsStore(context: Context) : SettingsStore {
             putInt(KEY_SUBTITLE_MARGIN, s.subtitleMargin)
             putBoolean(KEY_HAPTICS, s.haptics)
             putBoolean(KEY_PIP_ON_LEAVE, s.pipOnLeave)
+            putBoolean(KEY_VIDEO_ALONE_ON_TV, s.videoAloneOnTv)
             putBoolean(KEY_REQUIRE_FINGERPRINT, s.requireFingerprint)
             putString(KEY_HERO_STYLE, s.heroStyle.name)
             putString(KEY_LIBRARY_LAYOUT, s.libraryLayout.name)
             putString(KEY_POSTER_COLUMNS, s.posterColumns.name)
             putString(KEY_DETAILS_HEADER_STYLE, s.detailsHeaderStyle.name)
             putString(KEY_SUBTITLE_FONT, s.subtitleFont)
+            putString(KEY_OWN_SUBTITLE_FONT, s.ownSubtitleFont)
             putInt(KEY_SUBTITLE_OUTLINE, s.subtitleOutline)
             putBoolean(KEY_FORCED_SUBTITLES_ONLY, s.forcedSubtitlesOnly)
             putInt(KEY_DEINTERLACE, s.deinterlace)
@@ -186,6 +188,8 @@ class PrefsSettingsStore(context: Context) : SettingsStore {
         const val KEY_POSTER_COLUMNS = "poster_columns"
         const val KEY_DETAILS_HEADER_STYLE = "details_header_style"
         const val KEY_SUBTITLE_FONT = "subtitle_font"
+        const val KEY_VIDEO_ALONE_ON_TV = "video_alone_on_tv"
+        const val KEY_OWN_SUBTITLE_FONT = "own_subtitle_font"
         const val KEY_SUBTITLE_OUTLINE = "subtitle_outline"
         const val KEY_FORCED_SUBTITLES_ONLY = "forced_subtitles_only"
         const val KEY_DEINTERLACE = "deinterlace"
@@ -265,6 +269,7 @@ class PrefsSettingsStore(context: Context) : SettingsStore {
             KEY_POSTER_COLUMNS to SettingType.STRING,
             KEY_DETAILS_HEADER_STYLE to SettingType.STRING,
             KEY_SUBTITLE_FONT to SettingType.STRING,
+            KEY_VIDEO_ALONE_ON_TV to SettingType.BOOLEAN,
             KEY_SUBTITLE_OUTLINE to SettingType.INT,
             KEY_FORCED_SUBTITLES_ONLY to SettingType.BOOLEAN,
             KEY_DEINTERLACE to SettingType.INT,
@@ -356,12 +361,14 @@ class PrefsSettingsStore(context: Context) : SettingsStore {
                 subtitleMargin = prefs.int(KEY_SUBTITLE_MARGIN, defaults.subtitleMargin).coerceIn(0, 300),
                 haptics = prefs.boolean(KEY_HAPTICS, defaults.haptics),
                 pipOnLeave = prefs.boolean(KEY_PIP_ON_LEAVE, defaults.pipOnLeave),
+                videoAloneOnTv = prefs.boolean(KEY_VIDEO_ALONE_ON_TV, defaults.videoAloneOnTv),
                 requireFingerprint = prefs.boolean(KEY_REQUIRE_FINGERPRINT, defaults.requireFingerprint),
                 heroStyle = enumOrDefault(prefs.string(KEY_HERO_STYLE), defaults.heroStyle),
                 libraryLayout = enumOrDefault(prefs.string(KEY_LIBRARY_LAYOUT), defaults.libraryLayout),
                 posterColumns = enumOrDefault(prefs.string(KEY_POSTER_COLUMNS), defaults.posterColumns),
                 detailsHeaderStyle = enumOrDefault(prefs.string(KEY_DETAILS_HEADER_STYLE), defaults.detailsHeaderStyle),
                 subtitleFont = prefs.string(KEY_SUBTITLE_FONT) ?: defaults.subtitleFont,
+                ownSubtitleFont = prefs.string(KEY_OWN_SUBTITLE_FONT) ?: defaults.ownSubtitleFont,
                 subtitleOutline = prefs.int(KEY_SUBTITLE_OUTLINE, defaults.subtitleOutline).coerceIn(0, 6),
                 forcedSubtitlesOnly = prefs.boolean(KEY_FORCED_SUBTITLES_ONLY, defaults.forcedSubtitlesOnly),
                 deinterlace = prefs.int(KEY_DEINTERLACE, defaults.deinterlace).coerceIn(-1, 1),

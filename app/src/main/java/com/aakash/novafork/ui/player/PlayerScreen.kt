@@ -87,6 +87,8 @@ fun PlayerScreen(
     position: (() -> Long)? = null,
     /** Told how far (px) the bar under the picture reaches up while it shows, 0 when it is gone, as it moves. */
     onControlsHeight: (Float) -> Unit = {},
+    /** The TV or monitor on a cable the video plays on; this screen is its remote then. */
+    secondScreen: String? = null,
     surface: @Composable () -> Unit,
 ) {
     // How far the video has been pulled down to close the player (iOS), px.
@@ -132,6 +134,15 @@ fun PlayerScreen(
                 title = state.title,
                 compact = state.inPictureInPicture,
                 modifier = Modifier.fillMaxSize(),
+            )
+        }
+        if (secondScreen != null && castingTo == null) {
+            CastingPlaceholder(
+                deviceName = secondScreen,
+                title = state.title,
+                compact = state.inPictureInPicture,
+                modifier = Modifier.fillMaxSize(),
+                byCable = true,
             )
         }
         if (state.inPictureInPicture) {
