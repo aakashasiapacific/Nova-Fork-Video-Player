@@ -12,6 +12,7 @@ import com.aakash.novafork.data.Settings
 import com.aakash.novafork.data.db.SongEntity
 import com.aakash.novafork.data.music.MusicLibrary
 import com.aakash.novafork.data.music.MusicRepository
+import com.aakash.novafork.data.music.OnlineLyrics
 import com.aakash.novafork.data.music.SimilarSongs
 import com.aakash.novafork.player.AudioEffects
 import com.aakash.novafork.player.OpenedMedia
@@ -261,9 +262,14 @@ class MusicPlayer(
             repeat = repeat,
             restored = true,
         ).withQueue()
+        loadLyrics(song)
+    }
+
+    /** [song]'s own .lrc lyrics, else LRCLIB's when that setting is on; shown if it is still the song by then. */
+    private fun loadLyrics(song: SongEntity) {
+        lyricsJob?.cancel()
         lyricsJob = scope.launch {
-            val lyrics = music.lyrics(song)
-                ?: if (settings().onlineLyrics) com.aakash.novafork.data.music.OnlineLyrics.lyrics(appContext, song) else null
+            val lyrics = music.lyrics(song) ?: if (settings().onlineLyrics) OnlineLyrics.lyrics(appContext, song) else null
             if (_state.value.nowPlaying?.songId == song.id) _state.update { it.copy(lyrics = lyrics) }
         }
     }
@@ -591,10 +597,7 @@ class MusicPlayer(
             }
             // The bars follow this song's own rhythm, read from its file in the background.
             SongPulses.prepare(appContext, scope, song.id, song.uri)
-            lyricsJob = scope.launch {
-                val lyrics = music.lyrics(song)
-                if (_state.value.nowPlaying?.songId == song.id) _state.update { it.copy(lyrics = lyrics) }
-            }
+            loadLyrics(song)
             // Opened ahead while the song before played, when it was this one: no gap.
             val opened = takePreloaded(song.id) ?: open(song.uri)
             if (opened == null) {
@@ -1018,11 +1021,7 @@ class MusicPlayer(
             ).withQueue()
         }
         SongPulses.prepare(appContext, scope, song.id, song.uri)
-        lyricsJob = scope.launch {
-            val lyrics = music.lyrics(song)
-                ?: if (settings().onlineLyrics) com.aakash.novafork.data.music.OnlineLyrics.lyrics(appContext, song) else null
-            if (_state.value.nowPlaying?.songId == song.id) _state.update { it.copy(lyrics = lyrics) }
-        }
+        loadLyrics(song)
         saveResume()
         // It ended or failed while it faded in, before anyone listened: act on it now, once
         // (listening afresh drops the same news if it is still on its way).
