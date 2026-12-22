@@ -11,7 +11,10 @@ import com.aakash.novafork.sources.RemoteRead
 import java.io.ByteArrayInputStream
 import java.io.IOException
 import java.net.InetAddress
+import java.net.Socket
+import java.net.SocketException
 import java.util.concurrent.TimeUnit
+import javax.net.SocketFactory
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -64,7 +67,7 @@ class DlnaTest {
 
     private fun CoroutineScope.player(events: Events): TvPlayer {
         val device = checkNotNull(DlnaDevice.parse(tv.description, tv.location))
-        return TvPlayer(device, DlnaControl(client, device), server, this, this, events) { TimeUnit.NANOSECONDS.toMillis(System.nanoTime()) }
+        return TvPlayer(device, DlnaControl(client, device), server, this, this, events, now = { TimeUnit.NANOSECONDS.toMillis(System.nanoTime()) })
     }
 
     private suspend fun until(condition: () -> Boolean) = withTimeout(15_000) { while (!condition()) delay(20) }
@@ -174,6 +177,42 @@ class DlnaTest {
         player.pause()
         until { tv.state == "PAUSED_PLAYBACK" }
         assertTrue(events.seen.toString(), "playing" !in events.seen)
+        player.unload()
+    }
+
+    /** The Wi-Fi went and came back: sockets made for the old one never work again. */
+    @Test
+    fun tryAgainWorksAfterTheWifiCameBack() = runBlocking {
+        val device = checkNotNull(DlnaDevice.parse(tv.description, tv.location))
+        val gone = client.newBuilder().socketFactory(object : SocketFactory() {
+            private fun fail(): Nothing = throw SocketException("Binding socket to network failed: ENONET")
+            override fun createSocket(): Socket = fail()
+            override fun createSocket(host: String?, port: Int): Socket = fail()
+            override fun createSocket(host: String?, port: Int, localHost: InetAddress?, localPort: Int): Socket = fail()
+            override fun createSocket(host: InetAddress?, port: Int): Socket = fail()
+            override fun createSocket(host: InetAddress?, port: Int, local: InetAddress?, localPort: Int): Socket = fail()
+        }).build()
+        var back = false
+        val old = LocalVideoServer(home)
+        val events = Events()
+        val player = TvPlayer(device, DlnaControl(gone, device), old, this, this, events, { TimeUnit.NANOSECONDS.toMillis(System.nanoTime()) }) {
+            if (back) DlnaControl(client, device) to server else null
+        }
+        player.load(content, "Film", "mkv")
+        player.play()
+        until { events.seen.isNotEmpty() }
+        assertTrue(events.seen.single(), "doesn't answer" in events.seen.single())
+        back = true
+        player.load(content, "Film", "mkv")
+        player.play()
+        until { player.isPlaying }
+        assertArrayEquals(film, tv.fetched)
+        try {
+            old.serve(content, "mkv")
+            fail("the old server still listens")
+        } catch (e: IOException) {
+            // Closed.
+        }
         player.unload()
     }
 

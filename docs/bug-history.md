@@ -45,6 +45,7 @@ Status words: **Confirmed** means he said it works on his phone. **Fixed (untest
 | 22 Dec | On Android 8 the list of unfinished downloads went into Android's own backup; on another phone it could point at someone else's video there and write into it | `downloads.json` was left out of the backup for Android 9 and later only | Fixed (untested): not confirmed on his phone |
 | 22 Dec | With Wi-Fi Only on, opening a channel list (.m3u) still fetched it over mobile data | The list has its own download, which never asked the rule (`MainViewModel.loadChannels`) | Fixed (untested): not confirmed on his phone |
 | 22 Dec | A saved stream link sent to a DLNA TV failed with "Videos from FTP, SFTP and NFS can't be sent to a TV", though the same link typed in worked | Saved links have a source of their own, which was taken for one the app can't read (`TvContent`) | Fixed (untested): not confirmed on his phone |
+| 22 Dec | After the Wi-Fi dropped during a cast to a DLNA TV, Try Again failed every time until the cast was stopped and started anew | The commands and the phone's video server stayed tied to the old Wi-Fi connection. Opening on the TV now takes the present one (`TvPlayer.load`) | Fixed (untested): not confirmed on his phone |
 
 **Earlier fixes, 16 Oct to 26 Oct** (from the full read):
 

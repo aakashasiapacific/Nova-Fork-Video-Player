@@ -2142,9 +2142,19 @@ class PlayerController(
 
     /** Null when the phone is on no Wi-Fi. Its server listens from the first video until the cast ends. */
     private fun newTv(device: DlnaDevice): TvPlayer? {
-        val lan = LanNetwork.find(appContext) ?: return null
-        val control = DlnaControl(lan.client(graph.http), device)
-        return TvPlayer(device, control, LocalVideoServer(lan.address), scope, graph.appScope, tvHost, SystemClock::elapsedRealtime)
+        var lan = LanNetwork.find(appContext) ?: return null
+        fun connect() = DlnaControl(lan.client(graph.http), device) to LocalVideoServer(lan.address)
+        val (control, server) = connect()
+        return TvPlayer(device, control, server, scope, graph.appScope, tvHost, SystemClock::elapsedRealtime) {
+            // Sockets are bound to the Wi-Fi as it was: none works after it went, even with the same address.
+            val current = LanNetwork.find(appContext)
+            if (current == null || current == lan) {
+                null
+            } else {
+                lan = current
+                connect()
+            }
+        }
     }
 
     private fun onPlayerEvent(event: MediaPlayer.Event) {

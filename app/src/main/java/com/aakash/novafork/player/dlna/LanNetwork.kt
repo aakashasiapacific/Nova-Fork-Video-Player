@@ -10,7 +10,7 @@ import java.net.InetAddress
 import okhttp3.OkHttpClient
 
 /** The Wi-Fi (or cable) this phone is on, also when mobile data or a VPN is what Android prefers. */
-internal class LanNetwork(val address: InetAddress, private val network: Network?) {
+internal data class LanNetwork(val address: InetAddress, private val network: Network?) {
     fun bind(socket: DatagramSocket) {
         network?.bindSocket(socket)
     }
