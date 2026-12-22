@@ -25,9 +25,13 @@ import java.util.Locale
 object NameParser {
     /** File names that say nothing about the movie: the folder names it instead. */
     private val GENERIC_FILE = Regex(
-        "^(?:movie|video|film|main|feature|title(?: ?t?\\d{1,3})?|vts \\d{2} \\d|\\d{5})$",
+        "^(?:(?:full )?movie|video|film|main|feature|\\d{3,4}[pi]|title(?: ?t?\\d{1,3})?|vts \\d{2} \\d|\\d{5})$",
         RegexOption.IGNORE_CASE,
     )
+
+    /** "the-matrix-1999-1080p", "grp-inception-1080p": one run of words without a space or dot. */
+    private val HYPHENATED = Regex("^[^\\s._]+-[^\\s._]+$")
+    private val HYPHENATED_YEAR = Regex("^(?=.*\\p{L}.*-(?:19|20)\\d{2}-)(?=.*-\\d{3,4}p(?:-|$)).*$", RegexOption.IGNORE_CASE)
 
     /** An unknown extension still looks like one ("ogm", "rmvb"), but not like "E05" or "x264". */
     private val EXTENSION_LIKE = Regex("^[A-Za-z][A-Za-z0-9]{1,3}$")
@@ -52,7 +56,7 @@ object NameParser {
      */
     fun parse(fileName: String, parentFolders: List<String> = emptyList()): ParsedName {
         val name = fileName.trim().substringAfterLast('/')
-        val base = stripExtension(name).trim()
+        val base = stripExtension(name).trim().let { if (HYPHENATED.matches(it) && HYPHENATED_YEAR.matches(it)) it.replace('-', ' ') else it }
         val fallbackTitle = base.ifBlank { name }.ifBlank { "Video" }
         val resolution = ReleaseTokens.resolution(base)
         if (CameraNames.matches(base)) {
@@ -126,18 +130,28 @@ object NameParser {
         var year = info.year
         var folderJunk = false
         if (year != null) title = title.replaceFirst(COLLECTION_NUMBER, "")
+        var yearFirst = info.yearFirst
         val folder = FolderNames.movieFolder(parentFolders)
         val folderTitle = folder?.title
         if (folder != null && folderTitle != null) {
-            val generic = !title.hasText() || GENERIC_FILE.matches(title)
+            // A scene group's own short name ("sparks-inception-1080p") in a folder that says it all.
+            val shortName = year == null && folder.year != null && folder.hasJunk && HYPHENATED.matches(prepared.text) &&
+                prepared.text.none { it.isUpperCase() }
+            val generic = !title.hasText() || GENERIC_FILE.matches(title) || shortName
             if (generic || sameTitle(title, folderTitle)) {
-                if (generic) title = folderTitle
+                if (generic) {
+                    title = folderTitle
+                    yearFirst = folder.yearFirst
+                }
                 if (year == null) year = folder.year
                 folderJunk = folder.hasJunk
             }
         }
         val isMovie = year != null || info.hasJunk || prepared.bracketJunk || folderJunk ||
             parentFolders.any(FolderNames::isMovieFolder)
+        // "1999 - The Matrix", once something else says it is a film: "2019 - Christmas" may be anyone's.
+        val named = yearFirst
+        if (isMovie && year == null && named != null) return ParsedName(ParsedKind.MOVIE, title = named.title, year = named.year)
         return ParsedName(kind = if (isMovie) ParsedKind.MOVIE else ParsedKind.UNKNOWN, title = title, year = year)
     }
 
