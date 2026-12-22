@@ -171,7 +171,8 @@ class MusicPlayer(
                 if (!player.isPlaying) return
                 pausedByFocusLoss = transient
                 if (!transient) _state.update { it.copy(playRequested = false) }
-                player.pause()
+                // With a crossfade under way the song coming in goes too, or it would play on alone.
+                silence()
             }
 
             override fun onFocusRegained() {
@@ -314,16 +315,26 @@ class MusicPlayer(
         pausedByFocusLoss = false
         audio.requestFocus()
         audio.registerNoisyReceiver()
+        player.volume = songVolume
         player.play()
     }
 
     fun pause() {
         pausedByFocusLoss = false
-        // A crossfade under way is dropped: the song playing now plays on alone when resumed.
-        cancelCrossfade()
         _state.update { it.copy(playRequested = false) }
-        mediaPlayer?.pause()
+        silence()
         saveResume()
+    }
+
+    /**
+     * Pauses the sound. A crossfade under way is dropped: the song playing now plays on alone when
+     * resumed. A volume turned down by a fade comes back only once libVLC says it has paused, so the
+     * end of the sleep timer's fade is never followed by a blip at full volume.
+     */
+    private fun silence() {
+        dropIncoming()
+        val player = mediaPlayer ?: return
+        if (player.isPlaying) player.pause() else player.volume = songVolume
     }
 
     fun togglePlay() {
@@ -369,7 +380,6 @@ class MusicPlayer(
             }
         }
         pause()
-        mediaPlayer?.volume = songVolume
         _state.update { it.copy(sleep = null) }
     }
 
@@ -640,7 +650,10 @@ class MusicPlayer(
                     pendingSeekMs = 0L
                 }
             }
-            MediaPlayer.Event.Paused, MediaPlayer.Event.Stopped -> _state.update { it.copy(isPlaying = false) }
+            MediaPlayer.Event.Paused, MediaPlayer.Event.Stopped -> {
+                _state.update { it.copy(isPlaying = false) }
+                mediaPlayer?.volume = songVolume
+            }
             MediaPlayer.Event.Buffering -> {
                 val buffering = event.buffering < 100f
                 if (buffering != _state.value.isBuffering) _state.update { it.copy(isBuffering = buffering) }
@@ -983,6 +996,11 @@ class MusicPlayer(
 
     /** Stops a crossfade: the song coming in is let go and the playing one is back at full volume. */
     private fun cancelCrossfade() {
+        dropIncoming()
+        mediaPlayer?.volume = songVolume
+    }
+
+    private fun dropIncoming() {
         crossfadeJob?.cancel()
         crossfadeJob = null
         incoming?.let { coming ->
@@ -991,7 +1009,6 @@ class MusicPlayer(
             coming.descriptor.closeQuietly()
         }
         incoming = null
-        mediaPlayer?.volume = songVolume
     }
 
     /** The volume (percent) [song]'s loudness tag asks for with Sound Check on; 100 otherwise. */
