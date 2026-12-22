@@ -428,6 +428,8 @@ class PlayerController(
     /** The sleep timer counting down, then fading the video out; see [setSleepTimer]. */
     private var sleepJob: Job? = null
 
+    private val silentRuns = SilentRuns()
+
     /** The sleep timer waits for the end of the video playing ("End of Video"). */
     private var sleepAtEnd = false
 
@@ -787,6 +789,7 @@ class PlayerController(
         _playRequested.value = true
         session++
         resetSession()
+        silentRuns.onStart()
         carried = carry
         if (carry != null) {
             pickedSubtitles += carry.pickedSubtitles
@@ -2393,6 +2396,11 @@ class PlayerController(
         val repeat = _state.value.repeatMode
         upNextJob?.cancel()
         _state.update { it.copy(upNext = null) }
+        if (repeat != RepeatMode.OFF && silentRuns.giveUp(queue.size)) {
+            PlayerDiagnostics.record("repeat: ended again without playing, stopped")
+            endHere()
+            return
+        }
         if (repeat == RepeatMode.ONE || (repeat == RepeatMode.ALL && !usesQueue)) {
             _playRequested.value = true
             restartFromEnd(startAtMs = 0)
@@ -2451,6 +2459,8 @@ class PlayerController(
      * the controls up and Replay in the middle. Playing in the background, it closes instead.
      */
     private fun endHere() {
+        // Nothing is to play any more: leaving now must not go on in the background, awake.
+        _playRequested.value = false
         if (inBackground) finishPlayback() else _state.update { it.copy(finished = true) }
     }
 
@@ -2594,6 +2604,7 @@ class PlayerController(
         if (seekTracker.onTime(timeMs, now)) PlayerDiagnostics.record("seek landed at ${formatPosition(timeMs)}")
         // Still the old place: the position stays at the target.
         if (seekTracker.pending) return
+        if (timeMs > 0L) silentRuns.onPlayed()
         if (now - lastPositionUpdate < POSITION_UPDATE_INTERVAL_MS) return
         lastPositionUpdate = now
         _position.value = timeMs

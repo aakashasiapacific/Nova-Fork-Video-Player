@@ -20,6 +20,7 @@ class PlaybackAudioTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val system: ShadowAudioManager = shadowOf(context.getSystemService(AudioManager::class.java))
     private val lost = ArrayList<Boolean>()
+    private var ducked = false
     private val audio = PlaybackAudio(
         context,
         object : PlaybackAudio.Listener {
@@ -28,7 +29,10 @@ class PlaybackAudioTest {
             }
 
             override fun onFocusRegained() = Unit
-            override fun onDuck(ducked: Boolean) = Unit
+            override fun onDuck(ducked: Boolean) {
+                this@PlaybackAudioTest.ducked = ducked
+            }
+
             override fun onBecomingNoisy() = Unit
         },
     )
@@ -49,6 +53,19 @@ class PlaybackAudioTest {
         audio.requestFocus()
         system.setNextFocusRequestResponse(AudioManager.AUDIOFOCUS_REQUEST_GRANTED)
         assertEquals("asked again", true, first !== lastRequest())
+    }
+
+    @Test
+    fun aLossAfterTurningDownLeavesTheVolumeFull() {
+        for (loss in listOf(AudioManager.AUDIOFOCUS_LOSS, AudioManager.AUDIOFOCUS_LOSS_TRANSIENT)) {
+            audio.requestFocus()
+            val request = lastRequest()
+            request.listener.onAudioFocusChange(AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK)
+            assertEquals(true, ducked)
+            request.listener.onAudioFocusChange(loss)
+            // Played again by hand, nobody else would turn it back up.
+            assertEquals(false, ducked)
+        }
     }
 
     @Test

@@ -263,6 +263,8 @@ class MusicService : Service() {
             .setVisibility(Notification.VISIBILITY_PUBLIC)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
+            // Gone by itself should the app end before the timer does; posted again each minute till then.
+            .setTimeoutAfter(leftMs + SLEEP_FADE_SLACK_MS)
             // The time left counts down by itself between updates.
             .setWhen(System.currentTimeMillis() + leftMs)
             .setShowWhen(true)
@@ -408,6 +410,7 @@ class MusicService : Service() {
 
         /** The sleep timer's progress bar's length, in steps. */
         private const val SLEEP_PROGRESS_STEPS = 1_000
+        private const val SLEEP_FADE_SLACK_MS = 5_000L
         private const val DEFAULT_TITLE = "Nova Fork"
 
         /** How long paused music keeps the service in the foreground. */

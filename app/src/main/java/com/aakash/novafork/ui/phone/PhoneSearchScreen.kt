@@ -1,8 +1,10 @@
 package com.aakash.novafork.ui.phone
 
 import android.app.Activity
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.speech.RecognizerIntent
+import android.util.Log
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -137,7 +139,14 @@ fun PhoneSearchScreen(
     // Asked of the system once a visit: it is a call to another process.
     val hasSpeech = remember(context) { speechIntent.resolveActivity(context.packageManager) != null }
     val voice: (() -> Unit)? = if (hasSpeech) {
-        { speech.launch(speechIntent) }
+        {
+            try {
+                speech.launch(speechIntent)
+            } catch (e: ActivityNotFoundException) {
+                // Switched off since this page was opened.
+                Log.w("PhoneSearchScreen", "No speech recogniser any more", e)
+            }
+        }
     } else {
         null
     }

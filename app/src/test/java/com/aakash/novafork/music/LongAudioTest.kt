@@ -14,6 +14,12 @@ class LongAudioTest {
     }
 
     @Test
+    fun theSleepTimerFadesInItsLastSeconds() {
+        val timer = SleepTimer.At(endsAt = 60_000, minutes = 1)
+        assertEquals(listOf(false, false, true, true), listOf(0L, 53_000L, 54_000L, 60_100L).map(timer::isFading))
+    }
+
+    @Test
     fun onlyLongAudioPicksUpAndNotAtItsEnd() {
         assertEquals(900_000L, LongAudio.resumeAt(900_000, hour))
         assertEquals("finished", 0L, LongAudio.resumeAt(hour - 10_000, hour))
