@@ -40,7 +40,11 @@ separate phone and tablet UIs. This file is for a new Claude session picking the
 
 ## Building and testing
 
-- **The app can't be built in the cloud container.** The Android SDK and Google Maven are blocked.
+- **Local builds work (since 22 December 2026).** Install the command-line tools from dl.google.com with
+  `platforms;android-36` and `build-tools;35.0.0`, set `ANDROID_HOME`, and point Maven Central at Google's
+  mirror in `~/.gradle/init.d/` (Central itself often answers 429). Then `gradle :app:compileDebugKotlin` and
+  `gradle :app:testDebugUnitTest --tests '*PhoneScreensTest'`; screenshots land in `app/build/screens`.
+- **If the local setup is not available:** the Android SDK and Google Maven used to be blocked here.
   GitHub Actions (`.github/workflows/build.yml`) is the only real build.
   - The **build** job runs `:core:test assembleRelease` and publishes the APKs to the `apk` branch
     (fixed `NovaFork-latest-<abi>.apk` names). On failure it pushes the logs to the `ci-logs` branch.

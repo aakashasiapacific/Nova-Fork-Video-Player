@@ -1,5 +1,8 @@
 # Round 4 ideas (offered 1 December 2026, not yet picked)
 
+> **Superseded on 22 December 2026.** This list wrongly included ideas he had already declined. The cleaned
+> list and his picks are in `docs/ROUND-5-PICKS.md`; do not offer anything from here again.
+
 The owner has not chosen from these yet; ask for the numbers before building more. On the night of
 1 December the owner asked for a sensible batch to be built: those are marked **(built)**. Items marked
 **(already in the app)** turned out to exist before this list.
