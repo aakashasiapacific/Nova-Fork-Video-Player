@@ -38,7 +38,7 @@ import com.aakash.novafork.ui.model.SubtitleResultUi
 import com.aakash.novafork.ui.model.SubtitleSearchUi
 import java.text.NumberFormat
 
-internal const val SUBTITLE_SEARCH_TITLE = "Download subtitles"
+internal const val SUBTITLE_SEARCH_TITLE = "Download Subtitles"
 
 /** "Download subtitles…" under the subtitle tracks (phone sheet and tablet panel). */
 @Composable

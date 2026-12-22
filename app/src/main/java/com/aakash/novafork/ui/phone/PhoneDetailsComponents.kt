@@ -720,28 +720,61 @@ internal fun OverviewBlock(
                         onClick = { expanded = !expanded },
                     ),
             ) {
-                Text(
-                    text = overview,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = if (expanded) Int.MAX_VALUE else collapsedLines,
-                    overflow = TextOverflow.Ellipsis,
-                    onTextLayout = { result -> if (!expanded) overflows = result.hasVisualOverflow },
-                )
-                if (canToggle) {
+                val cut = !expanded && overflows
+                Box {
                     Text(
-                        // Apple TV's caps "MORE" after a cut-off synopsis, in the Video tab's blue.
-                        text = if (expanded) "LESS" else "MORE",
-                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold, letterSpacing = 0.4.sp),
-                        color = com.aakash.novafork.ui.theme.NovaColors.IosBlue,
-                        modifier = Modifier.padding(vertical = 6.dp),
+                        text = overview,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = if (expanded) Int.MAX_VALUE else collapsedLines,
+                        overflow = TextOverflow.Clip,
+                        onTextLayout = { result -> if (!expanded) overflows = result.hasVisualOverflow },
+                        // Cut off, the last line fades away before MORE instead of ending in "…".
+                        modifier = if (cut) Modifier.fillMaxWidth().fadeBeforeMore(collapsedLines) else Modifier.fillMaxWidth(),
                     )
+                    // Apple TV's caps MORE, at the end of the synopsis's last line, in the Video tab's blue.
+                    if (cut) OverviewToggle("MORE", Modifier.align(Alignment.BottomEnd))
                 }
+                if (expanded && canToggle) OverviewToggle("LESS", Modifier.padding(vertical = 6.dp))
             }
         }
     }
 }
 
+
+@Composable
+private fun OverviewToggle(label: String, modifier: Modifier = Modifier) {
+    Text(
+        text = label,
+        style = MaterialTheme.typography.labelMedium.copy(
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 0.4.sp,
+            // The synopsis's own line height, so MORE stands on its last line.
+            lineHeight = MaterialTheme.typography.bodyMedium.lineHeight,
+        ),
+        color = com.aakash.novafork.ui.theme.NovaColors.IosBlue,
+        modifier = modifier,
+    )
+}
+
+/** Clears the end of the last of [lines] lines, fading into it, to leave room for MORE. */
+private fun Modifier.fadeBeforeMore(lines: Int): Modifier = this
+    .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+    .drawWithContent {
+        drawContent()
+        val line = size.height / lines.coerceAtLeast(1)
+        val top = Offset(0f, size.height - line)
+        drawRect(
+            brush = Brush.horizontalGradient(
+                listOf(Color.Transparent, Color.Black),
+                startX = size.width - 120.dp.toPx(),
+                endX = size.width - 48.dp.toPx(),
+            ),
+            topLeft = top,
+            size = Size(size.width, line),
+            blendMode = BlendMode.DstOut,
+        )
+    }
 
 /** A slow zoom in and back out over half a minute (Ken Burns), on a picture clipped to its box. */
 @Composable

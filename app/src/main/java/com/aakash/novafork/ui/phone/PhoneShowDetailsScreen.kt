@@ -67,6 +67,7 @@ import com.aakash.novafork.ui.common.NovaIcon
 import com.aakash.novafork.ui.common.NovaMenuItem
 import com.aakash.novafork.ui.common.EpisodeView
 import com.aakash.novafork.ui.common.SectionHeader
+import com.aakash.novafork.ui.common.resumeLine
 import com.aakash.novafork.ui.common.VideoMenuBox
 import com.aakash.novafork.ui.common.metaLine
 import com.aakash.novafork.ui.model.AppActions
@@ -144,7 +145,8 @@ fun PhoneShowDetailsScreen(
                         enabled = nextUp != null,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(52.dp),
+                            .height(52.dp)
+                            .resumeLine(nextUp?.progress),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = rememberPlayColor(details.artwork, MaterialTheme.colorScheme.primary),
                             contentColor = Color.White,
@@ -279,7 +281,7 @@ fun PhoneShowDetailsScreen(
                         Spacer(Modifier.height(12.dp))
                         SeasonPosterRow(seasons, selected = season?.number, gutter = dims.gutter) { selectedSeason = it }
                     }
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(16.dp))
                 }
             }
             if (episodes.isEmpty()) {

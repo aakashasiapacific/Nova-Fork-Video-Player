@@ -82,8 +82,10 @@ internal fun PlayerSeekBar(
     stacked: Boolean = false,
 ) {
     val duration = state.durationMs
-    val live = duration <= 0L
-    val enabled = state.seekable && !live
+    // No length yet: a live stream once it plays, but only a video still opening (or failed) before that.
+    val unknown = duration <= 0L
+    val live = unknown && state.isPlaying && !state.isBuffering && state.error == null
+    val enabled = state.seekable && !unknown
 
     var dragFraction by remember { mutableStateOf<Float?>(null) }
     // After a commit the thumb stays at the target until playback gets there, instead of jumping back.
@@ -112,13 +114,13 @@ internal fun PlayerSeekBar(
     val dragging = dragFraction
     val pending = pendingSeekMs
     val shownMs = when {
-        live -> state.positionMs
+        unknown -> state.positionMs
         dragging != null -> (dragging * duration).toLong()
         else -> (state.feedback as? GestureFeedback.Seek)?.targetMs
             ?: pending?.takeIf { abs(it - state.positionMs) > 1_000 }
             ?: state.positionMs
     }.coerceAtLeast(0L)
-    val fraction = if (live) 0f else (shownMs.toFloat() / duration).coerceIn(0f, 1f)
+    val fraction = if (unknown) 0f else (shownMs.toFloat() / duration).coerceIn(0f, 1f)
 
     val labelStyle = (if (large) MaterialTheme.typography.labelLarge else MaterialTheme.typography.labelMedium)
         .merge(TextStyle(fontFeatureSettings = "tnum"))
@@ -132,8 +134,10 @@ internal fun PlayerSeekBar(
             text = Formats.clock(shownMs),
             style = labelStyle,
             rolling = rolling,
-            alignment = if (stacked) Alignment.CenterStart else Alignment.Center,
-            modifier = if (stacked) Modifier else Modifier.widthIn(min = labelWidth),
+            // From the title's edge, however short the time is.
+            alignment = Alignment.CenterStart,
+            // 4dp in, under the title's first letter (the end time carries the same for its tap).
+            modifier = if (stacked) Modifier else Modifier.widthIn(min = labelWidth).padding(start = 4.dp),
         )
     }
     val end: @Composable () -> Unit = {
@@ -141,10 +145,14 @@ internal fun PlayerSeekBar(
             LiveBadge(large = large, modifier = Modifier.widthIn(min = labelWidth))
         } else {
             TimeLabel(
-                text = if (showRemaining) formatRemaining(shownMs, duration) else Formats.clock(duration),
+                text = when {
+                    unknown -> "--:--"
+                    showRemaining -> formatRemaining(shownMs, duration)
+                    else -> Formats.clock(duration)
+                },
                 style = labelStyle,
                 rolling = rolling,
-                alignment = Alignment.Center,
+                alignment = Alignment.CenterEnd,
                 modifier = Modifier
                     .then(if (stacked) Modifier else Modifier.widthIn(min = labelWidth))
                     .clip(RoundedCornerShape(6.dp))

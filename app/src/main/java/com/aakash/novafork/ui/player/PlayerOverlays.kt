@@ -334,47 +334,6 @@ private fun SeekBubbleSide(bubble: SeekBubble?, forward: Boolean, modifier: Modi
     }
 }
 
-/** Bottom-start pill after an automatic resume: "Resumed at 12:34 · Start over · ×". */
-@Composable
-internal fun ResumeBanner(
-    resumedFromMs: Long?,
-    onStartOver: () -> Unit,
-    onDismiss: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val shown = rememberLatestNonNull(resumedFromMs)
-    AnimatedVisibility(
-        visible = resumedFromMs != null,
-        modifier = modifier,
-        enter = fadeIn() + slideInVertically { it / 2 },
-        exit = fadeOut(),
-    ) {
-        Surface(shape = RoundedCornerShape(50), color = NovaColors.PlayerSurface, contentColor = Color.White) {
-            Row(
-                modifier = Modifier.padding(start = 16.dp, end = 2.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(painterResource(R.drawable.ic_history), contentDescription = null, modifier = Modifier.size(20.dp))
-                Spacer(Modifier.width(10.dp))
-                Text(
-                    text = "Resumed at ${Formats.clock(shown ?: 0L)}",
-                    style = MaterialTheme.typography.bodyMedium,
-                    maxLines = 1,
-                )
-                Spacer(Modifier.width(4.dp))
-                IosTextButton(onClick = onStartOver) { Text("Start Over") }
-                PlayerIconButton(
-                    icon = R.drawable.ic_close,
-                    contentDescription = "Dismiss",
-                    onClick = onDismiss,
-                    buttonSize = 40.dp,
-                    iconSize = 20.dp,
-                )
-            }
-        }
-    }
-}
-
 /** Bottom-end card for the next episode, with its countdown. */
 @Composable
 internal fun UpNextCard(

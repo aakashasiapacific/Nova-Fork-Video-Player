@@ -39,7 +39,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
@@ -74,11 +73,12 @@ import com.aakash.novafork.ui.adaptive.LocalNovaDimens
 import com.aakash.novafork.ui.common.ArtPlaceholder
 import com.aakash.novafork.ui.common.BackdropArt
 import com.aakash.novafork.ui.common.IosButton
-import com.aakash.novafork.ui.common.IosProgressBar
 import com.aakash.novafork.ui.common.IosSpinner
 import com.aakash.novafork.ui.common.LandscapeArt
 import com.aakash.novafork.ui.common.LocalPagePull
+import com.aakash.novafork.ui.common.GlassCircle
 import com.aakash.novafork.ui.common.NovaIcon
+import com.aakash.novafork.ui.common.resumeLine
 import com.aakash.novafork.ui.common.PosterArt
 import com.aakash.novafork.ui.common.ProgressStrip
 import com.aakash.novafork.ui.common.WatchedBadge
@@ -95,7 +95,6 @@ import com.aakash.novafork.ui.model.MediaKind
 import com.aakash.novafork.ui.model.ShowCardUi
 import com.aakash.novafork.ui.model.VideoCardUi
 import com.aakash.novafork.ui.theme.NovaColors
-import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -178,11 +177,18 @@ internal fun TabletPullToRefresh(
 
 /** Primary "Play / Resume …" button, a little taller than the default for lean-back screens. */
 @Composable
-internal fun TabletPlayButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
+internal fun TabletPlayButton(
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    /** Partly watched: the line along the button's foot, as on the phone. */
+    progress: Float? = null,
+) {
     IosButton(
         onClick = onClick,
         enabled = enabled,
-        modifier = modifier.height(48.dp),
+        modifier = modifier.height(48.dp).resumeLine(progress),
         contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
     ) {
         NovaIcon(R.drawable.ic_play_arrow, contentDescription = null, modifier = Modifier.size(22.dp))
@@ -202,15 +208,9 @@ internal fun ButtonLabel(@DrawableRes icon: Int, text: String) {
 /** Round back button that stays readable over artwork. */
 @Composable
 internal fun TabletBackButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
-    FilledTonalIconButton(
-        onClick = onClick,
-        modifier = modifier.size(48.dp),
-        colors = IconButtonDefaults.filledTonalIconButtonColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.72f),
-            contentColor = MaterialTheme.colorScheme.onSurface,
-        ),
-    ) {
-        NovaIcon(R.drawable.ic_arrow_back, contentDescription = "Back")
+    // The app's one glass Back circle, as on the phone.
+    GlassCircle(onClick = onClick, description = "Back", size = 44.dp, modifier = modifier) {
+        NovaIcon(R.drawable.ic_arrow_back, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
     }
 }
 
@@ -631,30 +631,6 @@ internal fun TabletEpisodeCard(
         badge = if (isNextUp) "Next up" else null,
         highlighted = isNextUp,
     )
-}
-
-/** "Resume" progress bar with the time left, for details pages. Nothing when unwatched. */
-@Composable
-internal fun WatchProgress(progress: Float?, positionMs: Long, durationMs: Long?, modifier: Modifier = Modifier) {
-    if (progress == null || progress <= 0f) return
-    val fraction = progress.coerceIn(0f, 1f)
-    val label = if (durationMs != null && durationMs > 0L) {
-        val position = if (positionMs > 0L) positionMs else (durationMs * fraction).toLong()
-        Formats.remaining(position, durationMs)
-    } else {
-        "${(fraction * 100).roundToInt()}% watched"
-    }
-    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-        IosProgressBar(
-            progress = { fraction },
-            modifier = Modifier
-                .width(240.dp)
-                .height(6.dp)
-                .clip(RoundedCornerShape(3.dp)),
-        )
-        Spacer(Modifier.width(14.dp))
-        Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
 }
 
 /** Vertically scrollable column whose content is centred while it fits the viewport. */

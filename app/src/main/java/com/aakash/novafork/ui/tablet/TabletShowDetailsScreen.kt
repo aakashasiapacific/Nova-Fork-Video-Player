@@ -446,13 +446,7 @@ private fun ShowHeadline(details: ShowDetailsUi) {
 @Composable
 private fun ShowPlay(details: ShowDetailsUi, onPlay: (() -> Unit)?) {
     if (onPlay == null) return
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        TabletPlayButton(label = details.playLabel, onClick = onPlay)
-        val nextUp = details.nextUp
-        if (nextUp != null && (nextUp.progress ?: 0f) > 0f) {
-            WatchProgress(progress = nextUp.progress, positionMs = 0L, durationMs = nextUp.durationMs)
-        }
-    }
+    TabletPlayButton(label = details.playLabel, onClick = onPlay, progress = details.nextUp?.progress)
 }
 
 @Composable
@@ -462,7 +456,7 @@ private fun ShowText(details: ShowDetailsUi) {
             Text(
                 text = details.tagline,
                 style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = MaterialTheme.colorScheme.onSurface,
             )
         }
         if (!details.overview.isNullOrBlank()) {

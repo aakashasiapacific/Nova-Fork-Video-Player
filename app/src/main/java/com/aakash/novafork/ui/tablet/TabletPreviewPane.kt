@@ -108,11 +108,10 @@ private fun VideoPreview(details: VideoDetailsUi, paneColor: Color, actions: App
     ) {
         PreviewGenres(details.genres)
         Row(verticalAlignment = Alignment.CenterVertically) {
-            TabletPlayButton(label = details.playLabel, onClick = { actions.play(details.id) })
+            TabletPlayButton(label = details.playLabel, onClick = { actions.play(details.id) }, progress = details.progress)
             Spacer(Modifier.width(8.dp))
             IosTextButton(onClick = { actions.openVideo(details.id) }) { Text("Open Details") }
         }
-        WatchProgress(progress = details.progress, positionMs = details.positionMs, durationMs = details.durationMs)
         if (details.kind == MediaKind.EPISODE && !details.showTitle.isNullOrBlank()) {
             val showKey = details.showKey
             IosTextButton(
@@ -266,7 +265,7 @@ private fun PreviewText(tagline: String?, overview: String?) {
         Text(
             text = tagline,
             style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = MaterialTheme.colorScheme.onSurface,
         )
     }
     if (!overview.isNullOrBlank()) {

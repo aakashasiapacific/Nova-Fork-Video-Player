@@ -196,7 +196,7 @@ private fun VideoBody(details: VideoDetailsUi, actions: AppActions) {
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            TabletPlayButton(label = details.playLabel, onClick = { actions.play(details.id) })
+            TabletPlayButton(label = details.playLabel, onClick = { actions.play(details.id) }, progress = details.progress)
             details.trailerUrl?.let { TrailerPill(it, onOpen = actions::openWebPage) }
             // The rest waits in one round "…", as on the Apple TV app's iPad pages.
             var menuOpen by remember { mutableStateOf(false) }
@@ -255,7 +255,6 @@ private fun VideoBody(details: VideoDetailsUi, actions: AppActions) {
                 }
             }
         }
-        WatchProgress(progress = details.progress, positionMs = details.positionMs, durationMs = details.durationMs)
         if (details.downloaded) GreyCaption("Downloaded")
         val showKey = details.showKey
         if (details.kind == MediaKind.EPISODE && showKey != null && !details.showTitle.isNullOrBlank()) {
@@ -269,7 +268,7 @@ private fun VideoBody(details: VideoDetailsUi, actions: AppActions) {
             Text(
                 text = details.tagline,
                 style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = MaterialTheme.colorScheme.onSurface,
             )
         }
         if (!details.overview.isNullOrBlank()) Text(details.overview, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.widthIn(max = ReadableWidth))
@@ -322,7 +321,7 @@ private fun VideoFileCard(details: VideoDetailsUi, modifier: Modifier = Modifier
         color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.78f),
     ) {
         Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Text("File", style = MaterialTheme.typography.titleSmall)
+            Text("Information", style = MaterialTheme.typography.titleSmall)
             facts.forEach { fact ->
                 Row {
                     NovaIcon(

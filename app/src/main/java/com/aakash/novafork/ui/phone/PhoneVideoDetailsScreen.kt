@@ -65,6 +65,7 @@ import com.aakash.novafork.ui.common.RollingText
 import com.aakash.novafork.ui.common.SectionHeader
 import com.aakash.novafork.ui.common.metaLine
 import com.aakash.novafork.ui.common.rememberEndsAt
+import com.aakash.novafork.ui.common.resumeLine
 import com.aakash.novafork.ui.model.AppActions
 import com.aakash.novafork.ui.model.MediaKind
 import com.aakash.novafork.ui.model.VideoDetailsUi
@@ -131,12 +132,12 @@ fun PhoneVideoDetailsScreen(
             }
             details.languageLine?.let { line ->
                 item(key = "languages") {
-                    GreyCaption(line, midBand.padding(start = dims.gutter, end = dims.gutter, top = 10.dp))
+                    GreyCaption(line, midBand.padding(start = dims.gutter, end = dims.gutter, top = 4.dp))
                 }
             }
             details.historyLine?.let { line ->
                 item(key = "history") {
-                    GreyCaption(line, midBand.padding(start = dims.gutter, end = dims.gutter, top = 10.dp))
+                    GreyCaption(line, midBand.padding(start = dims.gutter, end = dims.gutter, top = 4.dp))
                 }
             }
             val trailer = details.trailerUrl
@@ -296,18 +297,7 @@ private fun PlaySection(details: VideoDetailsUi, actions: AppActions, modifier: 
                     .weight(1f)
                     .height(52.dp)
                     // Resuming: a thin line along the foot of the button shows how far it got.
-                    .drawWithContent {
-                        drawContent()
-                        val watched = details.progress?.coerceIn(0f, 1f) ?: 0f
-                        if (watched > 0f) {
-                            val inset = size.height / 2f
-                            val y = size.height - 7.dp.toPx()
-                            val stroke = 3.dp.toPx()
-                            val end = size.width - inset
-                            drawLine(Color.White.copy(alpha = 0.25f), Offset(inset, y), Offset(end, y), stroke, StrokeCap.Round)
-                            drawLine(Color.White.copy(alpha = 0.95f), Offset(inset, y), Offset(inset + (end - inset) * watched, y), stroke, StrokeCap.Round)
-                        }
-                    },
+                    .resumeLine(details.progress),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = rememberPlayColor(details.artwork, NovaColors.IosBlue),
                     contentColor = Color.White,
@@ -329,7 +319,7 @@ private fun PlaySection(details: VideoDetailsUi, actions: AppActions, modifier: 
         // Apple TV's "Ends at 10:42 PM": when it would finish if played now.
         val endsAt = rememberEndsAt(duration?.takeIf { it > 0 }?.let { it - if (inProgress) details.positionMs else 0L })
         if (progress != null && progress > 0f) {
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(8.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 // Its digits roll as the clock moves the end time on.
                 RollingText(

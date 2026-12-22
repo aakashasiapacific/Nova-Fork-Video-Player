@@ -385,12 +385,6 @@ private fun PlayerChrome(
                         .safeDrawingPadding()
                         .padding(start = 16.dp, end = 16.dp, bottom = 16.dp + bannerLift),
                 ) {
-                    ResumeBanner(
-                        resumedFromMs = state.resumedFromMs,
-                        onStartOver = actions::startOver,
-                        onDismiss = actions::dismissResumeBanner,
-                        modifier = Modifier.align(Alignment.BottomStart),
-                    )
                     UpNextCard(
                         upNext = state.upNext,
                         onPlayNow = actions::playNext,

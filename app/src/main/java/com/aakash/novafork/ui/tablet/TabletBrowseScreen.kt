@@ -275,9 +275,10 @@ private fun SourcesPane(
 private fun LazyListScope.sectionHeader(key: String, title: String) {
     item(key = "header:$key", contentType = "header") {
         Text(
-            text = title,
-            style = MaterialTheme.typography.titleSmall,
-            color = MaterialTheme.colorScheme.primary,
+            // Grey capitals, as Preferences and the phone's Sources head their groups.
+            text = title.uppercase(),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 24.dp, bottom = 6.dp),
         )
     }
