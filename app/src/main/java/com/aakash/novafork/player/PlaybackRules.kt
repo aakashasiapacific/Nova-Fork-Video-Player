@@ -55,3 +55,13 @@ internal object PlaybackRules {
     /** False when a length already known ([before]) changes by more than rounding. */
     fun lengthHolds(before: Long, now: Long): Boolean = before <= 0L || abs(now - before) <= max(LENGTH_DRIFT_MS, before / 100)
 }
+
+/**
+ * How far subtitles move up (px) so [controls] px of controls at the screen's bottom don't cover
+ * them: only what reaches over the picture, which sits in the middle of [layoutHeight].
+ */
+internal fun subtitleLift(controls: Float, layoutHeight: Int, pictureHeight: Int): Float {
+    if (controls <= 0f || layoutHeight <= 0 || pictureHeight <= 0) return 0f
+    val below = ((layoutHeight - pictureHeight) / 2f).coerceAtLeast(0f)
+    return (controls - below).coerceAtLeast(0f)
+}

@@ -2,6 +2,7 @@ package com.aakash.novafork.ui.player
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -135,6 +136,15 @@ internal fun AddSubtitleRow(onClick: () -> Unit, modifier: Modifier = Modifier) 
         )
         Spacer(Modifier.width(14.dp))
         Text(text = "Add subtitle file…", style = MaterialTheme.typography.bodyLarge)
+    }
+}
+
+/** Opens [SubtitleSyncBar] over the video. */
+@Composable
+internal fun SubtitleSyncRow() {
+    val host = LocalPlayerAudioHost.current ?: return
+    Box(Modifier.padding(horizontal = 4.dp)) {
+        IosTextButton(onClick = host.openSubtitleSync) { Text("Sync by Tapping") }
     }
 }
 

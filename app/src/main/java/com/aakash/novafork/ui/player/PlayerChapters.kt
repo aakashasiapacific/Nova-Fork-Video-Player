@@ -283,3 +283,18 @@ internal fun ChapterSkipButton(
 
 /** How long Skip Intro / Skip Credits stays up on its own as its chapter begins. */
 private const val SKIP_SHOWN_MS = 10_000L
+
+/**
+ * Where holding Next ([forward]) or Previous goes: the next chapter's start, or this one's own
+ * start and then the one before; null with no chapter that way.
+ */
+internal fun chapterJump(chapters: List<ChapterUi>, positionMs: Long, forward: Boolean): Long? {
+    if (chapters.size < 2) return null
+    val current = currentChapterIndex(chapters, positionMs)
+    if (forward) return chapters.getOrNull(current + 1)?.startMs
+    val start = chapters.getOrNull(current)?.startMs ?: return null
+    return if (positionMs - start > CHAPTER_START_MS) start else chapters.getOrNull(current - 1)?.startMs ?: start
+}
+
+/** Within this of a chapter's start, Previous means the chapter before it. */
+private const val CHAPTER_START_MS = 3_000L

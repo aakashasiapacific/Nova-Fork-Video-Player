@@ -50,6 +50,7 @@ import com.aakash.novafork.ui.model.UpNextUi
 import java.io.File
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicReference
+import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
@@ -177,6 +178,7 @@ class PlayerController(
     private val showPreferences = ShowPreferences(appContext)
     private val audioDelays = AudioDelays(appContext)
     private val bookmarkStore = VideoBookmarkStore(appContext)
+    private val leftPlaces = LeftPlaces()
     private var subtitleSizeJob: Job? = null
 
     /** A video paused when its subtitle size changed stays paused after it reopens. */
@@ -853,6 +855,7 @@ class PlayerController(
         _state.update {
             it.copy(
                 bookmarks = bookmarkStore.bookmarks(current.videoKey).map(::bookmarkUi),
+                leftPlaces = leftPlaces.of(current.videoKey),
                 title = titles.title,
                 subtitle = titles.subtitle,
                 overview = entry?.meta?.overview?.takeIf { text -> text.isNotBlank() },
@@ -1278,6 +1281,15 @@ class PlayerController(
         }
     }
 
+    /** Another app opened a subtitle with Nova: it goes to the video that is playing, if one is. */
+    fun onSubtitleFileOpened(uri: Uri): Boolean {
+        if (released || !hasContent || !mediaReady || _state.value.error != null) return false
+        // Asked for by name, so there is nothing to go on with afterwards.
+        resumeAfterPicker = false
+        onSubtitleFilePicked(uri)
+        return true
+    }
+
     fun onSubtitleFilePicked(uri: Uri?) {
         if (released) return
         if (uri == null) {
@@ -1407,7 +1419,9 @@ class PlayerController(
         if (released || !_state.value.seekable) return
         seekSeriesStartMs = null
         seekSeriesTargetMs = null
-        seekInternal(clampPosition(positionMs))
+        val target = clampPosition(positionMs)
+        rememberPlace(currentPositionMs(), target)
+        seekInternal(target)
     }
 
     override fun seekBy(deltaMs: Long) {
@@ -1417,6 +1431,9 @@ class PlayerController(
         val target = clampPosition((seekSeriesTargetMs ?: start) + deltaMs)
         seekSeriesStartMs = start
         seekSeriesTargetMs = target
+        // Once the steps have added up to a real jump, and only then.
+        val before = target - deltaMs
+        if (abs(before - start) < LeftPlaces.MIN_JUMP_MS) rememberPlace(start, target)
         seekInternal(target)
         showFeedback(GestureFeedback.Seek(target, target - start, _state.value.durationMs), GESTURE_FEEDBACK_MS)
     }
@@ -1436,6 +1453,7 @@ class PlayerController(
             seekSeriesTargetMs = null
             frameJob?.cancel()
             _state.update { it.copy(scrubFrame = null) }
+            rememberPlace(start, target)
             seekInternal(target)
             showFeedback(feedback, GESTURE_FEEDBACK_MS)
         } else {
@@ -1485,6 +1503,10 @@ class PlayerController(
      * ([PlayerUiState.volumeHud]). False when the system should handle the key: a device with
      * fixed volume, or a change it refused.
      */
+    override fun stepVolume(up: Boolean) {
+        onVolumeKey(if (up) KeyEvent.KEYCODE_VOLUME_UP else KeyEvent.KEYCODE_VOLUME_DOWN)
+    }
+
     fun onVolumeKey(keyCode: Int): Boolean {
         if (released || audioManager.isVolumeFixed) return false
         val direction = when (keyCode) {
@@ -2946,6 +2968,14 @@ class PlayerController(
             ),
             carry = null,
         )
+    }
+
+    /** A jump from [fromMs] to [toMs]: where it started is offered in the Bookmarks list. */
+    private fun rememberPlace(fromMs: Long, toMs: Long) {
+        val playing = nowPlaying ?: return
+        if (!playbackStarted || ended) return
+        val places = leftPlaces.onJump(playing.videoKey, fromMs, toMs)
+        if (places != _state.value.leftPlaces) _state.update { it.copy(leftPlaces = places) }
     }
 
     private fun seekInternal(targetMs: Long) {

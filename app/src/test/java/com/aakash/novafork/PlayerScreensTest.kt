@@ -104,6 +104,16 @@ class PlayerScreensTest {
     @Config(qualifiers = "w411dp-h891dp-port-420dpi")
     fun phonePortraitQueue() = capture("portrait_queue", FakePlayer.queued(), DeviceLayout.PHONE, frame = episodeFrame)
 
+    /** Split screen, the top half: the same controls, smaller, with the picture still between them. */
+    @Test
+    @Config(qualifiers = "w411dp-h430dp-port-420dpi")
+    fun phoneHalfTop() = capture("half_top", FakePlayer.queued(), DeviceLayout.PHONE, frame = episodeFrame)
+
+    /** Split screen, side by side. */
+    @Test
+    @Config(qualifiers = "w435dp-h411dp-land-420dpi")
+    fun phoneHalfSide() = capture("half_side", FakePlayer.paused(), DeviceLayout.PHONE)
+
     // Tablet, landscape
 
     @Test
