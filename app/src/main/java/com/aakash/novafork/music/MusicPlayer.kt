@@ -650,10 +650,8 @@ class MusicPlayer(
                 return@launch
             }
             // Audiobooks, podcasts and other long files pick up where they were left (20 minutes or more).
-            val length = song.durationMs ?: 0L
-            if (pendingSeekMs == 0L && length >= LONG_AUDIO_MS) {
-                val kept = resumePrefs.getLong(LONG_AUDIO_KEY + song.id, 0L)
-                if (kept > 0L && kept < length - LONG_AUDIO_END_MS) pendingSeekMs = kept
+            if (pendingSeekMs == 0L) {
+                pendingSeekMs = LongAudio.resumeAt(resumePrefs.getLong(LONG_AUDIO_KEY + song.id, 0L), song.durationMs)
             }
             _state.update {
                 it.copy(
@@ -966,11 +964,11 @@ class MusicPlayer(
     private fun rememberLongAudio(positionMs: Long) {
         val state = _state.value
         val id = state.nowPlaying?.songId ?: return
-        if (state.durationMs < LONG_AUDIO_MS) return
+        if (state.durationMs < LongAudio.MIN_MS) return
         val now = System.currentTimeMillis()
         if (now - longAudioSavedAt < LONG_AUDIO_SAVE_MS) return
         longAudioSavedAt = now
-        val keep = if (positionMs > state.durationMs - LONG_AUDIO_END_MS) 0L else positionMs
+        val keep = if (positionMs > state.durationMs - LongAudio.END_MS) 0L else positionMs
         resumePrefs.edit().putLong(LONG_AUDIO_KEY + id, keep).apply()
     }
 
@@ -1224,8 +1222,6 @@ class MusicPlayer(
         const val KEY_POSITION = "position"
         const val KEY_POSITION_MS = "positionMs"
         const val LONG_AUDIO_KEY = "long:"
-        const val LONG_AUDIO_MS = 20 * 60_000L
-        const val LONG_AUDIO_END_MS = 30_000L
         const val LONG_AUDIO_SAVE_MS = 5_000L
         const val KEY_REPEAT = "repeat"
     }
