@@ -977,6 +977,7 @@ class PlayerController(
         }
         startMedia(opened)
         loadNeighbours(entry)
+        loadQualities(uri)
     }
 
     /**
@@ -1071,7 +1072,43 @@ class PlayerController(
             PlayerDiagnostics.record("open: couldn't build the media: ${e.javaClass.simpleName}")
             return null
         }
-        return result.getAndSet(null)
+        return result.getAndSet(null)?.also { opened ->
+            quality?.takeIf { it.first == uri }?.let { (_, bandwidth) ->
+                StreamQuality.options(bandwidth).forEach(opened.media::addOption)
+            }
+        }
+    }
+
+    /** The version of a .m3u8 stream picked for it (by URI); others choose by themselves. */
+    private var quality: Pair<String, Long>? = null
+
+    /** Lists the versions [uri] comes in, for the options. */
+    private suspend fun loadQualities(uri: String) {
+        if (isCasting || !StreamQuality.isPlaylist(uri)) return
+        val found = try {
+            StreamQuality.load(graph.http, uri)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "Couldn't read a stream's versions: ${e.javaClass.simpleName}")
+            return
+        }
+        if (nowPlaying?.uri == uri) {
+            _state.update { it.copy(qualities = found, quality = quality?.takeIf { (of, _) -> of == uri }?.second) }
+        }
+    }
+
+    override fun selectQuality(bandwidth: Long?) {
+        val uri = nowPlaying?.uri
+        val request = lastRequest
+        if (released || uri == null || request == null || isCasting || bandwidth == _state.value.quality) return
+        quality = bandwidth?.let { uri to it }
+        PlayerDiagnostics.record("quality: ${bandwidth ?: "automatic"}")
+        // A live stream goes on from now; anything else from where it is.
+        val position = currentPositionMs().takeIf { it > 0 && _state.value.seekable } ?: request.startPositionMs
+        val paused = playbackStarted && !_playRequested.value
+        openSession(request.copy(startPositionMs = position), carriedChoices())
+        pauseAfterReopen = paused
     }
 
     private suspend fun smbCredentialsFor(uri: String): SmbCredentials? {

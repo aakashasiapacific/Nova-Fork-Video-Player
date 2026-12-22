@@ -225,6 +225,7 @@ private fun TrackPanelList(
                     SubtitleSizeRow(sizePercent = state.subtitleSize, onChange = actions::setSubtitleSize)
                 }
                 PlayerPanel.SPEED -> Column {
+                    QualityOptions(state, actions)
                     OptionHeader("Speed")
                     SpeedChips(rate = state.rate, onSelect = actions::setRate)
                 }

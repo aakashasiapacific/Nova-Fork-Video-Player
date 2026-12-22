@@ -108,6 +108,7 @@ internal fun TrackSheet(
                     SubtitleSizeRow(sizePercent = state.subtitleSize, onChange = actions::setSubtitleSize)
                 }
                 else -> {
+                    QualityOptions(state, actions)
                     OptionHeader("Playback speed")
                     SpeedChips(rate = state.rate, onSelect = actions::setRate)
                     OptionHeader("Aspect ratio")

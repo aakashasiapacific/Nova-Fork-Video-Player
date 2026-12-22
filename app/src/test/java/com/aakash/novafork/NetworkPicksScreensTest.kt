@@ -181,4 +181,42 @@ class NetworkPicksScreensTest {
             AppUnderTest(shown) {}
         }
     }
+
+    private fun player(name: String, state: com.aakash.novafork.ui.model.PlayerUiState) = compose.captureScreen("net_$name") {
+        com.aakash.novafork.ui.theme.NovaPlayerTheme {
+            val layout = com.aakash.novafork.ui.adaptive.rememberDeviceLayout()
+            com.aakash.novafork.ui.player.PlayerScreen(state, com.aakash.novafork.ui.model.NoOpPlayerActions(), layout) {}
+        }
+    }
+
+    private fun stream() = FakePlayer.paused().copy(
+        title = "News channel", rate = 1f,
+        qualities = com.aakash.novafork.player.StreamQuality.parse(
+            """
+            #EXTM3U
+            #EXT-X-STREAM-INF:BANDWIDTH=5200000,RESOLUTION=1920x1080
+            a.m3u8
+            #EXT-X-STREAM-INF:BANDWIDTH=2800000,RESOLUTION=1280x720
+            b.m3u8
+            #EXT-X-STREAM-INF:BANDWIDTH=640000,RESOLUTION=640x360
+            c.m3u8
+            """.trimIndent(),
+        ),
+        quality = 2_800_000,
+    )
+
+    @Test
+    fun qualityOnThePhone() {
+        player("quality", stream())
+        after("quality_sheet", "1.0x")
+        compose.onNodeWithText("720p · 2.8 Mbps").assertExists()
+    }
+
+    @Test
+    @Config(qualifiers = "sw800dp-w1280dp-h800dp-land-xhdpi")
+    fun qualityOnTheTablet() {
+        player("tablet_quality", stream())
+        after("tablet_quality_panel", "Speed 1.0×")
+        compose.onNodeWithText("Auto").assertExists()
+    }
 }
