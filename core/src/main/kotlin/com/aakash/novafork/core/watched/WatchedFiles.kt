@@ -8,6 +8,8 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
+import java.nio.ByteBuffer
+import java.nio.charset.CharacterCodingException
 import java.util.Locale
 import java.util.zip.ZipException
 import java.util.zip.ZipInputStream
@@ -48,10 +50,22 @@ object WatchedFiles {
             readZip(bytes)
         } else {
             if (name.lowercase(Locale.ROOT).startsWith("watchlist")) throw WatchedFileException(WATCHLIST)
-            readText(bytes.toString(Charsets.UTF_8))
+            readText(textOf(bytes))
         }
         if (titles.isEmpty()) throw WatchedFileException(NOTHING_WATCHED)
         return titles.distinct()
+    }
+
+    /** The exports are UTF-8; a spreadsheet that saved one again may have written UTF-16 or Windows' Latin letters. */
+    private fun textOf(bytes: ByteArray): String {
+        fun startsWith(first: Int, second: Int) = bytes.size > 1 && bytes[0] == first.toByte() && bytes[1] == second.toByte()
+        if (startsWith(0xFF, 0xFE)) return bytes.toString(Charsets.UTF_16LE)
+        if (startsWith(0xFE, 0xFF)) return bytes.toString(Charsets.UTF_16BE)
+        return try {
+            Charsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(bytes)).toString()
+        } catch (e: CharacterCodingException) {
+            bytes.toString(charset("windows-1252"))
+        }
     }
 
     private fun readText(raw: String): List<WatchedTitle> {
@@ -78,7 +92,7 @@ object WatchedFiles {
                         content.write(buffer, 0, read)
                     }
                     found += try {
-                        readText(content.toByteArray().toString(Charsets.UTF_8))
+                        readText(textOf(content.toByteArray()))
                     } catch (e: WatchedFileException) {
                         emptyList()
                     }
@@ -106,7 +120,9 @@ object WatchedFiles {
     // Letterboxd
 
     private fun readCsv(text: String): List<WatchedTitle> {
-        val rows = csvRows(text)
+        val firstLine = text.lineSequence().first()
+        // Spreadsheets set to a language with decimal commas save with semicolons.
+        val rows = csvRows(text, listOf(',', ';', '\t').maxBy { separator -> firstLine.count { it == separator } })
         val header = rows.firstOrNull()?.map { it.trim().lowercase(Locale.ROOT) }.orEmpty()
         fun column(vararg names: String) = names.firstNotNullOfOrNull { name -> header.indexOf(name).takeIf { it >= 0 } }
         val title = column("name", "title")
@@ -129,8 +145,11 @@ object WatchedFiles {
         }
     }
 
-    /** RFC 4180: quoted fields may hold commas, doubled quotes and line breaks (Letterboxd's reviews do). */
-    internal fun csvRows(text: String): List<List<String>> {
+    /**
+     * RFC 4180: quoted fields may hold commas, doubled quotes and line breaks (Letterboxd's reviews
+     * do). A quote inside a field that doesn't start with one is part of its text.
+     */
+    internal fun csvRows(text: String, separator: Char = ','): List<List<String>> {
         val rows = ArrayList<List<String>>()
         var row = ArrayList<String>()
         val field = StringBuilder()
@@ -152,11 +171,15 @@ object WatchedFiles {
                     field.append('"')
                     i++
                 }
-                c == '"' -> quoted = !quoted
+                quoted && c == '"' -> quoted = false
                 quoted -> field.append(c)
-                c == ',' -> endField()
-                c == '\n' -> endRow()
-                c != '\r' -> field.append(c)
+                c == '"' && field.isBlank() -> {
+                    field.setLength(0)
+                    quoted = true
+                }
+                c == separator -> endField()
+                c == '\n' || c == '\r' -> endRow()
+                else -> field.append(c)
             }
             i++
         }

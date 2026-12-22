@@ -1815,7 +1815,7 @@ class MainViewModel(app: Application, private val savedState: SavedStateHandle) 
     // Import Watched and Match Files (see LibraryTools)
 
     private val tools: LibraryTools by lazy {
-        LibraryTools(graph.app.contentResolver, graph.database, graph.library, graph.appScope, { latestIndex }, ::tmdbErrorText, { it.toUi() }, { it.toSearchResult() })
+        LibraryTools(graph.app.contentResolver, graph.database, graph.library, graph.appScope, { latestIndex }, ::currentIndex, ::tmdbErrorText, { it.toUi() }, { it.toSearchResult() })
     }
 
     override fun importWatchedState(): StateFlow<ImportWatchedUi> = tools.imported

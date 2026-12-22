@@ -643,6 +643,34 @@ class BackupRestoreTest {
         assertEquals(1, b.database.videoFavoriteDao().all().size)
     }
 
+    /** Backed up while TMDB couldn't be reached, restored where the show has its details by now. */
+    @Test
+    fun aShowBackedUpWithoutDetailsIsFoundUnderItsMatch() = runBlocking<Unit> {
+        val a = fixture()
+        newDeviceSettings()
+        share(a, SEVERANCE_1)
+        val named = requireNotNull(a.videoAt(SEVERANCE_1.uri).showKey)
+        a.database.watchlistDao().add(WatchlistEntity("s:$named", 5))
+        a.database.titleNoteDao().upsert(TitleNoteEntity("show:$named", rating = 5, note = "Again", updatedAt = 5))
+        val text = exportText(manager(a), includeSecrets = false)
+
+        val b = fixture()
+        newDeviceSettings()
+        share(b, SEVERANCE_1)
+        b.edit(SEVERANCE_1.uri) { it.copy(metadataKey = "tv:95396", showKey = "tv:95396", matchState = MatchState.MATCHED) }
+        manager(b).restoreText(text)
+        assertEquals(listOf("s:tv:95396"), b.database.watchlistDao().all().map { it.itemKey })
+        assertEquals(5, b.database.titleNoteDao().get("tv:95396")?.rating)
+
+        // Not matched here either: it waits under its name, and goes along with the match.
+        val c = fixture()
+        newDeviceSettings()
+        share(c, SEVERANCE_1)
+        manager(c).restoreText(text)
+        assertEquals(listOf("s:$named"), c.database.watchlistDao().all().map { it.itemKey })
+        assertEquals(5, c.database.titleNoteDao().get("show:$named")?.rating)
+    }
+
     @Test
     fun aMediaServersShowIsSavedUnderItsSourceHere() = runBlocking<Unit> {
         fun jelly(location: String) = SourceEntity(type = SourceType.JELLYFIN, name = "Jelly", location = location, username = "bob")

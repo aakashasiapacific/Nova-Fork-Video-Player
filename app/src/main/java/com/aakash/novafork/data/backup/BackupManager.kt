@@ -8,6 +8,7 @@ import androidx.room.withTransaction
 import com.aakash.novafork.core.library.LibraryKeys
 import com.aakash.novafork.data.LibraryRepository
 import com.aakash.novafork.data.PrefsSettingsStore
+import com.aakash.novafork.data.TitleNotes
 import com.aakash.novafork.data.TitleOverrides
 import com.aakash.novafork.data.ServerMetadata
 import com.aakash.novafork.data.Settings
@@ -422,11 +423,22 @@ class BackupManager(
 
     private suspend fun keyHere(savedKey: String?, sourceType: String?, sourceLocation: String?): String? {
         val key = savedKey?.takeIf { it.isNotBlank() } ?: return null
-        val oldId = serverSourceId(key) ?: return key
+        val oldId = serverSourceId(key) ?: return matchedShowHere(key) ?: key
         // Backups from before these were written: nothing better than the key itself.
         val type = sourceType ?: return key
         val source = sourceDao.byLocation(type, sourceLocation?.trim() ?: return key) ?: return null
         return ServerMetadata.KEY_PREFIX + source.id + key.removePrefix(ServerMetadata.KEY_PREFIX + oldId)
+    }
+
+    /**
+     * The key of a show that had only its name in the backup ("name:severance", a note's
+     * "show:name:severance") and is matched here; null for any other key, and while it isn't.
+     */
+    private suspend fun matchedShowHere(key: String): String? {
+        val name = key.removePrefix(NOTED_SHOW_PREFIX).takeIf { it.startsWith("name:") } ?: return null
+        val shows = videoDao.showNames().filter { LibraryKeys.showKey(null, it.parsedTitle) == name }.mapTo(HashSet()) { it.showKey }
+        val show = shows.singleOrNull()?.takeIf { it != name } ?: return null
+        return if (key.startsWith(NOTED_SHOW_PREFIX)) TitleNotes.showKey(show) else show
     }
 
     /** Applies what waits of earlier restores to the library as it is now, manual matches included. */
@@ -541,6 +553,7 @@ private fun SourceEntity.toBackup(includeSecrets: Boolean): BackupSource? {
 }
 
 private const val SHOW_PREFIX = "s:"
+private const val NOTED_SHOW_PREFIX = "show:"
 private const val VIDEO_PREFIX = "v:"
 
 /** The video id in a watchlist or favorites key ("v:<id>"); null for a show. */

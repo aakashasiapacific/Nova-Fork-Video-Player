@@ -69,6 +69,7 @@ internal class MetadataEnricher(
     private val videoDao = database.videoDao()
     private val metadataDao = database.metadataDao()
     private val matchCacheDao = database.matchCacheDao()
+    private val noteDao = database.titleNoteDao()
 
     private val savedItems = SavedItems(database)
 
@@ -120,7 +121,7 @@ internal class MetadataEnricher(
         if (!tmdb.isEnabled) return
         val pass = Pass(generation.get())
         val orphanKeys = videoDao.orphanMetadataKeys()
-        // Rows from before schema version 5 get their textless poster and credits once.
+        // Rows from before a schema version that added details get those once.
         val detailKeys = metadataDao.keysWithoutDetails() - orphanKeys.toSet()
         val candidates = videoDao.needingMatch(retryBefore = pass.now - MATCH_RETRY_AFTER_MS)
         if (orphanKeys.isEmpty() && detailKeys.isEmpty() && candidates.isEmpty()) return
@@ -215,11 +216,24 @@ internal class MetadataEnricher(
         suspend fun refreshDetails(key: String) {
             ensureCurrent()
             val tmdbId = LibraryKeys.tmdbId(key) ?: return
-            tmdbStep(onNotFound = { metadataDao.markDetailsChecked(key) }) {
+            tmdbStep(onNotFound = { metadataDao.markDetailsChecked(key, now) }) {
+                val language = noteDao.language(key)
                 val row = if (key.startsWith("movie:")) tmdb.movie(tmdbId).toMetadata(now) else tmdb.tv(tmdbId).toMetadata(now)
                 ensureCurrent()
-                metadataDao.upsert(row)
+                storeIn(language, row)
             }
+        }
+
+        /**
+         * Stores [row], fetched while its title's own language was [language]. When another was picked
+         * meanwhile, what came with it stays, and a new pass fetches the title if nothing did.
+         */
+        private suspend fun storeIn(language: String?, row: MetadataEntity): Boolean {
+            val stored = database.withTransaction {
+                (noteDao.language(row.key) == language).also { if (it) metadataDao.upsert(row) }
+            }
+            if (!stored) request()
+            return stored
         }
 
         /** Re-fetches a movie or show some videos point at (manual matches included). */
@@ -227,14 +241,15 @@ internal class MetadataEnricher(
             ensureCurrent()
             val tmdbId = LibraryKeys.tmdbId(key) ?: return
             tmdbStep(onNotFound = { Log.i(TAG, "$key no longer exists on TMDB") }) {
+                val language = noteDao.language(key)
                 if (key.startsWith("movie:")) {
                     val movie = tmdb.movie(tmdbId)
                     ensureCurrent()
-                    metadataDao.upsert(movie.toMetadata(now))
+                    storeIn(language, movie.toMetadata(now))
                 } else {
                     val show = tmdb.tv(tmdbId)
                     ensureCurrent()
-                    metadataDao.upsert(show.toMetadata(now))
+                    if (!storeIn(language, show.toMetadata(now))) return@tmdbStep
                     for (video in videoDao.byMetadataKey(key)) {
                         val season = video.season ?: continue
                         val number = video.episode ?: continue
