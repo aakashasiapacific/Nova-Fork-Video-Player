@@ -105,6 +105,19 @@ class NameParserTest(private val case: Case) {
             movie("Pathaan.2023.Hindi.1080p.NF.WEB-DL.DD5.1.x264.mkv", "Pathaan", 2023, "1080p"),
             movie("RRR.2022.TELUGU.720p.HDRip.mkv", "RRR", 2022, "720p"),
 
+            // Indian releases: site names and Telegram tags in front, ORG/HQ/PreDVD/ESubs flags
+            movie("www.1TamilMV.cz - Leo (2023) Tamil HQ HDRip - 1080p - x264 - AAC - 2.5GB - ESub.mkv", "Leo", 2023, "1080p"),
+            movie("www.TamilBlasters.app - Jailer (2023) [Tamil - 1080p HQ HDRip - x264 - DD5.1 - 3GB].mkv", "Jailer", 2023, "1080p"),
+            movie("Vegamovies.to - Jawan (2023) Hindi 720p.mkv", "Jawan", 2023, "720p"),
+            movie("@MoviesHub Jawan 2023 Hindi 720p.mkv", "Jawan", 2023, "720p"),
+            movie("@BollyFlix_Stree.2.2024.Hindi.720p.mkv", "Stree 2", 2024, "720p"),
+            movie("Animal 2023 Hindi ORG 1080p WEB-DL x264 ESubs [Vegamovies.to].mkv", "Animal", 2023, "1080p"),
+            movie("Pushpa 2 The Rule 2024 Hindi HQ PreDVD 1080p.mkv", "Pushpa 2 The Rule", 2024, "1080p"),
+            movie("Dunki.2023.Hindi.1080p.HQ.S-Print.x264.mkv", "Dunki", 2023, "1080p"),
+            movie("Stree 2 2024 Hindi HDTC.mkv", "Stree 2", 2024),
+            movie("Kalki 2898 AD (2024) Hindi 1080p.mkv", "Kalki 2898 AD", 2024, "1080p"),
+            movie("English Vinglish 2012 Hindi 720p.mkv", "English Vinglish", 2012, "720p"),
+
             // Movies: titles that look like junk or years
             movie("2001.A.Space.Odyssey.1968.mkv", "2001 A Space Odyssey", 1968),
             movie("1917.2019.1080p.mkv", "1917", 2019, "1080p"),
@@ -139,6 +152,11 @@ class NameParserTest(private val case: Case) {
             episode("Show S01E01E02.mkv", "Show", 1, 1, episodeEnd = 2),
             episode("Show.S01E01-E03.mkv", "Show", 1, 1, episodeEnd = 3),
             episode("Show.S01E01-02.mkv", "Show", 1, 1, episodeEnd = 2),
+            episode("Kota Factory S03EP01 Hindi 1080p.mkv", "Kota Factory", 3, 1, resolution = "1080p"),
+            episode("Kota.Factory.S03EP02EP03.Hindi.mkv", "Kota Factory", 3, 2, episodeEnd = 3),
+            episode("Game.of.Thrones.S05E01.Dual.Audio.Hindi.English.720p.mkv", "Game of Thrones", 5, 1, resolution = "720p"),
+            episode("Stranger Things S04 E01 Hin Eng 720p.mkv", "Stranger Things", 4, 1, resolution = "720p"),
+            episode("www.1TamilMV.cz - Mirzapur S03E01 Hindi 1080p.mkv", "Mirzapur", 3, 1, resolution = "1080p"),
             episode("show.s1e2.mkv", "show", 1, 2),
             episode("Show.S01.E02.mkv", "Show", 1, 2),
             episode("Show Season 1 Episode 2.mkv", "Show", 1, 2),
