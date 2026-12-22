@@ -378,7 +378,8 @@ class PlayerController(
                 val playing = mediaPlayer.isPlaying
                 // Loading, or counting down to the next video, is as good as playing: what
                 // starts later must not play over the call.
-                if (!playing && !_playRequested.value) return
+                val starting = _playRequested.value && (!playbackStarted || ended)
+                if (!playing && !starting && !pausedByFocusLoss) return
                 pausedByFocusLoss = transient
                 if (!transient) _playRequested.value = false
                 if (playing) mediaPlayer.pause() else if (!transient) dropStart()
