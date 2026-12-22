@@ -41,7 +41,7 @@ by type. He had not picked them in November; he has now approved them.
 - [x] 27. Speed test for a network source. (`99aeb17`)
 - [x] 28. Reopen recent stream links. (`7ab4b8d`)
 - [x] 29. Quality picker for .m3u8 streams. (`9e60ce6`)
-- [ ] 30. Play to DLNA smart TVs.
+- [x] 30. Play to DLNA smart TVs. (`258d5a6`)
 - [x] 31. Restore only watch progress from a backup. (`25687db`)
 
 ## Music
