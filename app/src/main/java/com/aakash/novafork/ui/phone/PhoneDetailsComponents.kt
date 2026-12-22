@@ -70,12 +70,14 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
@@ -381,6 +383,7 @@ internal fun PhoneDetailsHeader(
     meta: String,
     rating: Float?,
     genres: List<String>,
+    onGenre: (String) -> Unit,
     modifier: Modifier = Modifier,
     originalTitle: String? = null,
     maxBackdropHeight: Dp = Dp.Infinity,
@@ -444,7 +447,13 @@ internal fun PhoneDetailsHeader(
         if (genres.isNotEmpty()) {
             Spacer(Modifier.height(8.dp))
             Text(
-                text = genres.joinToString(", "),
+                // Each name opens its genre's page; it looks the same as before.
+                text = buildAnnotatedString {
+                    genres.forEachIndexed { index, genre ->
+                        if (index > 0) append(", ")
+                        withLink(LinkAnnotation.Clickable(genre) { onGenre(genre) }) { append(genre) }
+                    }
+                },
                 style = MaterialTheme.typography.bodySmall,
                 color = secondary,
                 maxLines = 2,

@@ -339,6 +339,16 @@ object UiMappers {
         return found.sortedByDescending { it.first }.map { it.second }
     }
 
+    /** A genre's page: every movie and show of the library TMDB files under [name] (whole name, any case), newest first. */
+    fun genre(index: LibraryIndex, name: String): List<LibraryItemUi> {
+        val wanted = name.trim()
+        if (wanted.isEmpty()) return emptyList()
+        val found = ArrayList<Pair<Long, LibraryItemUi>>()
+        index.movies.filter { genreMatch(it.meta, wanted) }.mapTo(found) { it.video.dateAdded to LibraryItemUi.Video(it.card) }
+        index.shows.filter { genreMatch(it.meta, wanted) }.mapTo(found) { it.latestAdded to LibraryItemUi.Show(it.card) }
+        return found.sortedByDescending { it.first }.map { it.second }
+    }
+
     /**
      * The videos hidden from the library that still exist, as Preferences lists them: a show's
      * hidden episodes are one row, every other video its own. By title.

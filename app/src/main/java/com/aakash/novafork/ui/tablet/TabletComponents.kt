@@ -5,6 +5,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.InteractionSource
@@ -220,12 +221,13 @@ internal fun TabletBackButton(onClick: () -> Unit, modifier: Modifier = Modifier
     }
 }
 
-/** Non-interactive genre tag (genres are labels, not filters). */
+/** A genre on a title page: tapping it opens that genre's titles. */
 @Composable
-internal fun TabletTag(text: String, modifier: Modifier = Modifier) {
+internal fun TabletTag(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val shape = RoundedCornerShape(8.dp)
     Surface(
-        modifier = modifier,
-        shape = RoundedCornerShape(8.dp),
+        modifier = modifier.clip(shape).clickable(onClickLabel = "Show $text", onClick = onClick),
+        shape = shape,
         color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.6f),
         contentColor = MaterialTheme.colorScheme.onSurface,
     ) {

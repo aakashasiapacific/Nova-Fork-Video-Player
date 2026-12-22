@@ -119,6 +119,7 @@ fun PhoneVideoDetailsScreen(
                     badges = listOfNotNull(details.ageRating) + details.qualityBadges,
                     rating = details.rating,
                     genres = details.genres,
+                    onGenre = actions::openGenre,
                     maxBackdropHeight = backdropHeight,
                     modifier = Modifier.tintBand(tint, from = 1f, to = 0.8f),
                 )
