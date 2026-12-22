@@ -43,6 +43,7 @@ Status words: **Confirmed** means he said it works on his phone. **Fixed (untest
 | 22 Dec | Turning on Wi-Fi Only while a download ran over mobile data didn't stop it | The rule was only asked when a file was opened; now once a second as well | Fixed (untested): not confirmed on his phone |
 | 22 Dec | Pause or Cancel did nothing for up to a minute while a download was waiting for a server that didn't answer, and held up the next one; a connection could stay open behind it | The wait for the first answer couldn't be cancelled, and an answer that came after the cancel was never closed (`RemoteFiles`) | Fixed (untested): not confirmed on his phone |
 | 22 Dec | On Android 8 the list of unfinished downloads went into Android's own backup; on another phone it could point at someone else's video there and write into it | `downloads.json` was left out of the backup for Android 9 and later only | Fixed (untested): not confirmed on his phone |
+| 22 Dec | With Wi-Fi Only on, opening a channel list (.m3u) still fetched it over mobile data | The list has its own download, which never asked the rule (`MainViewModel.loadChannels`) | Fixed (untested): not confirmed on his phone |
 
 **Earlier fixes, 16 Oct to 26 Oct** (from the full read):
 

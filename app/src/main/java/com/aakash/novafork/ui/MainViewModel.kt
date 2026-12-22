@@ -34,6 +34,7 @@ import com.aakash.novafork.data.SmbCredentials
 import com.aakash.novafork.data.StoragePermissions
 import com.aakash.novafork.data.TmdbSearchResult
 import com.aakash.novafork.data.setAllWatched
+import com.aakash.novafork.data.WifiOnlyException
 import com.aakash.novafork.data.backup.AutoBackup
 import com.aakash.novafork.data.backup.BackupFormatException
 import com.aakash.novafork.data.backup.BackupManager
@@ -1015,10 +1016,13 @@ class MainViewModel(app: Application, private val savedState: SavedStateHandle) 
         local.update { it.copy(channels = ChannelsUi(url)) }
         viewModelScope.launch {
             val result = try {
+                graph.wifiOnly.check()
                 val list = withContext(Dispatchers.IO) { com.aakash.novafork.data.IptvPlaylist.load(url) }
                 ChannelsUi(url, loading = false, channels = list, error = if (list.isEmpty()) "No channels in this list" else null)
             } catch (e: CancellationException) {
                 throw e
+            } catch (e: WifiOnlyException) {
+                ChannelsUi(url, loading = false, error = e.message)
             } catch (e: Exception) {
                 ChannelsUi(url, loading = false, error = "Couldn't read the list: ${e.message ?: e.javaClass.simpleName}")
             }
