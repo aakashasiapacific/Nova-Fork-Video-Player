@@ -2451,6 +2451,8 @@ class PlayerController(
      * the controls up and Replay in the middle. Playing in the background, it closes instead.
      */
     private fun endHere() {
+        // Nothing is to play any more: leaving now must not go on in the background, awake.
+        _playRequested.value = false
         if (inBackground) finishPlayback() else _state.update { it.copy(finished = true) }
     }
 
