@@ -255,6 +255,9 @@ fun AudioContent(
     var infoSong by remember { mutableStateOf<SongEntity?>(null) }
     BackHandler(enabled = stack.isNotEmpty() || openPlaylist != null) { back() }
 
+    // The playlist just left, for its page to keep showing while it slides away.
+    val lastPlaylist = remember { mutableStateOf(openPlaylist) }
+    if (openPlaylist != null) lastPlaylist.value = openPlaylist
     val page = if (openPlaylist != null) "playlist:${openPlaylist.id}" else stack.lastOrNull() ?: HOME
     val backLabel = when {
         openPlaylist != null -> pageTitle(stack.lastOrNull() ?: HOME, library)
@@ -309,7 +312,7 @@ fun AudioContent(
     ) { shown ->
         when {
             shown == HOME -> LibraryHome(library, scan, hasAccess, onRequestAccess, ctx)
-            shown.startsWith("playlist:") && openPlaylist != null -> PlaylistPage(openPlaylist, ctx)
+            shown.startsWith("playlist:") -> lastPlaylist.value?.let { PlaylistPage(it, ctx) } ?: Missing(ctx)
             shown == PLAYLISTS -> PlaylistsPage(playlists, ctx)
             shown == FAVORITES -> {
                 val byId = library.songs.associateBy { it.id }
