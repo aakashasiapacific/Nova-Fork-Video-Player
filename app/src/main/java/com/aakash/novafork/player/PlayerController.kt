@@ -265,6 +265,9 @@ class PlayerController(
     /** The current video's shape read from its file before playback, for turning the screen early. */
     private var fileShape: VideoSize? = null
 
+    /** Seeks libVLC was asked for and hasn't made yet. */
+    private val seekTracker = SeekTracker()
+
     /** The length libVLC reports has not moved since it was first known (see [PlaybackRules.endedEarly]). */
     private var lengthSteady = true
 
@@ -1041,6 +1044,7 @@ class PlayerController(
     private fun resetSession() {
         playbackStarted = false
         ended = false
+        seekTracker.clear()
         lengthSteady = true
         pendingSeekMs = null
         rememberedAudio = null
@@ -1225,9 +1229,13 @@ class PlayerController(
     fun saveProgress() {
         if (released || !playbackStarted || ended || pendingSeekMs != null || _state.value.error != null) return
         val videoId = nowPlaying?.videoId ?: return
-        val position = mediaPlayer.time
+        val clock = mediaPlayer.time
         val duration = mediaPlayer.length.takeIf { it > 0 } ?: _state.value.durationMs
-        if (position < 0 || duration <= 0) return
+        if (clock < 0 || duration <= 0) return
+        val position = seekTracker.position(clock)
+        if (seekTracker.pending) {
+            PlayerDiagnostics.record("save: the seek hasn't landed (clock ${formatPosition(clock)}), saved ${formatPosition(position)}")
+        }
         persistPlayback(videoId, position, duration)
     }
 
@@ -1908,7 +1916,7 @@ class PlayerController(
         pendingSeekMs?.let { target ->
             pendingSeekMs = null
             if (mediaPlayer.isSeekable) {
-                mediaPlayer.setTime(target)
+                setTime(target)
                 lastPositionUpdate = SystemClock.uptimeMillis()
                 _position.value = target
             }
@@ -1979,6 +1987,7 @@ class PlayerController(
 
     private fun onEndReached() {
         pictureWatchJob?.cancel()
+        seekTracker.clear()
         val duration = _state.value.durationMs.takeIf { it > 0 } ?: mediaPlayer.length.coerceAtLeast(0L)
         if (endedEarly(duration)) return
         ended = true
@@ -2231,6 +2240,9 @@ class PlayerController(
 
     private fun onTimeChanged(timeMs: Long) {
         val now = SystemClock.uptimeMillis()
+        if (seekTracker.onTime(timeMs, now)) PlayerDiagnostics.record("seek landed at ${formatPosition(timeMs)}")
+        // Still the old place: the position stays at the target.
+        if (seekTracker.pending) return
         if (now - lastPositionUpdate < POSITION_UPDATE_INTERVAL_MS) return
         lastPositionUpdate = now
         _position.value = timeMs
@@ -2825,13 +2837,20 @@ class PlayerController(
             // Not playing yet: replaces the resume point instead.
             pendingSeekMs = targetMs
         } else {
-            mediaPlayer.setTime(targetMs)
+            setTime(targetMs)
         }
         lastPositionUpdate = SystemClock.uptimeMillis()
         _position.value = targetMs
     }
 
-    private fun currentPositionMs(): Long = mediaPlayer.time.takeIf { it >= 0 } ?: _position.value
+    private fun setTime(targetMs: Long) {
+        seekTracker.onSeek(targetMs, fromMs = currentPositionMs(), nowMs = SystemClock.uptimeMillis())
+        mediaPlayer.setTime(targetMs)
+    }
+
+    /** Where playback is, or is about to be once a seek lands. */
+    private fun currentPositionMs(): Long =
+        seekTracker.position(mediaPlayer.time.takeIf { it >= 0 } ?: _position.value)
 
     private fun clampPosition(positionMs: Long): Long {
         val duration = _state.value.durationMs
