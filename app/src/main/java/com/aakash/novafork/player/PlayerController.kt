@@ -1195,12 +1195,10 @@ class PlayerController(
         val content = try {
             TvContent.of(appContext, graph, uri, extension)
         } catch (e: NotForTvException) {
-            tv.stop()
             showError(e.message.orEmpty())
             return
         } catch (e: IOException) {
             Log.w(TAG, "Couldn't open a video for the TV: ${e.javaClass.simpleName}")
-            tv.stop()
             showError(errorMessage(nowPlaying?.kind))
             return
         }
@@ -3260,6 +3258,8 @@ class PlayerController(
     }
 
     private fun showError(message: String) {
+        // The next video can't go to the TV: the one before doesn't play on there behind the error.
+        if (!mediaReady) tv?.stop()
         recovery.onFailed(wanted = _playRequested.value)
         _playRequested.value = false
         audio.unregisterNoisyReceiver()

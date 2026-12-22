@@ -47,6 +47,7 @@ Status words: **Confirmed** means he said it works on his phone. **Fixed (untest
 | 22 Dec | A saved stream link sent to a DLNA TV failed with "Videos from FTP, SFTP and NFS can't be sent to a TV", though the same link typed in worked | Saved links have a source of their own, which was taken for one the app can't read (`TvContent`) | Fixed (untested): not confirmed on his phone |
 | 22 Dec | After the Wi-Fi dropped during a cast to a DLNA TV, Try Again failed every time until the cast was stopped and started anew | The commands and the phone's video server stayed tied to the old Wi-Fi connection. Opening on the TV now takes the present one (`TvPlayer.load`) | Fixed (untested): not confirmed on his phone |
 | 22 Dec | On a DLNA TV that doesn't report a video's length, the end showed "Stopped on TV", the next episode didn't follow and the place wasn't saved | The end was told from the TV's own length only. The library's is used when the TV gives none, if it is known (`TvPlayer.load`) | Fixed (untested): not confirmed on his phone |
+| 22 Dec | Skipping to a video that couldn't play (gone from the library, or held by Wi-Fi Only) during a cast left the last one playing on the DLNA TV behind the error | Only a video that couldn't be read stopped the TV; now any failure before the hand-over does (`PlayerController.showError`). No test: the player needs libVLC | Fixed (untested): not confirmed on his phone |
 
 **Earlier fixes, 16 Oct to 26 Oct** (from the full read):
 
