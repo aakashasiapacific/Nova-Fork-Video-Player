@@ -29,6 +29,7 @@ import com.aakash.novafork.data.PosterColumns
 import com.aakash.novafork.data.Settings
 import com.aakash.novafork.ui.adaptive.DeviceLayout
 import com.aakash.novafork.ui.common.FolderBookmarks
+import com.aakash.novafork.ui.model.LibraryItemUi
 import com.aakash.novafork.ui.model.AppUiState
 import com.aakash.novafork.ui.model.CastUi
 import com.aakash.novafork.ui.model.LibraryFilter
@@ -165,7 +166,7 @@ class TabletScreensTest {
                 starring = "Timothée Chalamet, Zendaya, Rebecca Ferguson",
                 directedBy = "Denis Villeneuve",
                 collectionName = "Dune Collection",
-                collection = state.home.movies.take(2),
+                collection = state.library.items.filterIsInstance<LibraryItemUi.Video>().map { it.card }.take(2),
                 downloadable = true,
                 historyLine = "Played once · last on 2 Nov",
                 languageLine = "Audio: English, French · Subtitles: English",
