@@ -385,6 +385,8 @@ internal fun ShowMenuItems(details: ShowDetailsUi, actions: AppActions, close: (
             actions.setWatched(allEpisodes.map { it.videoId }, !showWatched)
         },
     )
+    // A show with one season has no season menu on the phone.
+    details.seasons.singleOrNull()?.let { SeasonDownloadItems(it, close) }
     RenameInLibraryMenuItems(
         titleKey = details.titleKey,
         customised = details.titleCustomised,
@@ -442,6 +444,7 @@ internal fun SeasonOptionItems(season: SeasonUi, actions: AppActions, close: () 
             actions.setWatched(season.episodes.map { it.videoId }, !allWatched)
         },
     )
+    SeasonDownloadItems(season, close)
 }
 
 /**

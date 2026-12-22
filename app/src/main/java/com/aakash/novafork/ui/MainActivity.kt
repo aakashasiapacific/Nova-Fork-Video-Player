@@ -155,6 +155,7 @@ class MainActivity : ComponentActivity() {
                     return
                 }
                 viewModel.dismissDialog()
+                com.aakash.novafork.data.RecentStreams(this@MainActivity).opened(link)
                 // An IPTV channel list opens as a page of its channels.
                 if (com.aakash.novafork.data.IptvPlaylist.isChannelList(link)) {
                     viewModel.openChannelList(link)
@@ -452,6 +453,8 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         viewModel.onShown(true)
+        // Downloads cut off when the app was closed go on.
+        com.aakash.novafork.download.VideoDownloads.onAppOpened(this)
         // Every return to the app looks for new videos again, silently, as at launch.
         if (started) viewModel.onAppReturned()
         started = true

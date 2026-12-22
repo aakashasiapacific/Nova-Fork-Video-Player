@@ -65,6 +65,14 @@ data class QueueItemUi(
 )
 
 /** A device on the local network the video can be cast to (Chromecast), as libVLC found it. */
+/** One version of a .m3u8 stream: "1080p · 5.2 Mbps". */
+@Immutable
+data class StreamQualityUi(
+    val label: String,
+    /** Bits a second, which also names it: see [PlayerActions.selectQuality]. */
+    val bandwidth: Long,
+)
+
 @Immutable
 data class CastDeviceUi(
     /** Pass to [PlayerActions.startCasting]; stays the same while the device is on the network. */
@@ -187,6 +195,10 @@ data class PlayerUiState(
     val queue: List<QueueItemUi> = emptyList(),
     /** Index of the playing item in [queue]; 0 while [queue] is empty. */
     val queueIndex: Int = 0,
+    /** The versions a .m3u8 stream comes in, best first; empty when there is no choice. */
+    val qualities: List<StreamQualityUi> = emptyList(),
+    /** The [StreamQualityUi.bandwidth] picked; null = automatic, by the connection's speed. */
+    val quality: Long? = null,
     /** Cast devices on the local network; looked for while the player is shown or casting. */
     val castDevices: List<CastDeviceUi> = emptyList(),
     /**
@@ -288,6 +300,9 @@ interface PlayerActions {
 
     /** Plays on this device again, from where the cast was. */
     fun stopCasting()
+
+    /** Keeps a .m3u8 stream to the version of [bandwidth]; null picks by the connection's speed again. */
+    fun selectQuality(bandwidth: Long?) {}
 
     /** Looks for cast devices again; [PlayerUiState.castDevices] refills within a few seconds. */
     fun scanForCastDevices()

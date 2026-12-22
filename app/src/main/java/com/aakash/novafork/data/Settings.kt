@@ -164,6 +164,8 @@ data class Settings(
     val showStreamStats: Boolean = false,
     /** How much of a network video libVLC buffers ahead, in ms (more rides out a slow connection). */
     val networkBufferMs: Int = 1500,
+    /** Shares, servers and stream links stay off mobile data (see [WifiOnly]). */
+    val networkWifiOnly: Boolean = false,
     /** Leaving the app while a video plays shrinks it into a picture-in-picture window. */
     val pipOnLeave: Boolean = false,
     /** A TV or monitor on a cable shows only the video, and the phone the controls; off, it mirrors the phone. */

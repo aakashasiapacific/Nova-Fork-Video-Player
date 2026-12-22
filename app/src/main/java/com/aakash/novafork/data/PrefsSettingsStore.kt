@@ -94,6 +94,7 @@ class PrefsSettingsStore(context: Context) : SettingsStore {
             putBoolean(KEY_NEW_EPISODE_ALERTS, s.newEpisodeAlerts)
             putBoolean(KEY_SHOW_STREAM_STATS, s.showStreamStats)
             putInt(KEY_NETWORK_BUFFER_MS, s.networkBufferMs)
+            putBoolean(KEY_NETWORK_WIFI_ONLY, s.networkWifiOnly)
             putInt(KEY_SUBTITLE_MARGIN, s.subtitleMargin)
             putBoolean(KEY_HAPTICS, s.haptics)
             putBoolean(KEY_PIP_ON_LEAVE, s.pipOnLeave)
@@ -181,6 +182,7 @@ class PrefsSettingsStore(context: Context) : SettingsStore {
         const val KEY_NEW_EPISODE_ALERTS = "new_episode_alerts"
         const val KEY_SHOW_STREAM_STATS = "show_stream_stats"
         const val KEY_NETWORK_BUFFER_MS = "network_buffer_ms"
+        const val KEY_NETWORK_WIFI_ONLY = "network_wifi_only"
         const val KEY_SUBTITLE_MARGIN = "subtitle_margin"
         const val KEY_HAPTICS = "haptics"
         const val KEY_PIP_ON_LEAVE = "pip_on_leave"
@@ -263,6 +265,7 @@ class PrefsSettingsStore(context: Context) : SettingsStore {
             KEY_NEW_EPISODE_ALERTS to SettingType.BOOLEAN,
             KEY_SHOW_STREAM_STATS to SettingType.BOOLEAN,
             KEY_NETWORK_BUFFER_MS to SettingType.INT,
+            KEY_NETWORK_WIFI_ONLY to SettingType.BOOLEAN,
             KEY_SUBTITLE_MARGIN to SettingType.INT,
             KEY_HAPTICS to SettingType.BOOLEAN,
             KEY_PIP_ON_LEAVE to SettingType.BOOLEAN,
@@ -362,6 +365,7 @@ class PrefsSettingsStore(context: Context) : SettingsStore {
                 newEpisodeAlerts = prefs.boolean(KEY_NEW_EPISODE_ALERTS, defaults.newEpisodeAlerts),
                 showStreamStats = prefs.boolean(KEY_SHOW_STREAM_STATS, defaults.showStreamStats),
                 networkBufferMs = prefs.int(KEY_NETWORK_BUFFER_MS, defaults.networkBufferMs).coerceIn(500, 30_000),
+                networkWifiOnly = prefs.boolean(KEY_NETWORK_WIFI_ONLY, defaults.networkWifiOnly),
                 subtitleMargin = prefs.int(KEY_SUBTITLE_MARGIN, defaults.subtitleMargin).coerceIn(0, 300),
                 haptics = prefs.boolean(KEY_HAPTICS, defaults.haptics),
                 pipOnLeave = prefs.boolean(KEY_PIP_ON_LEAVE, defaults.pipOnLeave),

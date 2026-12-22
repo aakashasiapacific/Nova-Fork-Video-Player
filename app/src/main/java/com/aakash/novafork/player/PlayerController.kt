@@ -27,11 +27,13 @@ import com.aakash.novafork.data.AspectMode
 import com.aakash.novafork.data.Connectivity
 import com.aakash.novafork.data.HwDecoding
 import com.aakash.novafork.data.Settings
+import com.aakash.novafork.data.WifiOnly
 import com.aakash.novafork.data.SmbCredentials
 import com.aakash.novafork.data.db.VideoEntity
 import com.aakash.novafork.data.db.VideoKind
 import com.aakash.novafork.data.db.VideoWithMeta
 import com.aakash.novafork.sources.DownloadedSubtitles
+import com.aakash.novafork.sources.RemoteFiles
 import com.aakash.novafork.sources.SubtitleFinder
 import com.aakash.novafork.ui.model.Artwork
 import com.aakash.novafork.ui.model.BookmarkUi
@@ -486,6 +488,45 @@ class PlayerController(
         }
     }
 
+    /** The next network video's start, loaded while this one ends. */
+    private val earlyStart = EarlyStart(scope) { videoId ->
+        val video = graph.library.video(videoId)?.video ?: return@EarlyStart null
+        val source = graph.library.sourceForVideo(videoId) ?: return@EarlyStart null
+        if (!RemoteFiles.canRead(source.type)) return@EarlyStart null
+        withContext(Dispatchers.IO) {
+            PrefetchedVideo.load({ from, validator -> graph.remoteFiles.open(source, video.uri, from, validator) })
+        }?.let { video.uri to it }
+    }
+
+    /** Goes on with a network video when the Wi-Fi is back. */
+    private val recovery = NetworkRecovery(
+        scope,
+        graph.network.changes,
+        object : NetworkRecovery.Host {
+            override val playsNetworkVideo get() = !released && !isCasting && nowPlaying?.kind?.isLocal == false
+            override val wantsToPlay get() = this@PlayerController.wantsToPlay
+            override val failed get() = _state.value.error != null
+            override val positionMs get() = _position.value
+
+            override val blocked get() = graph.wifiOnly.blocks
+
+            override fun block() {
+                saveProgress()
+                openJob?.cancel()
+                showError(WifiOnly.MESSAGE)
+                mediaPlayer.stop()
+            }
+
+            override fun reopen() {
+                val request = lastRequest ?: return
+                // Ending early at this place again would be the connection again, not a cut-off file.
+                earlyEnd = null
+                val position = _position.value.takeIf { playbackStarted && it > 0 } ?: request.startPositionMs
+                openSession(request.copy(startPositionMs = position), carriedChoices())
+            }
+        },
+    )
+
     /** Current position for the activity's saved state. */
     val positionMs: Long get() = if (released) _position.value else currentPositionMs()
 
@@ -610,6 +651,7 @@ class PlayerController(
         if (released) return
         val hadContent = hasContent
         saveProgress()
+        earlyStart.clear()
         openJob?.cancel()
         subtitleJob?.cancel()
         subtitleSearchJob?.cancel()
@@ -664,6 +706,7 @@ class PlayerController(
     private fun openSession(request: PlayRequest, carry: CarriedChoices?) {
         if (released) return
         saveProgress()
+        recovery.onOpened()
         pauseAfterReopen = false
         openJob?.cancel()
         subtitleJob?.cancel()
@@ -927,6 +970,10 @@ class PlayerController(
         val decoding = MediaSource.decodingFor(uri, settings.hardwareDecoding)
         this.decoding = decoding
         PlayerDiagnostics.record("open: ${describeSource(kind, fileName)}, ${decodingLabel(decoding)}")
+        if (!kind.isLocal && graph.wifiOnly.blocks) {
+            showError(WifiOnly.MESSAGE)
+            return
+        }
         val opened = openMedia(uri, kind, settings, decoding)
         if (opened == null) {
             showError(errorMessage(kind))
@@ -938,6 +985,7 @@ class PlayerController(
         }
         startMedia(opened)
         loadNeighbours(entry)
+        loadQualities(uri)
     }
 
     /**
@@ -1019,10 +1067,11 @@ class PlayerController(
     private suspend fun openMedia(uri: String, kind: UriKind, settings: Settings, decoding: HwDecoding): OpenedMedia? {
         val credentials = if (kind == UriKind.SMB) smbCredentialsFor(uri) else null
         val forRenderer = isCasting
+        val early = if (forRenderer) null.also { earlyStart.clear() } else earlyStart.take(uri)
         val result = AtomicReference<OpenedMedia?>(null)
         try {
             withContext(Dispatchers.IO) {
-                result.set(MediaSource.open(appContext, libVLC, uri, settings, decoding, credentials, forRenderer))
+                result.set(MediaSource.open(appContext, libVLC, early ?: uri, settings, decoding, credentials, forRenderer))
             }
         } catch (e: CancellationException) {
             result.getAndSet(null)?.discard()
@@ -1032,7 +1081,43 @@ class PlayerController(
             PlayerDiagnostics.record("open: couldn't build the media: ${e.javaClass.simpleName}")
             return null
         }
-        return result.getAndSet(null)
+        return result.getAndSet(null)?.also { opened ->
+            quality?.takeIf { it.first == uri }?.let { (_, bandwidth) ->
+                StreamQuality.options(bandwidth).forEach(opened.media::addOption)
+            }
+        }
+    }
+
+    /** The version of a .m3u8 stream picked for it (by URI); others choose by themselves. */
+    private var quality: Pair<String, Long>? = null
+
+    /** Lists the versions [uri] comes in, for the options. */
+    private suspend fun loadQualities(uri: String) {
+        if (isCasting || !StreamQuality.isPlaylist(uri)) return
+        val found = try {
+            StreamQuality.load(graph.http, uri)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "Couldn't read a stream's versions: ${e.javaClass.simpleName}")
+            return
+        }
+        if (nowPlaying?.uri == uri) {
+            _state.update { it.copy(qualities = found, quality = quality?.takeIf { (of, _) -> of == uri }?.second) }
+        }
+    }
+
+    override fun selectQuality(bandwidth: Long?) {
+        val uri = nowPlaying?.uri
+        val request = lastRequest
+        if (released || uri == null || request == null || isCasting || bandwidth == _state.value.quality) return
+        quality = bandwidth?.let { uri to it }
+        PlayerDiagnostics.record("quality: ${bandwidth ?: "automatic"}")
+        // A live stream goes on from now; anything else from where it is.
+        val position = currentPositionMs().takeIf { it > 0 && _state.value.seekable } ?: request.startPositionMs
+        val paused = playbackStarted && !_playRequested.value
+        openSession(request.copy(startPositionMs = position), carriedChoices())
+        pauseAfterReopen = paused
     }
 
     private suspend fun smbCredentialsFor(uri: String): SmbCredentials? {
@@ -1357,6 +1442,7 @@ class PlayerController(
         _playRequested.value = false
         audio.release()
         castDiscovery.release()
+        earlyStart.clear()
         mediaPlayer.setEventListener(null)
         mediaPlayer.stop()
         attachedLayout?.let { mediaPlayer.detachViews() }
@@ -2239,6 +2325,13 @@ class PlayerController(
 
     private fun onError() {
         pictureWatchJob?.cancel()
+        val request = lastRequest
+        if (earlyStart.playing != null && !playbackStarted && request != null) {
+            // Through this phone's own server it didn't start: the plain way then.
+            PlayerDiagnostics.record("open: not through the loaded start, opening the usual way")
+            openSession(request, carriedChoices())
+            return
+        }
         val fallBack = errorMayBeHardwareDecoding()
         reportPlaybackError(fallingBack = fallBack)
         if (fallBack && fallBackToSoftwareDecoding("playback error")) return
@@ -2246,6 +2339,7 @@ class PlayerController(
         val castingTo = _state.value.castingTo
         val message = if (castingTo != null) castErrorMessage(castingTo) else errorMessage(kind)
         audio.unregisterNoisyReceiver()
+        recovery.onFailed(wanted = _playRequested.value)
         _playRequested.value = false
         _state.update { it.copy(isPlaying = false, isBuffering = false, error = message) }
         mediaPlayer.stop()
@@ -2362,6 +2456,12 @@ class PlayerController(
         if (now - lastPositionUpdate < POSITION_UPDATE_INTERVAL_MS) return
         lastPositionUpdate = now
         _position.value = timeMs
+        val current = _state.value
+        if (!isCasting && current.repeatMode != RepeatMode.ONE && current.durationMs > 0) {
+            earlyStart.onTime(current.durationMs - timeMs) {
+                if (usesQueue) queue.nextPosition(wrapsQueue)?.let(queue.playOrder::getOrNull) else nextEntry?.video?.id
+            }
+        }
     }
 
     private fun onVideoOutput() {
@@ -3029,6 +3129,7 @@ class PlayerController(
     }
 
     private fun showError(message: String) {
+        recovery.onFailed(wanted = _playRequested.value)
         _playRequested.value = false
         audio.unregisterNoisyReceiver()
         _state.update { it.copy(error = message, isPlaying = false, isBuffering = false) }

@@ -49,6 +49,7 @@ fun NovaDialogs(dialog: DialogUi?, actions: AppActions, playlists: List<Playlist
             title = "Open Network Stream",
             confirmLabel = "Play",
             askForName = false,
+            showRecent = true,
             onConfirm = { _, url -> actions.playUrl(url) },
             onDismiss = actions::dismissDialog,
         )
@@ -95,6 +96,7 @@ private fun StreamUrlDialog(
     title: String,
     confirmLabel: String,
     askForName: Boolean,
+    showRecent: Boolean = false,
     onConfirm: (name: String, url: String) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -158,6 +160,7 @@ private fun StreamUrlDialog(
                         keyboardActions = KeyboardActions(onDone = { submit() }),
                     )
                 }
+                if (showRecent) RecentStreamList(onOpen = { onConfirm("", it) })
             }
         },
         confirmButton = {

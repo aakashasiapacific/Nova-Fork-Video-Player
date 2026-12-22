@@ -190,6 +190,16 @@ private fun libraryGroups(state: SettingsUi, actions: AppActions): List<Settings
             footer = "SMB, FTP, SFTP, NFS, WebDAV, DLNA, Jellyfin, Emby or Plex.",
         ),
         SettingsGroup(
+            key = "wifi-only",
+            title = null,
+            rows = listOf(
+                switchRow("wifi-only", R.drawable.ic_wifi, "Wi-Fi Only", state.settings.networkWifiOnly) { on ->
+                    actions.updateSettings { it.copy(networkWifiOnly = on) }
+                },
+            ),
+            footer = "Shares, servers and stream links are not played, scanned or downloaded on mobile data.",
+        ),
+        SettingsGroup(
             key = "rescan",
             title = null,
             rows = listOf(actionRow("rescan", R.drawable.ic_refresh, "Rescan library", onClick = actions::refresh)),
@@ -258,6 +268,22 @@ private fun AllFilesAccessRow(shape: Shape, granted: Boolean, canRequest: Boolea
 /** A source in one line: its name, then how many videos (or that it scans, or what went wrong). */
 @Composable
 private fun SourceRow(shape: Shape, source: SourceUi, onEdit: (() -> Unit)?, onRemove: () -> Unit, onScan: (() -> Unit)? = null) {
+    val speedTest = rememberSourceSpeedTest(source)
+    Column {
+        SourceRowLine(shape, source, onEdit, onRemove, onScan, speedTest)
+        speedTest?.let { SpeedTestLine(it) }
+    }
+}
+
+@Composable
+private fun SourceRowLine(
+    shape: Shape,
+    source: SourceUi,
+    onEdit: (() -> Unit)?,
+    onRemove: () -> Unit,
+    onScan: (() -> Unit)?,
+    speedTest: SourceSpeedTest?,
+) {
     RowSurface(shape = shape, onClick = onEdit) {
         RowIcon(sourceTypeIcon(source.type))
         RowTitle(source.name, Modifier.weight(1f))
@@ -307,6 +333,16 @@ private fun SourceRow(shape: Shape, source: SourceUi, onEdit: (() -> Unit)?, onR
                         onClick = {
                             menuOpen = false
                             onScan()
+                        },
+                    )
+                }
+                if (speedTest != null && !speedTest.running) {
+                    NovaMenuItem(
+                        text = { Text("Speed Test") },
+                        leadingIcon = { NovaIcon(R.drawable.ic_speed, contentDescription = null) },
+                        onClick = {
+                            menuOpen = false
+                            speedTest.start()
                         },
                     )
                 }
