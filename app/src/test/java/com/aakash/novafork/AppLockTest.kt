@@ -3,6 +3,7 @@ package com.aakash.novafork
 import android.app.Application
 import android.content.Context
 import android.content.res.Configuration
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.activity.ComponentActivity
 import androidx.test.core.app.ApplicationProvider
 import com.aakash.novafork.ui.AppLock
@@ -45,6 +46,9 @@ class AppLockTest {
         app.unregisterActivityLifecycleCallbacks(AppLock)
         AppLock.canAsk = canAskBefore
         AppLock.now = nowBefore
+        // The lock's state outlives this test, and with its main loop gone nobody would hear of the
+        // last changes: the next Compose test would wait for that forever.
+        Snapshot.sendApplyNotifications()
     }
 
     private fun start(on: Boolean) {

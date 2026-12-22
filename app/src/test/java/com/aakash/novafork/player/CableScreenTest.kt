@@ -3,6 +3,7 @@ package com.aakash.novafork.player
 import android.app.Activity
 import android.hardware.display.DisplayManager
 import android.view.Display
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -20,9 +21,16 @@ import org.videolan.libvlc.util.VLCVideoLayout
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class CableScreenTest {
-    private val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
+    private val opened = Robolectric.buildActivity(Activity::class.java).setup()
+    private val activity = opened.get()
     private var layout: VLCVideoLayout? = null
     private val screen = CableScreen(activity) { layout = it }
+
+    @After
+    fun close() {
+        screen.stop()
+        opened.pause().stop().destroy()
+    }
 
     private fun plugIn(): Int {
         val id = ShadowDisplayManager.addDisplay("w1280dp-h720dp-land")
