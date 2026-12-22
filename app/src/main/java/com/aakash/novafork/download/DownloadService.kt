@@ -219,7 +219,8 @@ class DownloadService : Service() {
             }
             null -> when (val state = stopAs) {
                 null -> drop(item)
-                else -> VideoDownloads.change(id) { it.copy(state = state) }
+                // "Reconnecting…" is over with a pause; what an interruption noted stays.
+                else -> VideoDownloads.change(id) { it.copy(state = state, note = it.note.takeIf { state != DownloadState.PAUSED }) }
             }
         }
     }

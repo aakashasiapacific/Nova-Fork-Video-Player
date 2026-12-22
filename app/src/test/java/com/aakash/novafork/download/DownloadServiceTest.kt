@@ -156,6 +156,16 @@ class DownloadServiceTest {
     }
 
     @Test
+    fun aPauseWhileReconnectingDoesNotSayItStillReconnects() {
+        server.cutAfter = 300_000
+        send(DownloadService.ACTION_START, ids[0])
+        waitFor("a new try") { VideoDownloads.item(ids[0])?.note == "Reconnecting…" }
+        send(DownloadService.ACTION_PAUSE, ids[0])
+        waitFor("a pause") { VideoDownloads.item(ids[0])?.state == DownloadState.PAUSED }
+        assertEquals(null, VideoDownloads.item(ids[0])?.note)
+    }
+
+    @Test
     fun aMissingFileFailsAndLeavesNothing() {
         server.status = 404
         send(DownloadService.ACTION_START, ids[0])
