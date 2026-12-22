@@ -31,8 +31,8 @@ object NameExamples {
 
     val groups: List<NameExampleGroup> = listOf(
         NameExampleGroup(
-            title = "Films",
-            tip = "The title, then the year. The year tells films of the same name apart.",
+            title = "Movies",
+            tip = "The title, then the year. The year tells movies of the same name apart.",
             examples = listOf(
                 movie("Heat (1995).mkv", "Heat", 1995),
                 movie("Dune.Part.Two.2024.2160p.WEB-DL.mkv", "Dune Part Two", 2024, resolution = "2160p"),

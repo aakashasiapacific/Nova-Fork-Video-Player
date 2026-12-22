@@ -415,7 +415,13 @@ private fun ShowHeadline(details: ShowDetailsUi, actions: AppActions) {
             Spacer(Modifier.height(12.dp))
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (meta.isNotEmpty()) {
-                    Text(meta, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    // Gives way to the badges: with large text it wraps, not the rating.
+                    Text(
+                        meta,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
                 }
                 MetaBadges(badges)
                 RatingPill(details.rating)

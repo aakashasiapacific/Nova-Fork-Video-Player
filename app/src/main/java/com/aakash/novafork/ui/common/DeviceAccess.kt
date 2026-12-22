@@ -126,7 +126,7 @@ fun DeviceStorageEmptyState(
             modifier = modifier,
             actionLabel = "Rescan",
             onAction = onRescan,
-            secondaryLabel = "Library diagnostics",
+            secondaryLabel = "Library Diagnostics",
             onSecondary = onDiagnostics,
         )
         else -> EmptyState(
@@ -137,7 +137,7 @@ fun DeviceStorageEmptyState(
             modifier = modifier,
             actionLabel = "Rescan",
             onAction = onRescan,
-            secondaryLabel = "Library diagnostics",
+            secondaryLabel = "Library Diagnostics",
             onSecondary = onDiagnostics,
         )
     }

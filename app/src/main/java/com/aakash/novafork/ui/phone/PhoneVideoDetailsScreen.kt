@@ -72,6 +72,7 @@ import com.aakash.novafork.ui.common.resumeLine
 import com.aakash.novafork.ui.model.AppActions
 import com.aakash.novafork.ui.model.MediaKind
 import com.aakash.novafork.ui.model.VideoDetailsUi
+import com.aakash.novafork.ui.settings.RowChevron
 import com.aakash.novafork.ui.theme.NovaColors
 import kotlin.math.roundToInt
 
@@ -363,7 +364,7 @@ private fun FromShowCard(showTitle: String, onClick: () -> Unit, modifier: Modif
                 Text("From", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(showTitle, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
-            NovaIcon(R.drawable.ic_chevron_right, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            RowChevron()
         }
     }
 }

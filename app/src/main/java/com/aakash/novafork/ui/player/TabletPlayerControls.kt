@@ -273,7 +273,7 @@ private fun TabletBottomBar(
                 // What the ⋮ menu held, as icons beside them (owner: nothing hidden in a menu).
                 PlayerIconButton(
                     icon = state.aspect.iconRes(),
-                    contentDescription = "Aspect ratio: ${state.aspect.label}",
+                    contentDescription = "Aspect Ratio: ${state.aspect.label}",
                     onClick = { onOpenPanel(PlayerPanel.ASPECT) },
                     buttonSize = 56.dp,
                     iconSize = 26.dp,
@@ -306,7 +306,7 @@ private fun TabletBottomBar(
                 }
                 if (PlayerButton.BACKGROUND.key !in state.hiddenButtons) PlayerIconButton(
                     icon = R.drawable.ic_player_headphones,
-                    contentDescription = "Play in background",
+                    contentDescription = "Play in Background",
                     onClick = actions::playInBackground,
                     buttonSize = 56.dp,
                     iconSize = 26.dp,

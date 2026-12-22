@@ -70,7 +70,7 @@ internal enum class PlayerPanel { AUDIO, SUBTITLES, SPEED, ASPECT }
 /** Lists that open over the player (phone bottom sheet, tablet side panel), apart from the track options. */
 internal enum class PlayerSheet(val title: String) {
     QUEUE("Queue"),
-    CAST("Cast to a device"),
+    CAST("Cast to a Device"),
     CHAPTERS("Chapters"),
     BOOKMARKS("Bookmarks"),
 }
@@ -233,7 +233,7 @@ internal fun PlayerToggleButton(
                 Box(
                     Modifier
                         .align(Alignment.BottomCenter)
-                        .offset(y = 7.dp)
+                        .offset(y = 5.dp)
                         .size(4.dp)
                         .clip(CircleShape)
                         .background(accent),

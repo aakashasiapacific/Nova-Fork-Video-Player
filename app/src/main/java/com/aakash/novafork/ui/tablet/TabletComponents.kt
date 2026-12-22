@@ -608,7 +608,7 @@ internal fun TabletEpisodeCard(
         footnote = metaLine(episodeLengthLabel(episode), airDateLabel(episode.airDate)),
         progress = episode.progress,
         watched = episode.watched,
-        badge = if (isNextUp) "Next up" else null,
+        badge = if (isNextUp) "Next Up" else null,
         highlighted = isNextUp,
         blurArt = spoilerHidden,
     )

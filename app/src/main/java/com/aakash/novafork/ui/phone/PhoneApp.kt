@@ -152,6 +152,7 @@ import com.aakash.novafork.ui.common.activeColor
 import com.aakash.novafork.ui.common.iosOverscroll
 import com.aakash.novafork.ui.common.rememberScreenCornerRadius
 import com.aakash.novafork.ui.common.tabIconRes
+import com.aakash.novafork.ui.common.tabLabelStyle
 import com.aakash.novafork.ui.model.AppActions
 import com.aakash.novafork.ui.model.AppUiState
 import com.aakash.novafork.ui.model.Route
@@ -793,7 +794,7 @@ private fun PhoneNavigationBar(
                     }
                     Text(
                         tab.label,
-                        style = MaterialTheme.typography.labelSmall,
+                        style = tabLabelStyle(),
                         fontWeight = FontWeight.Medium,
                         color = tint,
                         maxLines = 1,

@@ -57,8 +57,10 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -92,6 +94,8 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
@@ -104,6 +108,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -155,6 +160,7 @@ import com.aakash.novafork.ui.common.iosScrollIndicator
 import com.aakash.novafork.ui.common.rememberRowSnap
 import com.aakash.novafork.ui.common.rightClick
 import com.aakash.novafork.ui.common.stretchWithPull
+import com.aakash.novafork.ui.settings.RowChevron
 import com.aakash.novafork.ui.theme.AudioTheme
 import com.aakash.novafork.ui.theme.NovaColors
 import kotlin.math.pow
@@ -335,7 +341,9 @@ fun AudioContent(
         },
         label = "audioPage",
     ) { shown ->
-        when {
+        // The pages size their text by itself: the line height follows it, so a long title's two
+        // lines never touch and a small caption's never drift apart.
+        ProvideTextStyle(LocalTextStyle.current.copy(lineHeight = 1.29.em)) { when {
             shown == HOME -> LibraryHome(library, scan, hasAccess, onRequestAccess, ctx)
             shown.startsWith("playlist:") -> lastPlaylist.value?.let { PlaylistPage(it, ctx) } ?: Missing(ctx)
             shown == PLAYLISTS -> PlaylistsPage(playlists, ctx)
@@ -370,7 +378,7 @@ fun AudioContent(
             shown.startsWith(GENRE) -> library.genres.firstOrNull { it.name == shown.removePrefix(GENRE) }
                 ?.let { SongsPage(it.name, it.songs, ctx) } ?: Missing(ctx)
             else -> Missing(ctx)
-        }
+        } }
     }
 
     infoSong?.let { song -> SongInfoSheet(song = song, onDismiss = { infoSong = null }) }
@@ -481,7 +489,7 @@ private fun LibraryHome(
 ) {
     AudioPage("Library") {
         row("title") {
-            Row(Modifier.padding(top = 20.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.padding(top = 16.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("Library", fontSize = 34.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f).stretchWithPull())
                 MoreButton("Library options") { close ->
                     NovaMenuItem(
@@ -1262,7 +1270,7 @@ internal fun PageTitle(title: String) {
         fontWeight = FontWeight.Bold,
         maxLines = 2,
         overflow = TextOverflow.Ellipsis,
-        modifier = Modifier.padding(top = 4.dp, bottom = 12.dp).stretchWithPull(),
+        modifier = Modifier.padding(bottom = 4.dp).stretchWithPull(),
     )
 }
 
@@ -1382,7 +1390,7 @@ internal fun CategoryRow(@DrawableRes icon: Int, label: String, divider: Boolean
         Row(Modifier.padding(vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
             NovaIcon(icon, contentDescription = null, tint = NovaColors.AppleMusicRed, modifier = Modifier.size(26.dp))
             Text(label, fontSize = 21.sp, modifier = Modifier.padding(start = 16.dp).weight(1f))
-            NovaIcon(R.drawable.ic_chevron_right, contentDescription = null, tint = Color.White.copy(alpha = 0.3f))
+            RowChevron()
         }
         if (divider) HorizontalDivider(Modifier.padding(start = 42.dp), thickness = 0.5.dp, color = Color.White.copy(alpha = 0.15f))
     }
@@ -1906,20 +1914,31 @@ internal fun ListRow(
     chevron: Boolean = true,
     trailing: (@Composable () -> Unit)? = null,
 ) {
-    Column(Modifier.clickable(onClick = onClick)) {
+    // Where the title starts, past artwork of any size: the line below starts there, as in the song lists.
+    var textStart by remember { mutableFloatStateOf(0f) }
+    Column(
+        Modifier
+            .clickable(onClick = onClick)
+            .drawBehind {
+                val line = 0.5.dp.toPx()
+                drawRect(Color.White.copy(alpha = 0.12f), topLeft = Offset(textStart, size.height - line), size = Size(size.width - textStart, line))
+            },
+    ) {
         Row(Modifier.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             if (art != null) {
                 art()
                 Spacer(Modifier.width(14.dp))
             }
-            Column(Modifier.weight(1f)) {
+            Column(Modifier.weight(1f).onPlaced { textStart = it.positionInParent().x }) {
                 Text(title, fontSize = 17.sp, color = titleColor, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 if (subtitle != null) Text(subtitle, fontSize = 13.sp, color = Color.White.copy(alpha = 0.55f))
             }
             trailing?.invoke()
-            if (chevron) NovaIcon(R.drawable.ic_chevron_right, contentDescription = null, tint = Color.White.copy(alpha = 0.3f))
+            if (chevron) {
+                Spacer(Modifier.width(8.dp))
+                RowChevron()
+            }
         }
-        HorizontalDivider(thickness = 0.5.dp, color = Color.White.copy(alpha = 0.12f))
     }
 }
 

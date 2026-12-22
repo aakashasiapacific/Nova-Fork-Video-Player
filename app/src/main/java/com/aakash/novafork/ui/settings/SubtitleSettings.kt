@@ -51,12 +51,12 @@ import java.util.Locale
 internal fun subtitleDownloadGroups(settings: Settings, actions: AppActions): List<SettingsGroup> = listOf(
     SettingsGroup(
         key = "subtitle-downloads",
-        title = "Subtitle downloads",
+        title = "Subtitle Downloads",
         rows = listOf(
-            SettingsRow("opensubtitles-key", "OpenSubtitles API key", R.drawable.ic_key) { shape ->
+            SettingsRow("opensubtitles-key", "OpenSubtitles API Key", R.drawable.ic_key) { shape ->
                 OpenSubtitlesKeyRow(shape, saved = settings.opensubtitlesApiKey, actions = actions)
             },
-            SettingsRow("opensubtitles-account", "OpenSubtitles account", R.drawable.ic_lock, IosPalette.Gray) { shape ->
+            SettingsRow("opensubtitles-account", "OpenSubtitles Account", R.drawable.ic_lock, IosPalette.Gray) { shape ->
                 OpenSubtitlesAccountRow(shape, settings, actions)
             },
         ),
@@ -66,7 +66,7 @@ internal fun subtitleDownloadGroups(settings: Settings, actions: AppActions): Li
         key = "subtitle-download-languages",
         title = null,
         rows = listOf(
-            SettingsRow("subtitle-languages", "Download languages", R.drawable.ic_language) { shape ->
+            SettingsRow("subtitle-languages", "Download Languages", R.drawable.ic_language) { shape ->
                 SubtitleLanguagesRow(shape, settings, actions)
             },
             switchRow(
@@ -130,7 +130,7 @@ private fun OpenSubtitlesKeyRow(shape: Shape, saved: String, actions: AppActions
                 .padding(vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            FormRowTitle(R.drawable.ic_key, "OpenSubtitles API key") {
+            FormRowTitle(R.drawable.ic_key, "OpenSubtitles API Key") {
                 when {
                     text.isNotBlank() -> StatusPill("Your key", NovaColors.Mint)
                     hasBuiltInKey -> StatusPill("Built in", NovaColors.Mint)
@@ -168,7 +168,7 @@ private fun OpenSubtitlesAccountRow(shape: Shape, settings: Settings, actions: A
                 .padding(vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            FormRowTitle(R.drawable.ic_lock, "OpenSubtitles account", tile = IosPalette.Gray)
+            FormRowTitle(R.drawable.ic_lock, "OpenSubtitles Account", tile = IosPalette.Gray)
             NovaTextField(
                 value = editedUser ?: settings.opensubtitlesUsername,
                 onValueChange = { value ->
@@ -217,7 +217,7 @@ private fun SubtitleLanguagesRow(shape: Shape, settings: Settings, actions: AppA
                 .padding(vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            FormRowTitle(R.drawable.ic_language, "Download languages")
+            FormRowTitle(R.drawable.ic_language, "Download Languages")
             NovaTextField(
                 value = text,
                 onValueChange = { value ->
@@ -264,9 +264,9 @@ private fun StatusPill(label: String, color: Color) {
 /** Preferences › Sources › Wake NAS: the MAC address Wake-on-LAN sends to before the library visits a server. */
 internal fun wakeNasGroup(settings: Settings, actions: AppActions): SettingsGroup = SettingsGroup(
     key = "wake-nas",
-    title = "Wake a sleeping NAS",
+    title = "Wake a Sleeping NAS",
     rows = listOf(
-        SettingsRow("wake-nas-mac", "NAS MAC address", R.drawable.ic_wifi) { shape -> WakeMacRow(shape, settings.wakeOnLanMac, actions) },
+        SettingsRow("wake-nas-mac", "NAS MAC Address", R.drawable.ic_wifi) { shape -> WakeMacRow(shape, settings.wakeOnLanMac, actions) },
     ),
     footer = "Before the library visits your servers, Nova sends a Wake-on-LAN packet to this address and waits a few seconds. " +
         "Find it in the NAS's network settings (like AA:BB:CC:DD:EE:FF). Leave empty to never wake it.",
@@ -284,7 +284,7 @@ private fun WakeMacRow(shape: Shape, saved: String, actions: AppActions) {
                 .padding(vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            FormRowTitle(R.drawable.ic_wifi, "NAS MAC address") {
+            FormRowTitle(R.drawable.ic_wifi, "NAS MAC Address") {
                 if (text.isNotBlank()) {
                     if (WakeOnLan.parseMac(text) != null) StatusPill("Ready", NovaColors.Mint) else StatusPill("Not a MAC", IosPalette.Gray)
                 }

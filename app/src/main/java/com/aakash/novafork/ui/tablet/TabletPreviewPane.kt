@@ -299,7 +299,7 @@ private fun NextUpRow(episode: EpisodeUi, onClick: () -> Unit) {
             Spacer(Modifier.width(16.dp))
             Column(Modifier.weight(1f)) {
                 Text(
-                    text = "Next up",
+                    text = "Next Up",
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.primary,
                 )

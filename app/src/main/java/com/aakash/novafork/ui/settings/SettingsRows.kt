@@ -36,6 +36,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -328,16 +329,24 @@ internal fun tileColor(@DrawableRes icon: Int): Color = when (icon) {
     else -> IosPalette.Gray
 }
 
-/** A row's name: one line, the rest of the row's width. */
+/**
+ * A row's name in the rest of the row's width: one line, or a second when it is long or the
+ * phone's text is large (with a little room above and below, off the hairlines), never cut short.
+ */
 @Composable
 internal fun RowTitle(title: String, modifier: Modifier = Modifier) {
+    val style = MaterialTheme.typography.bodyLarge
     Text(
         text = title,
-        style = MaterialTheme.typography.bodyLarge,
+        style = style,
         color = MaterialTheme.colorScheme.onSurface,
-        maxLines = 1,
+        maxLines = 2,
         overflow = TextOverflow.Ellipsis,
-        modifier = modifier,
+        modifier = modifier.layout { measurable, constraints ->
+            val text = measurable.measure(constraints)
+            val room = if (text.height > style.lineHeight.toPx() * 1.5f) 6.dp.roundToPx() else 0
+            layout(text.width, text.height + room * 2) { text.place(0, room) }
+        },
     )
 }
 

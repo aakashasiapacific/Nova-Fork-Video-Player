@@ -3,6 +3,7 @@ package com.aakash.novafork.ui.phone
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.staticCompositionLocalOf
+import com.aakash.novafork.ui.common.FadingText
 import com.aakash.novafork.ui.common.IosCheckCircle
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
@@ -271,13 +272,7 @@ private fun PosterCardLayout(
                 modifier = Modifier.fadeLastLine(1) { titleCut },
             )
             // Always present, one line each (Apple TV), so cards in a row or grid line up tidily.
-            Text(
-                text = subtitle.orEmpty(),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            FadingText(subtitle.orEmpty(), MaterialTheme.typography.bodySmall, MaterialTheme.colorScheme.onSurfaceVariant, lines = 1)
             Spacer(Modifier.height(Spacing.xs))
         }
     }
@@ -526,14 +521,7 @@ private fun WideCardLayout(
                     .clipToBounds(),
             )
         } else {
-            Text(
-                text = subtitle.orEmpty(),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                minLines = 1,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            FadingText(subtitle.orEmpty(), MaterialTheme.typography.bodySmall, MaterialTheme.colorScheme.onSurfaceVariant, lines = 1)
         }
         Spacer(Modifier.height(4.dp))
     }

@@ -1,5 +1,6 @@
 package com.aakash.novafork.ui.player
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -9,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -16,11 +18,9 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -31,6 +31,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -41,10 +43,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.aakash.novafork.R
 import com.aakash.novafork.data.AspectMode
+import com.aakash.novafork.ui.common.IosIconButton
 import com.aakash.novafork.ui.common.IosTextButton
 import com.aakash.novafork.ui.common.NovaChip
 import com.aakash.novafork.ui.common.NovaIcon
 import com.aakash.novafork.ui.model.TrackUi
+import com.aakash.novafork.ui.settings.IosSlider
 import kotlin.math.roundToInt
 
 // Option rows shared by the phone track sheet and the tablet side panel.
@@ -135,7 +139,7 @@ internal fun AddSubtitleRow(onClick: () -> Unit, modifier: Modifier = Modifier) 
             modifier = Modifier.size(24.dp),
         )
         Spacer(Modifier.width(14.dp))
-        Text(text = "Add subtitle file…", style = MaterialTheme.typography.bodyLarge)
+        Text(text = "Add Subtitle File…", style = MaterialTheme.typography.bodyLarge)
     }
 }
 
@@ -148,47 +152,58 @@ internal fun SubtitleSyncRow() {
     }
 }
 
-/** "Subtitle delay" with −/+ 100 ms steps; positive shows subtitles later. */
+/** "Subtitle Delay" with −/+ 100 ms steps; positive shows subtitles later. */
 @Composable
 internal fun SubtitleDelayRow(
     delayMs: Long,
     onChange: (Long) -> Unit,
     modifier: Modifier = Modifier,
-    title: String = "Subtitle delay",
+    title: String = "Subtitle Delay",
     what: String = "subtitles",
 ) {
     Column(modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
         Text(text = title, style = MaterialTheme.typography.bodyLarge)
         Row(
-            modifier = Modifier.padding(top = 6.dp),
+            // The buttons' touch room hangs out, so the − lines up with the text above it.
+            modifier = Modifier.padding(top = 2.dp).offset(x = (-4).dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            FilledTonalIconButton(
-                onClick = { onChange(delayMs - SUBTITLE_DELAY_STEP_MS) },
-                modifier = Modifier.semantics { contentDescription = "Play $what 100 ms earlier" },
-            ) {
-                Text(text = "−", style = MaterialTheme.typography.titleLarge)
-            }
+            StepButton(plus = false, contentDescription = "Play $what 100 ms earlier") { onChange(delayMs - SUBTITLE_DELAY_STEP_MS) }
             Text(
                 text = formatDelay(delayMs),
                 style = MaterialTheme.typography.titleMedium.merge(TextStyle(fontFeatureSettings = "tnum")),
                 textAlign = TextAlign.Center,
                 modifier = Modifier.widthIn(min = 104.dp),
             )
-            FilledTonalIconButton(
-                onClick = { onChange(delayMs + SUBTITLE_DELAY_STEP_MS) },
-                modifier = Modifier.semantics { contentDescription = "Play $what 100 ms later" },
-            ) {
-                Text(text = "+", style = MaterialTheme.typography.titleLarge)
-            }
+            StepButton(plus = true, contentDescription = "Play $what 100 ms later") { onChange(delayMs + SUBTITLE_DELAY_STEP_MS) }
             Spacer(Modifier.width(8.dp))
             IosTextButton(onClick = { onChange(0L) }, enabled = delayMs != 0L) { Text("Reset") }
         }
     }
 }
 
+/** A round − or + button: iOS's grey circle with a thin sign, 40 dp to see and 48 dp to touch. */
+@Composable
+private fun StepButton(plus: Boolean, contentDescription: String, onClick: () -> Unit) {
+    val ink = LocalContentColor.current
+    IosIconButton(
+        onClick = onClick,
+        modifier = Modifier
+            .size(48.dp)
+            .semantics { this.contentDescription = contentDescription },
+    ) {
+        Canvas(Modifier.size(40.dp)) {
+            drawCircle(ink.copy(alpha = 0.14f))
+            val arm = 7.5.dp.toPx()
+            val stroke = 2.dp.toPx()
+            drawLine(ink, center - Offset(arm, 0f), center + Offset(arm, 0f), stroke, StrokeCap.Round)
+            if (plus) drawLine(ink, center - Offset(0f, arm), center + Offset(0f, arm), stroke, StrokeCap.Round)
+        }
+    }
+}
+
 /**
- * "Subtitle size" slider, 50 to 200 percent in steps of 10. The text changes as the slider is
+ * "Subtitle Size" slider, 50 to 200 percent in steps of 10. The text changes as the slider is
  * let go (the video is reopened at the same place for it); the value is the app's setting.
  */
 @Composable
@@ -197,25 +212,28 @@ internal fun SubtitleSizeRow(sizePercent: Int, onChange: (Int) -> Unit, modifier
     val shown = dragging?.let { (it / 10f).roundToInt() * 10 } ?: sizePercent
     Column(modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(text = "Subtitle size", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+            Text(text = "Subtitle Size", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
             Text(
                 text = "$shown%",
                 style = MaterialTheme.typography.titleMedium.merge(TextStyle(fontFeatureSettings = "tnum")),
             )
         }
-        Slider(
-            value = dragging ?: sizePercent.toFloat(),
-            onValueChange = { dragging = it },
+        IosSlider(
+            value = ((dragging ?: sizePercent.toFloat()) - SIZE_MIN) / (SIZE_MAX - SIZE_MIN),
+            onValueChange = { dragging = SIZE_MIN + it * (SIZE_MAX - SIZE_MIN) },
             onValueChangeFinished = {
                 dragging?.let { onChange((it / 10f).roundToInt() * 10) }
                 dragging = null
             },
-            valueRange = 50f..200f,
-            steps = 14,
-            modifier = Modifier.semantics { contentDescription = "Subtitle size" },
+            description = "Subtitle Size",
+            valueText = "$shown%",
+            modifier = Modifier.fillMaxWidth(),
         )
     }
 }
+
+private const val SIZE_MIN = 50f
+private const val SIZE_MAX = 200f
 
 @Composable
 internal fun SpeedChips(rate: Float, onSelect: (Float) -> Unit, modifier: Modifier = Modifier) {
@@ -231,13 +249,16 @@ internal fun SpeedChips(rate: Float, onSelect: (Float) -> Unit, modifier: Modifi
             Modifier.padding(horizontal = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Slider(
-                value = rate.coerceIn(SPEED_MIN, SPEED_MAX),
-                onValueChange = { onSelect((it / SPEED_STEP).roundToInt() * SPEED_STEP) },
-                valueRange = SPEED_MIN..SPEED_MAX,
-                modifier = Modifier
-                    .weight(1f)
-                    .semantics { contentDescription = "Playback speed" },
+            IosSlider(
+                value = (rate.coerceIn(SPEED_MIN, SPEED_MAX) - SPEED_MIN) / (SPEED_MAX - SPEED_MIN),
+                onValueChange = { at ->
+                    val picked = SPEED_MIN + at * (SPEED_MAX - SPEED_MIN)
+                    onSelect((picked / SPEED_STEP).roundToInt() * SPEED_STEP)
+                },
+                onValueChangeFinished = {},
+                description = "Playback Speed",
+                valueText = formatRate(rate),
+                modifier = Modifier.weight(1f),
             )
             Text(
                 text = formatRate(rate),

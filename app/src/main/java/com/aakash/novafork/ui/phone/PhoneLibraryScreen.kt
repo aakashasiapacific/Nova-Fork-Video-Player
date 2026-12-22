@@ -181,7 +181,7 @@ private fun SortMenu(
                 )
             }
             NovaMenuDivider()
-            MenuHeading("Sort by")
+            MenuHeading("Sort By")
             LibrarySort.entries.forEach { option ->
                 NovaMenuItem(
                     text = { Text(option.label) },
