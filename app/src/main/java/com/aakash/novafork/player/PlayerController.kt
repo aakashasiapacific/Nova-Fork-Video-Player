@@ -2267,6 +2267,13 @@ class PlayerController(
             refreshChapters()
             if (audioChoicePending) applyAudioChoice()
             trySetupSubtitles()
+        } else if (!isCasting) {
+            // Earbuds taken out (or put in) while it was paused: the delay of what plays now.
+            val audioDelayMs = audioDelays.get(audioDelays.currentOutput())
+            if (audioDelayMs != _state.value.audioDelayMs) {
+                mediaPlayer.setAudioDelay(audioDelayMs * 1_000)
+                _state.update { it.copy(audioDelayMs = audioDelayMs) }
+            }
         }
         when {
             unwanted -> {
