@@ -406,7 +406,8 @@ class BackupManager(
                 val note = item.restoredOver(key, old) ?: continue
                 noteDao.upsert(note)
                 if (note.language != old?.language && key.isPortableTitleKey()) {
-                    metadataDao.delete(key)
+                    // Kept until then: TMDB may be out of reach.
+                    metadataDao.fetchAgain(key)
                     refetch = true
                 }
             }

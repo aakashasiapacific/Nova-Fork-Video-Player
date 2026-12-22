@@ -532,9 +532,9 @@ interface MetadataDao {
     @Query("UPDATE metadata SET castNames = COALESCE(castNames, ''), updatedAt = :checkedAt WHERE `key` = :key")
     suspend fun markDetailsChecked(key: String, checkedAt: Long)
 
-    /** Its videos point at a missing row then, which the next metadata pass fetches again, episodes included. */
-    @Query("DELETE FROM metadata WHERE `key` = :key")
-    suspend fun delete(key: String)
+    /** Has the next metadata pass that reaches TMDB fetch the title again; what there is stays until then. */
+    @Query("UPDATE metadata SET updatedAt = 0 WHERE `key` = :key")
+    suspend fun fetchAgain(key: String)
 
     @Query("SELECT * FROM artwork_choices")
     fun observeArtworkChoices(): Flow<List<ArtworkChoiceEntity>>
