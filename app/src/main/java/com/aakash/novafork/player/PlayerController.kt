@@ -365,10 +365,14 @@ class PlayerController(
         object : PlaybackAudio.Listener {
             override fun onFocusLost(transient: Boolean) {
                 PlayerDiagnostics.record(if (transient) "audio focus lost for a while" else "audio focus lost")
-                if (released || !mediaPlayer.isPlaying) return
+                if (released || !hasContent) return
+                val playing = mediaPlayer.isPlaying
+                // Loading, or counting down to the next video, is as good as playing: what
+                // starts later must not play over the call.
+                if (!playing && !_playRequested.value) return
                 pausedByFocusLoss = transient
                 if (!transient) _playRequested.value = false
-                mediaPlayer.pause()
+                if (playing) mediaPlayer.pause() else if (!transient) dropStart()
             }
 
             override fun onFocusRegained() {
@@ -376,7 +380,12 @@ class PlayerController(
                 if (released || !pausedByFocusLoss) return
                 pausedByFocusLoss = false
                 _playRequested.value = true
-                mediaPlayer.play()
+                when {
+                    // Still loading (it starts by itself), or ended with the next one counting down.
+                    !mediaReady || ended -> Unit
+                    playbackStarted -> mediaPlayer.play()
+                    else -> requestStart()
+                }
             }
 
             override fun onDuck(ducked: Boolean) {
@@ -545,7 +554,7 @@ class PlayerController(
         val startHeldBack = playWhenAttached || playOnResume
         playWhenAttached = false
         playOnResume = false
-        if (startHeldBack && mediaReady) startPlayback()
+        if (startHeldBack && mediaReady) requestStart()
         return true
     }
 
@@ -639,7 +648,8 @@ class PlayerController(
         }
         descriptor.closeQuietly()
         descriptor = null
-        audio.unregisterNoisyReceiver()
+        // Unplugged while it loads: it must not start on the speaker.
+        if (isCasting) audio.unregisterNoisyReceiver() else audio.registerNoisyReceiver()
         lastRequest = request
         nowPlaying = null
         mediaReady = false
@@ -978,6 +988,8 @@ class PlayerController(
      */
     private fun requestStart() {
         when {
+            // Paused, or a call came in, while it loaded.
+            !_playRequested.value || pausedByFocusLoss -> holdStart()
             isHidden -> {
                 playOnResume = true
                 PlayerDiagnostics.record("start: waiting for the screen to come back")
@@ -989,6 +1001,22 @@ class PlayerController(
             }
             else -> startPlayback()
         }
+    }
+
+    /** Loaded, but not wanted right now: it waits as a paused video does, until play (or the end of the call). */
+    private fun holdStart() {
+        PlayerDiagnostics.record("start: held back, paused while it was loading")
+        pendingSeekMs?.let { _position.value = it }
+        _state.update { it.copy(isPlaying = false, isBuffering = false) }
+    }
+
+    /** Nothing is wanted to start any more: the headphones no longer matter, and the next video waits for a tap. */
+    private fun dropStart() {
+        audio.unregisterNoisyReceiver()
+        if (!ended || _state.value.finished) return
+        upNextJob?.cancel()
+        val card = _state.value.upNext
+        _state.update { it.copy(upNext = card?.copy(countdownSeconds = null), finished = card == null) }
     }
 
     /**
@@ -1265,14 +1293,15 @@ class PlayerController(
             playOnResume = true
             return
         }
-        startPlayback()
+        if (playbackStarted) startPlayback() else requestStart()
     }
 
     override fun pause() {
         if (released) return
         pausedByFocusLoss = false
         _playRequested.value = false
-        if (mediaPlayer.isPlaying) mediaPlayer.pause()
+        // Not playing yet: requestStart() and onPlaying() see that it is no longer wanted.
+        if (mediaPlayer.isPlaying) mediaPlayer.pause() else dropStart()
     }
 
     override fun seekTo(positionMs: Long) {
@@ -1532,7 +1561,10 @@ class PlayerController(
     override fun cancelUpNext() {
         upNextJob?.cancel()
         // Ended, and nothing follows now.
-        if (ended) _playRequested.value = false
+        if (ended) {
+            _playRequested.value = false
+            audio.unregisterNoisyReceiver()
+        }
         _state.update { it.copy(upNext = null) }
     }
 
@@ -1855,12 +1887,15 @@ class PlayerController(
     private fun onPlaying() {
         // Left while the media was still opening: the setup below runs, then it waits paused.
         val unseen = isHidden
-        _state.update { it.copy(isPlaying = !unseen, error = null) }
-        if (!unseen && !isCasting) {
+        val firstStart = !playbackStarted
+        // Paused (or a call came in) after it was told to start and before it did: the same.
+        // First starts only; later ones are paused directly, and a TV's own remote may resume a cast.
+        val unwanted = firstStart && (!_playRequested.value || pausedByFocusLoss)
+        _state.update { it.copy(isPlaying = !unseen && !unwanted, error = null) }
+        if (!unseen && !unwanted && !isCasting) {
             audio.requestFocus()
             audio.registerNoisyReceiver()
         }
-        val firstStart = !playbackStarted
         playbackStarted = true
         pendingSeekMs?.let { target ->
             pendingSeekMs = null
@@ -1886,6 +1921,10 @@ class PlayerController(
             trySetupSubtitles()
         }
         when {
+            unwanted -> {
+                PlayerDiagnostics.record("start: paused again, it was paused while opening")
+                if (mediaPlayer.isPlaying) mediaPlayer.pause()
+            }
             unseen -> {
                 playOnResume = true
                 mediaPlayer.pause()
@@ -2000,6 +2039,7 @@ class PlayerController(
                 }
             }
             _playRequested.value = automatic
+            if (automatic && !isCasting) audio.registerNoisyReceiver()
             offerUpNext(next, countdown = if (automatic) UP_NEXT_COUNTDOWN_SECONDS else null)
         }
     }
@@ -2711,6 +2751,8 @@ class PlayerController(
             val seconds = remaining
             _state.update { it.copy(upNext = it.upNext?.copy(countdownSeconds = seconds)) }
         }
+        // A call came in meanwhile: the next one waits for it to end.
+        while (pausedByFocusLoss) delay(FOCUS_CHECK_MS)
         playNext()
     }
 
@@ -2779,6 +2821,7 @@ class PlayerController(
 
     private fun showError(message: String) {
         _playRequested.value = false
+        audio.unregisterNoisyReceiver()
         _state.update { it.copy(error = message, isPlaying = false, isBuffering = false) }
     }
 
@@ -2977,6 +3020,7 @@ class PlayerController(
         /** A sentence to read (a download failed, a subtitle was fetched) stays longer than a label. */
         const val MESSAGE_LABEL_MS = 4_000L
         const val UP_NEXT_COUNTDOWN_SECONDS = 8
+        const val FOCUS_CHECK_MS = 500L
 
         const val MIN_RATE = 0.25f
         const val MAX_RATE = 4f
