@@ -245,7 +245,7 @@ class MusicPlayer(
     val hasContent: Boolean get() = _state.value.active
 
     /** Reads the queue kept from last time. */
-    private val restoreJob: Job = scope.launch { restore() }
+    private var restoreJob: Job = scope.launch { restore() }
 
     /** The queue kept from last time is still being read: what is asked for now waits for it ([awaitRestored]). */
     val restoring: Boolean get() = restoreJob.isActive
@@ -610,6 +610,9 @@ class MusicPlayer(
         SongPulses.clear()
         ended = false
         _state.value = MusicPlayerState(shuffle = _state.value.shuffle, repeat = _state.value.repeat)
+        // Android often keeps the app running after it is cleared from recents: no new start, which
+        // would read the queue, comes then.
+        if (!forget) restoreJob = scope.launch { restore() }
     }
 
     private fun moveTo(position: Int) {
