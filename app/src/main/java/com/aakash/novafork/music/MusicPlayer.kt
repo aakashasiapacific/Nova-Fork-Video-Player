@@ -263,6 +263,21 @@ class MusicPlayer(
             restored = true,
         ).withQueue()
         loadLyrics(song)
+        learnAlbums(ids)
+    }
+
+    /** The albums and artists of queued [ids] that came without them (End of Album, gapless albums and smart shuffle need them). */
+    private fun learnAlbums(ids: List<Long>) {
+        val unknown = ids.filter { it !in albumOf }
+        if (unknown.isEmpty()) return
+        scope.launch {
+            runCatchingLogged {
+                for (song in music.songs(unknown)) {
+                    albumOf[song.id] = song.albumKey
+                    artistOf[song.id] = song.artistKey
+                }
+            }
+        }
     }
 
     /** [song]'s own .lrc lyrics, else LRCLIB's when that setting is on; shown if it is still the song by then. */
@@ -311,6 +326,7 @@ class MusicPlayer(
         if (songIds.isEmpty()) return
         autoplayIds.clear()
         queue.set(songIds, startIndex, shuffle)
+        learnAlbums(songIds)
         pendingSeekMs = 0L
         _state.update { it.copy(active = true, isBuffering = true, playRequested = true, shuffle = shuffle, restored = false) }
         MusicService.start(appContext)
@@ -453,6 +469,7 @@ class MusicPlayer(
             autoplayIds.removeAll(upcoming)
         }
         queue.insert(songIds, next)
+        learnAlbums(songIds)
         _state.update { it.withQueue() }
         saveResume()
     }
@@ -1098,7 +1115,7 @@ class MusicPlayer(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            Log.w(TAG, "Saving playback state failed", e)
+            Log.w(TAG, "Reading or saving playback state failed", e)
         }
     }
 
