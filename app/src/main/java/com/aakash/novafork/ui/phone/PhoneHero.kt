@@ -502,7 +502,8 @@ private fun BackdropHeroHeader(hero: HeroUi) {
                         text = meta,
                         style = MaterialTheme.typography.bodyMedium,
                         color = Color.White.copy(alpha = 0.78f),
-                        maxLines = 1,
+                        // Two only with large text, where one would lose the genres.
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                         textAlign = TextAlign.Center,
                         modifier = Modifier.padding(top = 6.dp),
@@ -561,7 +562,8 @@ private fun PosterHeroHeader(hero: HeroUi) {
                             text = meta,
                             style = MaterialTheme.typography.bodyMedium,
                             color = Color.White.copy(alpha = 0.72f),
-                            maxLines = 1,
+                            // Two only with large text, where one would lose the genres.
+                        maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                             textAlign = TextAlign.Center,
                             modifier = Modifier.padding(top = 4.dp),
