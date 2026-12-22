@@ -4,17 +4,17 @@ import androidx.activity.ComponentActivity
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToNodeAction
-import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
@@ -84,6 +84,22 @@ class PhoneBehaviourTest {
         settle()
     }
 
+    /** Pushes the page up a little at a time until [until] holds (with the clock stopped, performScrollToNode never ends). */
+    private fun scrollDown(until: () -> Boolean) {
+        repeat(40) {
+            if (until()) return
+            compose.onNode(hasScrollToNodeAction()).performTouchInput {
+                down(Offset(centerX, height * 0.6f))
+                repeat(6) { moveBy(Offset(0f, -30.dp.toPx())) }
+                // Held still before letting go: no fling.
+                advanceEventTime(400)
+                up()
+            }
+            settle()
+        }
+        throw AssertionError("scrolled to the end without finding it")
+    }
+
     private fun show(next: AppUiState) {
         compose.runOnIdle { state = next }
         settle()
@@ -117,11 +133,10 @@ class PhoneBehaviourTest {
     fun aHomeRowIsDraggedPastTwoOthersInOneGo() {
         start(FakeScreens.settingsSection("APPEARANCE"))
         val handle = hasContentDescription("Move Continue Watching")
-        compose.onNode(hasScrollToNodeAction()).performScrollToNode(handle)
-        settle()
+        scrollDown { compose.onAllNodes(handle).fetchSemanticsNodes().any { it.boundsInRoot.bottom < compose.onRoot().fetchSemanticsNode().size.height * 0.5f && it.boundsInRoot.height > 0f } }
         compose.onNode(handle).performTouchInput { down(center) }
         repeat(14) {
-            compose.onNode(handle).performTouchInput { moveBy(androidx.compose.ui.geometry.Offset(0f, 10.dp.toPx())) }
+            compose.onNode(handle).performTouchInput { moveBy(Offset(0f, 10.dp.toPx())) }
             compose.mainClock.advanceTimeBy(50)
             compose.waitForIdle()
         }
@@ -141,9 +156,7 @@ class PhoneBehaviourTest {
         start(top)
         show(player)
         assertTrue(atTop())
-        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Sound Check"))
-        settle()
-        assertEquals("scrolled down", false, atTop())
+        scrollDown { !atTop() }
 
         show(over)
         show(player)
