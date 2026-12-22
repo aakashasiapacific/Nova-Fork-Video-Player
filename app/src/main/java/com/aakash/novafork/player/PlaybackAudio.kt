@@ -105,7 +105,12 @@ internal class PlaybackAudio(
                 abandonFocus()
                 listener.onFocusLost(transient = false)
             }
-            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> listener.onFocusLost(transient = true)
+            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> {
+                // Not held meanwhile: played by hand before it comes back, it has to be asked for,
+                // or both apps sound together.
+                hasFocus = false
+                listener.onFocusLost(transient = true)
+            }
             AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> listener.onDuck(true)
         }
     }
