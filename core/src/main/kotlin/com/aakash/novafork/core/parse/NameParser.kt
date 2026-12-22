@@ -39,6 +39,12 @@ object NameParser {
         RegexOption.IGNORE_CASE,
     )
 
+    /** A season right before the episode's number, behind a year: "Show (2023) (Season 2) - 05". */
+    private val SEASON_BEFORE = Regex("(?<![\\p{L}\\p{N}])(?:s|season\\s*)(\\d{1,2})\\s*$", RegexOption.IGNORE_CASE)
+
+    /** The number a collection gives its films: "01 - Iron Man (2008)". */
+    private val COLLECTION_NUMBER = Regex("^\\d{1,2}\\s+[-–—]\\s+(?=.*\\p{L})")
+
     /**
      * @param fileName the file name including extension.
      * @param parentFolders folder names from the nearest parent outward,
@@ -73,11 +79,16 @@ object NameParser {
         val before = ReleaseTokens.analyze(text.substring(0, marker.start))
         var title = before.title
         var nameSeason = marker.season
-        if (marker.numberOnly && nameSeason == null) {
-            SEASON_SUFFIX.matchEntire(title)?.let { m ->
+        SEASON_SUFFIX.matchEntire(title)?.let { m ->
+            val season = (2..4).firstNotNullOfOrNull { m.groupValues[it].toIntOrNull() }
+            // "Show (Season 1) S01E02" says its season twice.
+            if ((marker.numberOnly && nameSeason == null) || (nameSeason != null && nameSeason == season)) {
                 title = m.groupValues[1].trim()
-                nameSeason = (2..4).firstNotNullOfOrNull { m.groupValues[it].toIntOrNull() }
+                nameSeason = season
             }
+        }
+        if (marker.numberOnly && nameSeason == null) {
+            nameSeason = SEASON_BEFORE.find(text.substring(0, marker.start))?.groupValues?.get(1)?.toIntOrNull()
         }
 
         var year = before.year
@@ -114,6 +125,7 @@ object NameParser {
         var title = info.title
         var year = info.year
         var folderJunk = false
+        if (year != null) title = title.replaceFirst(COLLECTION_NUMBER, "")
         val folder = FolderNames.movieFolder(parentFolders)
         val folderTitle = folder?.title
         if (folder != null && folderTitle != null) {

@@ -53,6 +53,16 @@ internal object EpisodeMarkers {
     private val LEADING_NUMBER = Regex("^(\\d{1,3})(?:v\\d)?(?=$|[\\s._-])")
     private val SPACED_DASH_START = Regex("^\\s+[-–—]\\s")
 
+    /** An episode number no film series reaches: above it a year behind the number is the air date's. */
+    private const val MAX_FILM_EPISODE = 20
+
+    /** "12th January 2023", "5 Jun 2024", "January 12, 2023": the day a daily serial's episode aired. */
+    private val WRITTEN_DATE = run {
+        val month = "(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)"
+        val day = "\\d{1,2}(?:st|nd|rd|th)?"
+        Regex("$B(?:$day[ ._-]+$month|$month[ ._-]+$day)[ ._,-]+(?:19|20)\\d{2}$A", I)
+    }
+
     /**
      * @param hasSeasonContext a "Season N" / "Specials" folder holds the file, which lets a bare
      *   leading number ("05.mkv") count as the episode.
@@ -99,8 +109,14 @@ internal object EpisodeMarkers {
             val number = m.groupValues[1]
             val episode = number.toInt()
             val after = text.substring(m.range.last + 1)
-            // "Star.Wars.Episode.4.A.New.Hope.1977" is a movie: a release year follows the number.
-            if (ReleaseTokens.isYearText(number) || containsYear(after)) return@firstNotNullOfOrNull null
+            if (ReleaseTokens.isYearText(number)) return@firstNotNullOfOrNull null
+            // "Star.Wars.Episode.4.A.New.Hope.1977" is a movie: a release year follows the number. A
+            // daily serial's "Episode 1200 5th June 2024" has its air date there instead. (A bare
+            // "E63 2020" stays out: that is a car as often as an episode.)
+            if (containsYear(after) && !WRITTEN_DATE.containsMatchIn(after)) {
+                val spelledOut = m.value.length > 1 && m.value[1].isLetter()
+                if (!spelledOut || episode <= MAX_FILM_EPISODE) return@firstNotNullOfOrNull null
+            }
             EpisodeMarker(
                 m.range.first,
                 m.range.last + 1,
@@ -122,7 +138,11 @@ internal object EpisodeMarkers {
         val m = LEADING_NUMBER.find(text) ?: return null
         val after = text.substring(m.range.last + 1)
         // Outside a season folder only "05 - Title" reads as an episode; "300" or "21 Jump Street" do not.
-        if (!hasSeasonContext && !(SPACED_DASH_START.containsMatchIn(after) && after.any { it.isLetter() })) return null
+        if (!hasSeasonContext) {
+            if (!SPACED_DASH_START.containsMatchIn(after) || after.none { it.isLetter() }) return null
+            // "01 - Iron Man (2008)" numbers the films of a collection, "300 - Rise of an Empire (2014)" is one.
+            if (ReleaseTokens.analyze(after).year != null) return null
+        }
         return EpisodeMarker(start = 0, end = m.range.last + 1, episode = m.groupValues[1].toInt(), numberOnly = true)
     }
 

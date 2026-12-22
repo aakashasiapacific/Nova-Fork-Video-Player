@@ -130,6 +130,16 @@ class NameParserTest(private val case: Case) {
             movie("MOVIE.TITLE.2019.1080P.BLURAY.X264-GROUP.MKV", "MOVIE TITLE", 2019, "1080p"),
             movie("Movie (2019) (1080p BluRay x265 10bit).mkv", "Movie", 2019, "1080p"),
             movie("Top Gun - Maverick (2022).mkv", "Top Gun - Maverick", 2022),
+            // Films numbered within their collection, and names that only look like it
+            movie("01 - Iron Man (2008).mkv", "Iron Man", 2008, folders = listOf("Marvel Collection")),
+            movie("02 - The Incredible Hulk (2008) [1080p].mkv", "The Incredible Hulk", 2008, "1080p", folders = listOf("MCU", "Movies")),
+            movie("300 - Rise of an Empire (2014).mkv", "300 - Rise of an Empire", 2014),
+            movie("Movie - 2 (2019).mkv", "Movie - 2", 2019),
+            movie("21 Jump Street (2012).mkv", "21 Jump Street", 2012),
+            unknown("21 Jump Street.mkv", "21 Jump Street"),
+            movie("Star Wars Episode 4 1977.mkv", "Star Wars Episode 4", 1977),
+            movie("Mercedes E63 2020.mp4", "Mercedes E63", 2020),
+            episode("07 - Class of 1999 Reunion.mkv", "Show", 1, 7, episodeTitle = "Class of", absolute = 7, folders = listOf("Show")),
             unknown("1917.mkv", "1917"),
             unknown("Blade Runner 2049.mkv", "Blade Runner 2049"),
 
@@ -177,6 +187,20 @@ class NameParserTest(private val case: Case) {
             episode("The.100.S01E01.mkv", "The 100", 1, 1),
             episode("9-1-1.S01E01.mkv", "9-1-1", 1, 1),
             episode("Show.Name.S2024E05.mkv", "Show Name", 2024, 5),
+            // Markers in brackets
+            episode("Friends [S01E01] The Pilot.mkv", "Friends", 1, 1, episodeTitle = "The Pilot"),
+            episode("Friends - [1x01] - Pilot.mkv", "Friends", 1, 1, episodeTitle = "Pilot"),
+            episode("Panchayat [S03E01] [1080p].mkv", "Panchayat", 3, 1, resolution = "1080p"),
+            episode("Panchayat (S01E02) 720p.mkv", "Panchayat", 1, 2, resolution = "720p"),
+            episode("[S01E03] Pilot.mkv", "Panchayat", 1, 3, episodeTitle = "Pilot", folders = listOf("Panchayat")),
+            episode("Breaking Bad (Season 1) S01E02.mkv", "Breaking Bad", 1, 2),
+            episode("[Judas] Vinland Saga (Season 2) - 05.mkv", "Vinland Saga", 2, 5),
+            episode("[EMBER] Vinland Saga (2023) (Season 2) - 05.mkv", "Vinland Saga", 2, 5, year = 2023),
+            episode("05.mkv", "Vinland Saga", 2, 5, folders = listOf("Vinland Saga (Season 2)")),
+            // Daily serials with their air date
+            episode("Anupamaa Episode 1200 5th June 2024.mkv", "Anupamaa", 1, 1200, episodeTitle = "5th June", absolute = 1200),
+            episode("CID Episode 1550 - 21st January 2018.mkv", "CID", 1, 1550, episodeTitle = "21st January", absolute = 1550),
+            episode("Taarak Mehta Ep 12 January 5, 2009.mkv", "Taarak Mehta", 1, 12, episodeTitle = "January 5,", absolute = 12),
 
             // Anime and bare episode numbers
             episode(
