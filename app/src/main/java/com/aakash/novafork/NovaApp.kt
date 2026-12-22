@@ -6,6 +6,7 @@ import android.content.Context
 import android.os.Bundle
 import coil.ImageLoader
 import coil.ImageLoaderFactory
+import com.aakash.novafork.ui.AppLock
 import com.aakash.novafork.ui.MainActivity
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -22,6 +23,8 @@ class NovaApp : Application(), ImageLoaderFactory {
         com.aakash.novafork.player.MediaSource.loadPerVideoDecoding(this)
         graph = AppGraph(this)
         registerActivityLifecycleCallbacks(MainScreenLaunches())
+        // Preferences › Appearance › Lock Nova Fork: covers every activity until the owner is confirmed.
+        AppLock.install(this)
         // Preferences › Sources › Scan schedule: keeps the background scan in step with the setting.
         graph.appScope.launch {
             graph.settings.settings

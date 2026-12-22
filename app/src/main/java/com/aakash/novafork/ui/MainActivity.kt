@@ -1,5 +1,9 @@
 package com.aakash.novafork.ui
 
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import com.aakash.novafork.ui.common.LocalLibraryLoading
 import android.app.ActivityOptions
 import android.app.RecoverableSecurityException
@@ -321,6 +325,11 @@ class MainActivity : ComponentActivity() {
             }
         }
         setContent {
+            // Locked at the start: nothing of the library is even drawn before the first unlock. A
+            // later lock only covers it, so the page and its place are still there after.
+            var opened by remember { mutableStateOf(!AppLock.locked) }
+            if (!AppLock.locked) SideEffect { opened = true }
+            if (!opened) return@setContent
             val state by viewModel.state.collectAsStateWithLifecycle()
             // One dark theme: light (white) system bar icons on clear bars, except where a page
             // asks for dark ones over a bright picture (the Home hero, see LocalStatusBarIcons).

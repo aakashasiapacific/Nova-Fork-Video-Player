@@ -1,5 +1,8 @@
 package com.aakash.novafork.ui.settings
 
+import android.app.Activity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -32,8 +35,12 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.currentStateAsState
 import com.aakash.novafork.R
 import com.aakash.novafork.data.SourceSubtitleLanguages
+import com.aakash.novafork.ui.AppLock
+import com.aakash.novafork.ui.common.DeviceAuth
 import com.aakash.novafork.ui.model.PlayerButton
 import com.aakash.novafork.data.AspectMode
 import com.aakash.novafork.data.DetailsHeaderStyle
@@ -912,7 +919,43 @@ private fun appearanceGroups(settings: Settings, actions: AppActions): List<Sett
         ),
         footer = "Light ticks when you tap, swipe and scrub.",
     ),
+    SettingsGroup(
+        key = "app-lock",
+        title = null,
+        rows = listOf(SettingsRow("app-lock", "Lock Nova Fork", R.drawable.ic_lock) { shape -> AppLockRow(shape) }),
+        footer = "Asks for your fingerprint or screen lock when the app opens and after a minute away. " +
+            "Playing sound and picture-in-picture carry on. It needs a screen lock set in Android settings.",
+    ),
 )
+
+/** Turning it on asks for the fingerprint first, so it is only on once that is known to work here. */
+@Composable
+private fun AppLockRow(shape: Shape) {
+    val context = LocalContext.current
+    val lifecycle = LocalLifecycleOwner.current.lifecycle.currentStateAsState()
+    // Read again on the way back from Android settings, where a screen lock may have been set.
+    val canAsk = remember(lifecycle.value) { AppLock.canAsk(context) }
+    if (!canAsk) {
+        InfoRow(shape, R.drawable.ic_lock, "Lock Nova Fork", "No screen lock")
+        return
+    }
+    val legacy = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        if (result.resultCode == Activity.RESULT_OK) AppLock.turn(true)
+    }
+    SwitchRow(
+        shape = shape,
+        icon = R.drawable.ic_lock,
+        title = "Lock Nova Fork",
+        checked = AppLock.enabled,
+        onCheckedChange = { on ->
+            if (on) {
+                DeviceAuth.prompt(context, "Lock Nova Fork", legacy) { ok -> if (ok) AppLock.turn(true) }
+            } else {
+                AppLock.turn(false)
+            }
+        },
+    )
+}
 
 // About
 
