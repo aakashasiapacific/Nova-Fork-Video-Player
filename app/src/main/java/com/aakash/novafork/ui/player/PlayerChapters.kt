@@ -27,6 +27,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -60,7 +61,9 @@ import kotlinx.coroutines.delay
 @Composable
 internal fun ChapterOptions(state: PlayerUiState, actions: PlayerActions, onDismiss: () -> Unit) {
     val chapters = state.chapters
-    val current = currentChapterIndex(chapters, state.positionMs)
+    val position = LocalPlayerPosition.current
+    // Read through derived state: the list is drawn again when the chapter changes, not as time passes.
+    val current by remember(chapters, position) { derivedStateOf { currentChapterIndex(chapters, position()) } }
     val listState = rememberLazyListState(initialFirstVisibleItemIndex = current.coerceAtLeast(0))
     LazyColumn(
         state = listState,
@@ -234,7 +237,9 @@ internal fun ChapterSkipButton(
     controlsVisible: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    val index = currentChapterIndex(state.chapters, state.positionMs)
+    val chapters = state.chapters
+    val position = LocalPlayerPosition.current
+    val index by remember(chapters, position) { derivedStateOf { currentChapterIndex(chapters, position()) } }
     val skip = if (state.locked || state.upNext != null || state.castingTo != null) {
         null
     } else {

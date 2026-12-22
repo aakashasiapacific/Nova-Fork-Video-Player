@@ -23,6 +23,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toAndroidRect
 import androidx.compose.ui.layout.boundsInWindow
@@ -131,8 +132,11 @@ class PlayerActivity : ComponentActivity(), PlayerController.Host {
                     val current = controller
                     if (current != null) {
                         val state by current.state.collectAsStateWithLifecycle()
+                        // Handed over unread: only what draws the time is drawn again as it moves.
+                        val position = current.position.collectAsStateWithLifecycle()
                         PlayerScreen(
                             state = state,
+                            position = remember(position) { { position.value } },
                             actions = current,
                             layout = rememberDeviceLayout(settings.layoutMode),
                             copyFrame = { onCopied ->

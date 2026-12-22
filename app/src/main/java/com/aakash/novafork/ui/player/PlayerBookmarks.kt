@@ -59,7 +59,7 @@ internal fun BookmarkOptions(state: PlayerUiState, actions: PlayerActions, onDis
             Icon(painterResource(R.drawable.ic_add), contentDescription = null, modifier = Modifier.size(24.dp))
             Spacer(Modifier.width(14.dp))
             Text(
-                text = "Add Bookmark at ${Formats.clock(state.positionMs)}",
+                text = "Add Bookmark at ${Formats.clock(LocalPlayerPosition.current())}",
                 style = MaterialTheme.typography.bodyLarge,
             )
         }

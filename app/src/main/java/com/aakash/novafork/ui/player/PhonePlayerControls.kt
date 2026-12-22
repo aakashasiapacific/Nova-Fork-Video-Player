@@ -161,12 +161,18 @@ private fun PhoneTopBar(state: PlayerUiState, modifier: Modifier = Modifier) {
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        // Apple TV's "Ends at 10:42 PM", at the speed it is playing.
-        val left = if (state.durationMs > 0L) ((state.durationMs - state.positionMs) / state.rate.coerceAtLeast(0.1f)).toLong() else null
-        rememberEndsAt(left)?.let { endsAt ->
-            // Its digits roll when the time moves (a seek, another speed).
-            RollingText(endsAt, style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.7f))
-        }
+        EndsAt(state)
+    }
+}
+
+/** Apple TV's "Ends at 10:42 PM", at the speed it is playing. */
+@Composable
+private fun EndsAt(state: PlayerUiState) {
+    val positionMs = LocalPlayerPosition.current()
+    val left = if (state.durationMs > 0L) ((state.durationMs - positionMs) / state.rate.coerceAtLeast(0.1f)).toLong() else null
+    rememberEndsAt(left)?.let { endsAt ->
+        // Its digits roll when the time moves (a seek, another speed).
+        RollingText(endsAt, style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.7f))
     }
 }
 

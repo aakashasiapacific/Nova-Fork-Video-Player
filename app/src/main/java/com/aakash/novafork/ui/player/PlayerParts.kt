@@ -24,6 +24,7 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.Immutable
@@ -139,6 +140,12 @@ internal val RepeatMode.label: String
         RepeatMode.ALL -> "Repeat all"
         RepeatMode.ONE -> "Repeat one"
     }
+
+/**
+ * Where playback is, ms. Call it only where the time is drawn: what reads it is drawn again four
+ * times a second while the video plays.
+ */
+internal val LocalPlayerPosition = compositionLocalOf<() -> Long> { { 0L } }
 
 /** Shuffle only means something with more than one queued video. */
 internal val PlayerUiState.canShuffle: Boolean get() = queue.size > 1

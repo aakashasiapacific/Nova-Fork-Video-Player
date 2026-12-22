@@ -82,6 +82,8 @@ fun PlayerScreen(
     copyFrame: ((onCopied: (Bitmap?) -> Unit) -> Unit)? = null,
     /** The app's settings, for the equaliser sheet. */
     settings: Settings = Settings(),
+    /** Where playback is, while it runs; null = where [state] says. */
+    position: (() -> Long)? = null,
     surface: @Composable () -> Unit,
 ) {
     // How far the video has been pulled down to close the player (iOS), px.
@@ -132,7 +134,11 @@ fun PlayerScreen(
         if (state.inPictureInPicture) {
             if (state.isBuffering) BufferingIndicator(Modifier.align(Alignment.Center))
         } else {
-            PlayerChrome(state = state, actions = actions, layout = layout, dismiss = dismiss, copyFrame = copyFrame, settings = settings)
+            val still = state.positionMs
+            val shownPosition = position ?: remember(still) { { still } }
+            CompositionLocalProvider(LocalPlayerPosition provides shownPosition) {
+                PlayerChrome(state = state, actions = actions, layout = layout, dismiss = dismiss, copyFrame = copyFrame, settings = settings)
+            }
         }
     }
 }

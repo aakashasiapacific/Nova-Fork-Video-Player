@@ -184,6 +184,11 @@ class PlayerController(
     private val _state = MutableStateFlow(PlayerUiState())
     val state: StateFlow<PlayerUiState> = _state.asStateFlow()
 
+    private val _position = MutableStateFlow(0L)
+
+    /** Where playback is, ms, four times a second while it plays. Apart from [state], which only changes when more than the time does. */
+    val position: StateFlow<Long> = _position.asStateFlow()
+
     private val _videoSize = MutableStateFlow<VideoSize?>(null)
 
     /** Null until the first picture is shown (and for audio-only media). */
@@ -451,7 +456,7 @@ class PlayerController(
     }
 
     /** Current position for the activity's saved state. */
-    val positionMs: Long get() = if (released) _state.value.positionMs else currentPositionMs()
+    val positionMs: Long get() = if (released) _position.value else currentPositionMs()
 
     /** The library video playing (or opening), if it is one. */
     val currentVideoId: Long? get() = nowPlaying?.videoId ?: lastRequest?.videoId
@@ -1031,6 +1036,7 @@ class PlayerController(
         carried = null
         savedVideoTrack = null
         _videoSize.value = null
+        _position.value = 0L
     }
 
     /** Where chapter pictures come from: the file itself when it is on this device (as for the scrub frames), else none. */
@@ -1242,7 +1248,7 @@ class PlayerController(
         val request = lastRequest
         if (_state.value.error != null && request != null) {
             // Retry, continuing where it stopped when it had started.
-            val position = _state.value.positionMs.takeIf { playbackStarted && it > 0 }
+            val position = _position.value.takeIf { playbackStarted && it > 0 }
             openSession(request.copy(startPositionMs = position ?: request.startPositionMs), carry = null)
             return
         }
@@ -1717,7 +1723,7 @@ class PlayerController(
         val current = _state.value
         val resumeAtMs = when {
             !playbackStarted -> null
-            current.error != null -> current.positionMs
+            current.error != null -> _position.value
             else -> currentPositionMs()
         }?.takeIf { it > 0 }
         val carry = CarriedChoices(
@@ -1861,7 +1867,7 @@ class PlayerController(
             if (mediaPlayer.isSeekable) {
                 mediaPlayer.setTime(target)
                 lastPositionUpdate = SystemClock.uptimeMillis()
-                _state.update { it.copy(positionMs = target) }
+                _position.value = target
             }
         }
         if (firstStart) {
@@ -1912,7 +1918,8 @@ class PlayerController(
     private fun onPaused() {
         pictureWatchJob?.cancel()
         val position = currentPositionMs()
-        _state.update { it.copy(isPlaying = false, positionMs = position) }
+        _position.value = position
+        _state.update { it.copy(isPlaying = false) }
         audio.unregisterNoisyReceiver()
         saveProgress()
     }
@@ -1928,7 +1935,8 @@ class PlayerController(
         ended = true
         audio.unregisterNoisyReceiver()
         val duration = _state.value.durationMs.takeIf { it > 0 } ?: mediaPlayer.length.coerceAtLeast(0L)
-        _state.update { it.copy(isPlaying = false, isBuffering = false, positionMs = duration) }
+        _position.value = duration
+        _state.update { it.copy(isPlaying = false, isBuffering = false) }
         val videoId = nowPlaying?.videoId
         // Saving the full length marks it watched.
         if (videoId != null && duration > 0) persistPlayback(videoId, duration, duration)
@@ -2149,7 +2157,7 @@ class PlayerController(
         val now = SystemClock.uptimeMillis()
         if (now - lastPositionUpdate < POSITION_UPDATE_INTERVAL_MS) return
         lastPositionUpdate = now
-        _state.update { it.copy(positionMs = timeMs) }
+        _position.value = timeMs
     }
 
     private fun onVideoOutput() {
@@ -2742,10 +2750,10 @@ class PlayerController(
             mediaPlayer.setTime(targetMs)
         }
         lastPositionUpdate = SystemClock.uptimeMillis()
-        _state.update { it.copy(positionMs = targetMs) }
+        _position.value = targetMs
     }
 
-    private fun currentPositionMs(): Long = mediaPlayer.time.takeIf { it >= 0 } ?: _state.value.positionMs
+    private fun currentPositionMs(): Long = mediaPlayer.time.takeIf { it >= 0 } ?: _position.value
 
     private fun clampPosition(positionMs: Long): Long {
         val duration = _state.value.durationMs

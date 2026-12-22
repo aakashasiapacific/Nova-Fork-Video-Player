@@ -131,6 +131,8 @@ class PlaybackService : Service() {
         // Plain Main, not immediate: a state change inside a controller call is handled after
         // that call, never in the middle of it.
         scope.launch(Dispatchers.Main) { controller.state.collect { sync() } }
+        // The media controls run their own clock; a jump of the position (a seek, a stall) is sent on.
+        scope.launch(Dispatchers.Main) { controller.position.collect { sync() } }
         scope.launch(Dispatchers.Main) { controller.playRequested.collect { sync() } }
         scope.launch(Dispatchers.Main) { controller.artwork.collect { loadArtwork(it) } }
     }
@@ -264,7 +266,7 @@ class PlaybackService : Service() {
         val castWaiting = controller.isCasting && state.error == null
         val wantsForeground = background && (playRequested || castWaiting)
         session.update(
-            state = state,
+            state = state.copy(positionMs = controller.position.value),
             title = titleOf(state),
             hasContent = hasContent,
             playRequested = playRequested,

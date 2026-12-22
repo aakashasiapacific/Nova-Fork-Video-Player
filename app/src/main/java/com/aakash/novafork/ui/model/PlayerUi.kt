@@ -133,6 +133,10 @@ data class PlayerUiState(
     val isBuffering: Boolean = false,
     /** A network video's source ("Living Room NAS"), named under the buffering ring. */
     val sourceName: String? = null,
+    /**
+     * Where a picture of the player that isn't running is (tests, the music session). PlayerController
+     * keeps the running position in its own flow, so a tick redraws the times and nothing else.
+     */
     val positionMs: Long = 0,
     val durationMs: Long = 0,
     val seekable: Boolean = true,
