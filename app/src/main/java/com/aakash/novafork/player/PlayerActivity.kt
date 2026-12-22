@@ -296,6 +296,8 @@ class PlayerActivity : ComponentActivity(), PlayerController.Host {
         super.onStop()
         val playback = service ?: return
         val controller = playback.controller
+        // Another video was opened in a new player screen: what plays now is that screen's.
+        if (!controller.isHost(this)) return
         if (isInPictureInPictureMode && isScreenOn()) {
             // The PiP window was dismissed.
             PlayerDiagnostics.record("picture-in-picture window closed")

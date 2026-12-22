@@ -547,6 +547,9 @@ class PlayerController(
         (_videoSize.value ?: fileShape)?.let { applyOrientation(it) }
     }
 
+    /** Whether [host] is the screen in charge: a new player screen takes over before the old one has stopped. */
+    fun isHost(host: Host): Boolean = this.host === host
+
     fun detachHost(host: Host) {
         if (this.host !== host) return
         this.host = null
@@ -555,7 +558,7 @@ class PlayerController(
 
     /**
      * The player screen became visible or stopped being visible. Cast devices are looked for
-     * only while it is, or while a cast runs.
+     * only while it is and its Cast sheet is open, or while a cast runs.
      */
     fun onScreenVisibilityChanged(visible: Boolean) {
         screenVisible = visible
@@ -648,8 +651,10 @@ class PlayerController(
                 queue = emptyList(),
                 queueIndex = 0,
                 feedback = null,
+                sleepTimer = null,
             )
         }
+        sleepAtEnd = false
         if (hadContent) PlayerDiagnostics.record("playback stopped")
         host?.finishPlayback()
     }
@@ -661,6 +666,7 @@ class PlayerController(
     private fun openSession(request: PlayRequest, carry: CarriedChoices?) {
         if (released) return
         saveProgress()
+        pauseAfterReopen = false
         openJob?.cancel()
         subtitleJob?.cancel()
         // Belong to the previous video. A download the user picked still finishes and is kept
@@ -870,11 +876,16 @@ class PlayerController(
         val carry = carried
         rememberedAudio = carry?.audioTrack ?: video?.audioTrackId
         rememberedSubtitle = carry?.subtitleTrack ?: video?.subtitleTrackId
+        val showBefore = currentShowKey
         currentShowKey = video?.showKey
         // A show's own audio language (owner: remembered per show) before the general preference.
         audioLanguage = showPreferences.audioLanguage(currentShowKey) ?: TrackLanguages.aliases(settings.preferredAudioLanguage)
-        // And the speed last chosen for it, unless a reopen carries one over.
-        if (carry == null) showPreferences.rate(currentShowKey)?.let { rate -> _state.update { it.copy(rate = rate) } }
+        // And the speed last chosen for it, unless a reopen carries one over. A show's own speed
+        // stays with that show: the film or show after it starts at normal speed.
+        if (carry == null) {
+            val rate = showPreferences.rate(currentShowKey) ?: if (currentShowKey == showBefore) _state.value.rate else 1f
+            _state.update { it.copy(rate = rate) }
+        }
         // Likewise the subtitle language (or none) last chosen for the show.
         showSubtitlesOff = showPreferences.subtitlesOff(currentShowKey)
         // A show's own choice, then its source's language (Preferences › Library), then the general one.
@@ -883,8 +894,9 @@ class PlayerController(
             ?: TrackLanguages.aliases(sourceLanguage ?: settings.preferredSubtitleLanguage)
         audioChoicePending = rememberedAudio != null || audioLanguage.isNotEmpty()
         val resumeAt = if (
-            video != null && settings.resumePlayback && !request.startOver && !video.watched &&
-            video.positionMs > 0L
+            // A watched video too: finishing it, or marking it watched, puts its position back to 0,
+            // so one with a position was being watched again (or left before its end).
+            video != null && settings.resumePlayback && !request.startOver && video.positionMs > 0L
         ) {
             video.positionMs
         } else {
@@ -1166,6 +1178,8 @@ class PlayerController(
         queueIndex = old.queueIndex,
         castDevices = old.castDevices,
         castingTo = old.castingTo,
+        // The timer runs on into the next video, so it shows there too.
+        sleepTimer = old.sleepTimer,
     )
 
     /**
@@ -1239,6 +1253,9 @@ class PlayerController(
         PlayerDiagnostics.record(if (inPictureInPicture) "picture-in-picture on" else "picture-in-picture off")
         if (inPictureInPicture) {
             scrubStartMs = null
+            // feedbackJob would have ended the run of ±10 s taps.
+            seekSeriesStartMs = null
+            seekSeriesTargetMs = null
             feedbackJob?.cancel()
             volumeHudJob?.cancel()
         }
@@ -1352,6 +1369,7 @@ class PlayerController(
     override fun play() {
         if (released || !hasContent) return
         pausedByFocusLoss = false
+        pauseAfterReopen = false
         // Played again after (or while) the sleep timer faded it out: the picture and sound come back.
         if (_state.value.sleepDim > 0f) setSleepTimer(0)
         val request = lastRequest
@@ -1387,6 +1405,8 @@ class PlayerController(
 
     override fun seekTo(positionMs: Long) {
         if (released || !_state.value.seekable) return
+        seekSeriesStartMs = null
+        seekSeriesTargetMs = null
         seekInternal(clampPosition(positionMs))
     }
 
@@ -1412,6 +1432,8 @@ class PlayerController(
         val feedback = GestureFeedback.Seek(target, target - start, current.durationMs)
         if (commit) {
             scrubStartMs = null
+            seekSeriesStartMs = null
+            seekSeriesTargetMs = null
             frameJob?.cancel()
             _state.update { it.copy(scrubFrame = null) }
             seekInternal(target)
@@ -1880,9 +1902,20 @@ class PlayerController(
         updateCastDiscovery()
     }
 
-    /** Discovery runs while the screen is visible or a cast runs. */
+    /** The Cast sheet is open. */
+    private var castSheetOpen = false
+
+    override fun setCastSheetOpen(open: Boolean) {
+        castSheetOpen = open
+        updateCastDiscovery()
+    }
+
+    /**
+     * Discovery runs while the Cast sheet is open on a visible screen, or a cast runs: it keeps the
+     * Wi-Fi awake, which a whole film's length of it isn't worth.
+     */
     private fun updateCastDiscovery() {
-        if (!released && (screenVisible || isCasting)) castDiscovery.start() else castDiscovery.stop()
+        if (!released && ((screenVisible && castSheetOpen) || isCasting)) castDiscovery.start() else castDiscovery.stop()
     }
 
     private fun onCastDevicesChanged(devices: List<CastDeviceUi>) {
@@ -1991,7 +2024,8 @@ class PlayerController(
         }
         if (firstStart) {
             val rate = _state.value.rate
-            if (rate != 1f) mediaPlayer.setRate(rate)
+            // The player keeps the rate of the video before.
+            if (rate != mediaPlayer.rate) mediaPlayer.setRate(rate)
             // The delay set for these earbuds (or the speaker) before.
             val audioDelayMs = audioDelays.get(audioDelays.currentOutput())
             if (audioDelayMs != 0L) mediaPlayer.setAudioDelay(audioDelayMs * 1_000)
@@ -3029,8 +3063,9 @@ class PlayerController(
         val carry = carriedChoices()
         val position = currentPositionMs().takeIf { it > 0 } ?: request.startPositionMs
         PlayerDiagnostics.record("subtitles: size changed, reopening at the same position")
-        pauseAfterReopen = !mediaPlayer.isPlaying
+        val paused = !mediaPlayer.isPlaying
         openSession(request.copy(startPositionMs = position), carry)
+        pauseAfterReopen = paused
     }
 
     override fun setSleepTimer(minutes: Int) {

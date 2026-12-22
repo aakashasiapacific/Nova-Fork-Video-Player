@@ -222,6 +222,9 @@ interface PlayerActions {
     /** Samsung's Capture: the frame on screen saved as a picture. */
     fun captureFrame() {}
 
+    /** The Cast sheet opened or closed: devices are looked for only while it is open. */
+    fun setCastSheetOpen(open: Boolean) {}
+
     fun togglePlay()
     fun play()
     fun pause()
