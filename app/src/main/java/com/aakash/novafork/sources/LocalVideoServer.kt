@@ -34,10 +34,13 @@ internal class LocalVideoServer(private val address: InetAddress) : Closeable {
     private val contents = ConcurrentHashMap<String, Content>()
     private val clients: MutableSet<Socket> = Collections.newSetFromMap(ConcurrentHashMap())
     private var socket: ServerSocket? = null
+    @Volatile private var closed = false
 
     /** Hands out [content] and returns its address; [extension] helps a player that goes by names. */
     @Synchronized
     fun serve(content: Content, extension: String): String {
+        // A late caller must not make it listen again.
+        if (closed) throw IOException("Closed")
         val open = socket ?: listen()
         val path = "/" + randomName() + "/video." + extension.lowercase(Locale.ROOT).filter { it.isLetterOrDigit() }.ifEmpty { "mkv" }
         contents[path] = content
@@ -47,6 +50,7 @@ internal class LocalVideoServer(private val address: InetAddress) : Closeable {
 
     @Synchronized
     override fun close() {
+        closed = true
         contents.clear()
         try {
             socket?.close()
@@ -69,7 +73,8 @@ internal class LocalVideoServer(private val address: InetAddress) : Closeable {
                     // Closed.
                     return@thread
                 }
-                if (clients.size >= MAX_CLIENTS) {
+                // One can still get in just as it closes.
+                if (closed || clients.size >= MAX_CLIENTS) {
                     drop(client)
                     continue
                 }
