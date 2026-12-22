@@ -61,6 +61,7 @@ Status words: **Confirmed** means he said it works on his phone. **Fixed (untest
 | 22 Dec | With a crossfade set, the next song could start at full volume just as the sleep timer faded the music out | The crossfade wasn't held back in the timer's last seconds. Commit `985809a` | Fixed (untested) |
 | 22 Dec | Skipping quickly through songs with Sound Check on left files open, in the end too many | The loudness tag was read after the song was opened; a skip in between never closed it. Commit `ee8c2f7` | Fixed (untested) |
 | 22 Dec | If the app ended during a sleep timer (Android 16), its "Music stops in" note stayed | It now has the timer's own end as its time limit. Commit `3e98ea8` | Fixed (untested) |
+| 22 Dec | Tapping the microphone in Search crashed the app if the phone's speech app had been switched off since Search was opened | Whether there is one was asked only on opening Search, and the start wasn't guarded. Commit `9696e35` | Fixed (untested) |
 
 **Earlier fixes, 16 Oct to 26 Oct** (from the full read):
 
