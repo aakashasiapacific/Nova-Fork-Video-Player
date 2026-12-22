@@ -179,6 +179,19 @@ class MainViewModelTest {
         waitUntil("the page kept") { HomeSnapshot.read(app.filesDir)?.continueWatching?.firstOrNull()?.id == OPPENHEIMER }
     }
 
+    /** What left the library just before the app was closed must not be on the page the next start opens with. */
+    @Test
+    fun leavingRightAfterAChangeKeepsTheChangedHome() {
+        val vm = started()
+        assertTrue(DUNE in vm.continueIds())
+        HomeSnapshot.write(app.filesDir, vm.state.value.home)
+        vm.hideVideo(DUNE)
+        waitUntil("Dune to go") { DUNE !in vm.continueIds() }
+        vm.onShown(false)
+        pass(700)
+        assertFalse(requireNotNull(HomeSnapshot.read(app.filesDir)).continueWatching.any { it.id == DUNE })
+    }
+
     @Test
     fun aFolderTurnedOffLeavesTheLibraryAndStaysInBrowse() {
         val vm = started()

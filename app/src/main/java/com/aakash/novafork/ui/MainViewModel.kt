@@ -134,6 +134,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 private const val TAG = "MainViewModel"
 
@@ -593,8 +594,8 @@ class MainViewModel(app: Application, private val savedState: SavedStateHandle) 
             state.map { it.home }.distinctUntilChanged().collectLatest { home ->
                 // Not read yet: this is the page kept from last time.
                 if (latestIndex == null) return@collectLatest
-                // Left the app: nothing more to wait for, and it may not run much longer.
-                if (onScreen.value) delay(HOME_SNAPSHOT_DELAY_MS)
+                // Left the app, or leaving it while this waits: it may not run much longer.
+                withTimeoutOrNull(HOME_SNAPSHOT_DELAY_MS) { onScreen.first { !it } }
                 withContext(Dispatchers.IO) { HomeSnapshot.write(getApplication<Application>().filesDir, home) }
             }
         }
