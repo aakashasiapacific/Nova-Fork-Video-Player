@@ -65,6 +65,15 @@ class PlaybackRulesTest {
     }
 
     @Test
+    fun `the phone stays awake only for a cast or background play that is on`() {
+        assertTrue(PlaybackRules.keepsAwake(playRequested = true, failed = false, casting = true, background = false))
+        assertTrue(PlaybackRules.keepsAwake(playRequested = true, failed = false, casting = false, background = true))
+        assertFalse(PlaybackRules.keepsAwake(playRequested = true, failed = false, casting = false, background = false))
+        assertFalse(PlaybackRules.keepsAwake(playRequested = false, failed = false, casting = true, background = true))
+        assertFalse(PlaybackRules.keepsAwake(playRequested = true, failed = true, casting = true, background = true))
+    }
+
+    @Test
     fun `a length holds while it only moves by rounding`() {
         assertTrue(PlaybackRules.lengthHolds(0L, 90 * minute))
         assertTrue(PlaybackRules.lengthHolds(90 * minute, 90 * minute + 3_000L))

@@ -48,6 +48,10 @@ internal object PlaybackRules {
         return since.maxWithOrNull(compareBy({ it.playedAtMs ?: 0L }, { it.videoId == videoId }))
     }
 
+    /** Whether the phone must stay awake with its screen off: a cast or background play that is on, loading included. */
+    fun keepsAwake(playRequested: Boolean, failed: Boolean, casting: Boolean, background: Boolean): Boolean =
+        playRequested && !failed && (casting || background)
+
     /** False when a length already known ([before]) changes by more than rounding. */
     fun lengthHolds(before: Long, now: Long): Boolean = before <= 0L || abs(now - before) <= max(LENGTH_DRIFT_MS, before / 100)
 }

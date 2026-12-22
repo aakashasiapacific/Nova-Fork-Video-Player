@@ -498,6 +498,9 @@ class PlayerController(
     val canPlayInBackground: Boolean
         get() = inBackground || (isCasting && hasContent && !released) || (continuesInBackground && wantsToPlay)
 
+    /** What plays comes over the network, or goes to a TV over it. */
+    val usesNetwork: Boolean get() = isCasting || nowPlaying?.kind?.isLocal != true
+
     /** Playback goes to a cast device ([PlayerUiState.castingTo]) rather than this screen. */
     val isCasting: Boolean get() = castTarget != null
 
