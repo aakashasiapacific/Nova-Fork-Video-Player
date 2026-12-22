@@ -479,7 +479,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app), AppActions {
         val browse = UiMappers.browse(index, scan, lists.all)
         val stats = if (route == Route.Settings || route is Route.SettingsPage) statsMemo[index to music] else null
         val openPlaylist = lists.open
-        val baseHome = withHomePicks(index, index.home, user.homeHidden, user.homePinned)
+        val baseHome = UiMappers.withHomePicks(index, index.home, user.homeHidden, user.homePinned)
         val home = if (saved.isEmpty() && starred.isEmpty()) {
             baseHome
         } else {
@@ -489,7 +489,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app), AppActions {
                 hero = baseHome.hero.map { hero ->
                     hero.copy(onWatchlist = hero.itemKey in keys, favorite = hero.itemKey in stars)
                 },
-                watchlist = watchlistMemo[index to saved],
+                watchlist = watchlistMemo[index to saved].filter { it.key !in user.homeHidden },
             )
         }
         return AppUiState(
@@ -783,23 +783,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app), AppActions {
         hiddenPrefs.edit().putStringSet(KEY_HIDDEN_VIDEOS, ids.mapTo(HashSet()) { it.toString() }).apply()
     }
 
-    /** Home without the titles kept off it, and the pinned one first in the hero. */
-    private fun withHomePicks(index: LibraryIndex, home: HomeUi, hidden: Set<String>, pinned: String?): HomeUi {
-        if (hidden.isEmpty() && pinned == null) return home
-        fun off(card: VideoCardUi): Boolean =
-            "v:${card.id}" in hidden || index.videosById[card.id]?.showKey?.let { "s:$it" in hidden } == true
-        var hero = home.hero.filter { it.itemKey !in hidden }
-        if (pinned != null && pinned !in hidden) {
-            val pinnedHero = hero.firstOrNull { it.itemKey == pinned } ?: UiMappers.pinnedHero(index, pinned)
-            if (pinnedHero != null) hero = listOf(pinnedHero) + hero.filter { it.itemKey != pinned }
-        }
-        return home.copy(
-            hero = hero,
-            continueWatching = home.continueWatching.filterNot(::off),
-            upNext = home.upNext.filterNot(::off),
-        )
-    }
-
     override fun hideFromHome(itemKey: String) {
         local.update { it.copy(homeHidden = it.homeHidden + itemKey, homePinned = it.homePinned.takeIf { pin -> pin != itemKey }) }
         saveHomePicks()
@@ -976,8 +959,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app), AppActions {
     }
 
     override fun saveKeyFor(videoId: Long): String? {
-        val video = latestIndex?.videosById?.get(videoId) ?: return null
-        return if (video.kind == MediaKind.EPISODE) video.showKey?.let { "s:$it" } else "v:$videoId"
+        return latestIndex?.let { UiMappers.saveKey(it, videoId) }
     }
 
     override fun isFavorite(itemKey: String): Boolean = itemKey in videoFavorites.value

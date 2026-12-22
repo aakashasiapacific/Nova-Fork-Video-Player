@@ -220,6 +220,32 @@ object UiMappers {
         else -> null
     }
 
+    /**
+     * Home without the titles kept off it ([hidden]), and the [pinned] one first in the hero, once:
+     * an episode pinned before its show was meant instead shows as that show.
+     */
+    fun withHomePicks(index: LibraryIndex, home: HomeUi, hidden: Set<String>, pinned: String?): HomeUi {
+        if (hidden.isEmpty() && pinned == null) return home
+        fun off(card: VideoCardUi): Boolean =
+            "v:${card.id}" in hidden || index.videosById[card.id]?.showKey?.let { "s:$it" in hidden } == true
+        var hero = home.hero.filter { it.itemKey !in hidden }
+        if (pinned != null && pinned !in hidden) {
+            val pinnedHero = hero.firstOrNull { it.itemKey == pinned } ?: pinnedHero(index, pinned)
+            if (pinnedHero != null) hero = listOf(pinnedHero) + hero.filter { it.itemKey != pinned && it.itemKey != pinnedHero.itemKey }
+        }
+        return home.copy(
+            hero = hero,
+            continueWatching = home.continueWatching.filterNot(::off),
+            upNext = home.upNext.filterNot(::off),
+        )
+    }
+
+    /** The key a video is saved, pinned or kept off Home under: its show's for an episode; null when it can't be. */
+    fun saveKey(index: LibraryIndex, videoId: Long): String? {
+        val video = index.videosById[videoId] ?: return null
+        return if (video.kind == MediaKind.EPISODE) video.showKey?.let { "s:$it" } else "v:$videoId"
+    }
+
     private fun heroForInProgress(index: LibraryIndex, video: IndexedVideo): HeroUi {
         val show = video.showKey?.let { index.showsByKey[it] } ?: return heroForVideo(video)
         val code = episodeLabel(video.video.season, video.video.episode, video.video.episodeEnd)

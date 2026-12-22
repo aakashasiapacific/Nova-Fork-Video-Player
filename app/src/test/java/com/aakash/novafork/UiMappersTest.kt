@@ -1006,6 +1006,27 @@ class UiMappersTest {
     }
 
     @Test
+    fun anEpisodeIsPinnedAndHiddenAsItsShow() {
+        assertEquals("s:$SEVERANCE_KEY", UiMappers.saveKey(index, SEVERANCE_S2E3))
+        assertEquals("v:$DUNE", UiMappers.saveKey(index, DUNE))
+        assertNull(UiMappers.saveKey(index, -1))
+
+        val showKey = "s:$SEVERANCE_KEY"
+        // The second is how earlier versions stored it.
+        for (pinned in listOf(showKey, "v:$SEVERANCE_S2E3")) {
+            val hero = UiMappers.withHomePicks(index, index.home, emptySet(), pinned).hero.map { it.itemKey }
+            assertEquals(showKey, hero.first())
+            assertEquals("once in the hero", hero.size, hero.distinct().size)
+        }
+
+        val without = UiMappers.withHomePicks(index, index.home, setOf(showKey), null)
+        assertTrue(showKey in index.home.hero.map { it.itemKey })
+        assertFalse(showKey in without.hero.map { it.itemKey })
+        assertFalse(SEVERANCE_S2E3 in without.continueWatching.map { it.id })
+        assertTrue(DUNE in without.continueWatching.map { it.id })
+    }
+
+    @Test
     fun recentSearchesPutTheNewestFirstWithoutRepeats() {
         val recent = listOf("dune", "Queen", "beatles")
         assertEquals(listOf("queen", "dune", "beatles"), withRecentSearch(recent, " queen "))
