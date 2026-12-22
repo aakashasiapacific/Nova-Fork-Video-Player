@@ -1198,17 +1198,15 @@ class PlayerController(
         val content = try {
             TvContent.of(appContext, graph, uri, extension)
         } catch (e: NotForTvException) {
-            tv.stop()
             showError(e.message.orEmpty())
             return
         } catch (e: IOException) {
             Log.w(TAG, "Couldn't open a video for the TV: ${e.javaClass.simpleName}")
-            tv.stop()
             showError(errorMessage(nowPlaying?.kind))
             return
         }
         mediaReady = true
-        tv.load(content, _state.value.title.ifBlank { fileName }, extension)
+        tv.load(content, _state.value.title.ifBlank { fileName }, extension, nowPlaying?.entry?.video?.durationMs?.takeIf { it > 0 } ?: -1L)
         requestStart()
     }
 
@@ -2147,9 +2145,19 @@ class PlayerController(
 
     /** Null when the phone is on no Wi-Fi. Its server listens from the first video until the cast ends. */
     private fun newTv(device: DlnaDevice): TvPlayer? {
-        val lan = LanNetwork.find(appContext) ?: return null
-        val control = DlnaControl(lan.client(graph.http), device)
-        return TvPlayer(device, control, LocalVideoServer(lan.address), scope, graph.appScope, tvHost, SystemClock::elapsedRealtime)
+        var lan = LanNetwork.find(appContext) ?: return null
+        fun connect() = DlnaControl(lan.client(graph.http), device) to LocalVideoServer(lan.address)
+        val (control, server) = connect()
+        return TvPlayer(device, control, server, scope, graph.appScope, tvHost, SystemClock::elapsedRealtime) {
+            // Sockets are bound to the Wi-Fi as it was: none works after it went, even with the same address.
+            val current = LanNetwork.find(appContext)
+            if (current == null || current == lan) {
+                null
+            } else {
+                lan = current
+                connect()
+            }
+        }
     }
 
     private fun onPlayerEvent(event: MediaPlayer.Event) {
@@ -3262,6 +3270,8 @@ class PlayerController(
     }
 
     private fun showError(message: String) {
+        // The next video can't go to the TV: the one before doesn't play on there behind the error.
+        if (!mediaReady) tv?.stop()
         recovery.onFailed(wanted = _playRequested.value)
         _playRequested.value = false
         audio.unregisterNoisyReceiver()

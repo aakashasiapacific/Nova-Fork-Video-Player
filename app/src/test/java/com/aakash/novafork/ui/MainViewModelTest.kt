@@ -262,4 +262,27 @@ class MainViewModelTest {
             }
         }
     }
+
+    /** Wi-Fi only (26): a channel list is fetched from the network too. */
+    @Test
+    fun aChannelListWaitsForWifiAsWell() {
+        com.aakash.novafork.TestFileServer("#EXTM3U\n#EXTINF:-1,News\nhttp://tv.example/1".toByteArray()).use { server ->
+            val vm = started()
+            val manager = app.getSystemService(android.net.ConnectivityManager::class.java)
+            val before = manager.getNetworkCapabilities(manager.activeNetwork)
+            val mobile = org.robolectric.shadows.ShadowNetworkCapabilities.newInstance()
+            shadowOf(mobile).addTransportType(android.net.NetworkCapabilities.TRANSPORT_CELLULAR)
+            shadowOf(manager).setNetworkCapabilities(manager.activeNetwork, mobile)
+            graph.settings.update { it.copy(networkWifiOnly = true) }
+            try {
+                vm.openChannelList(server.url.replace("film.mkv", "list.m3u"))
+                waitUntil("the page") { vm.state.value.channels?.loading == false }
+                assertEquals(com.aakash.novafork.data.WifiOnly.MESSAGE, vm.state.value.channels?.error)
+                assertEquals(0, server.ranges.size)
+            } finally {
+                graph.settings.update { it.copy(networkWifiOnly = false) }
+                shadowOf(manager).setNetworkCapabilities(manager.activeNetwork, before)
+            }
+        }
+    }
 }

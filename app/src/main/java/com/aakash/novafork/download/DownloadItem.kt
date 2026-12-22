@@ -79,7 +79,8 @@ internal class DownloadFile(private val file: File) {
                     .put("total", item.total)
                     .putOpt("validator", item.validator)
                     .put("paused", item.state == DownloadState.PAUSED)
-                    .putOpt("note", item.note)
+                    // A running one's note ("Reconnecting…") says nothing after a restart.
+                    .putOpt("note", item.note.takeUnless { item.active })
             },
         ).toString()
 
