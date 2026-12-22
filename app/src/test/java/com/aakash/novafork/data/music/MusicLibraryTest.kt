@@ -49,6 +49,21 @@ class MusicLibraryTest {
     )
 
     @Test
+    fun eachDiscIsHeadedOnceWithUntaggedSongsAmongItsOwn() {
+        val album = MusicLibrary.albums(
+            listOf(
+                song("A", track = 1, disc = 1),
+                song("B", track = 2),
+                song("C", track = 3, disc = 1),
+                song("D", track = 1, disc = 2),
+            ),
+        ).single()
+        assertEquals(listOf("A", "B", "C", "D"), album.songs.map { it.title })
+        assertEquals(mapOf(0 to 1, 3 to 2), MusicLibrary.discHeadings(album.songs))
+        assertEquals(emptyMap<Int, Int>(), MusicLibrary.discHeadings(album.songs.take(3)))
+    }
+
+    @Test
     fun albumsPlayDiscThenTrackOrder() {
         val album = MusicLibrary.albums(
             listOf(

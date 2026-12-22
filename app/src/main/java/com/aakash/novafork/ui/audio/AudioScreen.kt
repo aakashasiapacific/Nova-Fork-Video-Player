@@ -776,10 +776,9 @@ private fun AlbumPage(album: Album, ctx: PageContext) {
         }
         row("play") { PlayShuffle(album.songs, ctx.actions) }
         // Albums on more than one disc get Apple Music's "Disc 1", "Disc 2" over each disc's tracks.
-        val discs = album.songs.mapNotNull { it.discNumber }.distinct()
+        val discs = MusicLibrary.discHeadings(album.songs)
         album.songs.forEachIndexed { index, song ->
-            val disc = song.discNumber
-            if (discs.size > 1 && disc != null && (index == 0 || album.songs[index - 1].discNumber != disc)) {
+            discs[index]?.let { disc ->
                 row("disc:$disc") {
                     Text(
                         "Disc $disc",
