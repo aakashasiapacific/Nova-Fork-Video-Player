@@ -34,6 +34,7 @@ import com.aakash.novafork.ui.adaptive.LocalDeviceLayout
 import com.aakash.novafork.ui.adaptive.LocalNovaDimens
 import com.aakash.novafork.ui.adaptive.dimensFor
 import com.aakash.novafork.ui.adaptive.rememberDeviceLayout
+import com.aakash.novafork.ui.common.RightSizePosters
 import com.aakash.novafork.ui.dialogs.NovaDialogs
 import com.aakash.novafork.ui.model.AppUiState
 import com.aakash.novafork.ui.model.NoOpAppActions
@@ -60,7 +61,10 @@ object FakeImages {
             .build()
         Coil.setImageLoader(
             ImageLoader.Builder(context)
-                .components { add(engine) }
+                .components {
+                    add(RightSizePosters(memory = { null }, disk = { null }))
+                    add(engine)
+                }
                 .build(),
         )
     }

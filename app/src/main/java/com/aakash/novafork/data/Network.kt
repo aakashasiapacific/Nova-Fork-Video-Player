@@ -3,6 +3,7 @@ package com.aakash.novafork.data
 import android.content.Context
 import android.os.SystemClock
 import coil.ImageLoader
+import com.aakash.novafork.ui.common.RightSizePosters
 import com.aakash.novafork.ui.common.SystemThumbnail
 import com.aakash.novafork.ui.common.SystemThumbnailFetcher
 import coil.decode.VideoFrameDecoder
@@ -47,10 +48,18 @@ object Network {
     /** Coil's loader: video frames for local files, smb:// artwork, 20% memory and 250 MB disk cache. */
     fun createImageLoader(context: Context, okHttp: OkHttpClient, smb: SmbBrowser): ImageLoader {
         val appContext = context.applicationContext
+        val memory by lazy { MemoryCache.Builder(appContext).maxSizePercent(0.20).build() }
+        val disk by lazy {
+            DiskCache.Builder()
+                .directory(appContext.cacheDir.resolve("image_cache"))
+                .maxSizeBytes(IMAGE_CACHE_BYTES)
+                .build()
+        }
         return ImageLoader.Builder(appContext)
             // Coil keeps images in its own disk cache; without this they would be stored twice.
             .okHttpClient { okHttp.newBuilder().cache(null).build() }
             .components {
+                add(RightSizePosters(memory = { memory }, disk = { disk }))
                 add(VideoFrameDecoder.Factory())
                 add(SmbFetcher.Factory(smb))
                 add(SongArtFetcher.Factory())
@@ -58,13 +67,8 @@ object Network {
                 add(SystemThumbnailFetcher.Factory())
                 add(coil.key.Keyer<SystemThumbnail> { data, _ -> "systhumb:${data.uri}" })
             }
-            .memoryCache { MemoryCache.Builder(appContext).maxSizePercent(0.20).build() }
-            .diskCache {
-                DiskCache.Builder()
-                    .directory(appContext.cacheDir.resolve("image_cache"))
-                    .maxSizeBytes(IMAGE_CACHE_BYTES)
-                    .build()
-            }
+            .memoryCache { memory }
+            .diskCache { disk }
             // Pictures fade in softly as they arrive (iOS), rather than popping in.
             .crossfade(IMAGE_FADE_MS)
             // TMDB images never change for a path; keep them even when headers say otherwise.

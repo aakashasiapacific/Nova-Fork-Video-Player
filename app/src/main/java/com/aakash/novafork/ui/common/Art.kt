@@ -31,11 +31,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import android.content.Context
-import androidx.compose.ui.layout.onSizeChanged
-import coil.annotation.ExperimentalCoilApi
 import coil.compose.AsyncImage
-import coil.imageLoader
 import coil.request.ImageRequest
 import coil.transition.TransitionTarget
 import coil.transition.Transition
@@ -63,7 +59,7 @@ fun ArtImage(
     alignment: Alignment = Alignment.Center,
     /** Grab [frameSource]'s frame at this time instead of 10% in. */
     frameAtMs: Long? = null,
-    /** TMDB posters: load the smallest poster size that still fills the card (smoother grids). */
+    /** TMDB posters: load the smallest poster size that still fills the card (see [RightSizePosters]). */
     rightSizePosters: Boolean = false,
     placeholder: @Composable () -> Unit,
 ) {
@@ -76,27 +72,20 @@ fun ArtImage(
     var systemFailed by remember(current) { mutableStateOf(false) }
     val useSystem = current != null && current == frameSource && frameAtMs == null && !systemFailed &&
         SystemThumbnail.supports(current)
-    var widthPx by remember { mutableIntStateOf(0) }
-    Box(if (rightSizePosters) modifier.onSizeChanged { widthPx = it.width } else modifier) {
+    Box(modifier) {
         // While a picture is on its way: a plain dark tile (Apple TV), not the titled stand-in,
         // which only shows once there is no picture to come.
         if (current == null) placeholder() else Box(Modifier.fillMaxSize().background(LoadingTile))
         // The light sweep only for a picture that is slow to come; one from the cache never flashes it.
         if (loading) Box(Modifier.fillMaxSize().shimmer(delayMs = SHIMMER_DELAY_MS))
-        // A resizable poster waits one layout pass for its width (grids measure ahead while scrolling).
-        val sized = when {
-            current == null -> null
-            !rightSizePosters || current == frameSource -> current
-            widthPx == 0 -> null
-            else -> remember(current, rightSizedPoster(current, widthPx)) { cachedOrSized(context, current, widthPx) }
-        }
-        if (sized != null) {
-            val model = remember(sized, useSystem) {
+        if (current != null) {
+            val model = remember(current, useSystem) {
                 ImageRequest.Builder(context)
-                    .data(if (useSystem) SystemThumbnail(sized) else sized)
+                    .data(if (useSystem) SystemThumbnail(current) else current)
                     // Fades in only when it came over the network: from the cache it is simply there.
                     .transitionFactory(NetworkCrossfade)
                     .apply {
+                        if (rightSizePosters) rightSized()
                         if (current == frameSource && !useSystem) {
                             if (frameAtMs != null) videoFrameMillis(frameAtMs) else videoFramePercent(0.1)
                         }
@@ -181,19 +170,6 @@ internal fun rightSizedPoster(url: String, widthPx: Int): String {
     if (at < 0 || widthPx <= 0) return url
     val width = POSTER_WIDTHS.firstOrNull { it >= widthPx } ?: return url
     return url.replaceRange(at, at + TMDB_POSTER_MARKER.length, "/t/p/w$width/")
-}
-
-/** The right-sized poster, unless the full one is already on disk (so offline art never goes missing). */
-@OptIn(ExperimentalCoilApi::class)
-private fun cachedOrSized(context: Context, url: String, widthPx: Int): String {
-    val sized = rightSizedPoster(url, widthPx)
-    if (sized == url) return url
-    val cached = try {
-        context.imageLoader.diskCache?.openSnapshot(url)?.use { true } ?: false
-    } catch (e: Exception) {
-        false
-    }
-    return if (cached) url else sized
 }
 
 /** 16:9 art for episode/continue-watching cards: still, backdrop, a frame of the video, placeholder. */
