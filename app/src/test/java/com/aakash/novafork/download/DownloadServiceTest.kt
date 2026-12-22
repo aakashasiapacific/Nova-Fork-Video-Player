@@ -1,6 +1,7 @@
 package com.aakash.novafork.download
 
 import android.app.Application
+import android.app.NotificationManager
 import android.content.ContentProvider
 import android.content.ContentValues
 import android.content.Intent
@@ -138,6 +139,20 @@ class DownloadServiceTest {
         assertEquals(1, media.files.size)
         send(DownloadService.ACTION_CANCEL, ids[1])
         waitFor("nothing") { VideoDownloads.items.value.isEmpty() && media.files.isEmpty() }
+    }
+
+    @Test
+    fun cancellingAPausedOneTakesItsNotificationAway() {
+        val notifications = shadowOf(app.getSystemService(NotificationManager::class.java))
+        server.delayMs = 20
+        send(DownloadService.ACTION_START, ids[0])
+        waitFor("some of it") { (VideoDownloads.item(ids[0])?.copied ?: 0) > 200_000 }
+        service?.withIntent(Intent(app, DownloadService::class.java).setAction(DownloadService.ACTION_PAUSE))?.startCommand(0, ++starts)
+        waitFor("a pause") { VideoDownloads.item(ids[0])?.state == DownloadState.PAUSED }
+        val paused = notifications.allNotifications.single { it.actions?.firstOrNull()?.title == "Resume" }
+        send(DownloadService.ACTION_CANCEL, ids[0])
+        waitFor("nothing") { VideoDownloads.items.value.isEmpty() && media.files.isEmpty() }
+        assertTrue(paused !in notifications.allNotifications)
     }
 
     @Test

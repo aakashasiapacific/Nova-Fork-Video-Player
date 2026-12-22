@@ -36,6 +36,7 @@ Status words: **Confirmed** means he said it works on his phone. **Fixed (untest
 | 22 Dec | Bug hunt, screens: the source filter and Source Colours did nothing; "The Big Short" couldn't be searched; Select Videos failed in the List layout; Channels and History could crash; a Home row stopped following the finger past its neighbours | Commits `d9b62b7` to `811af26`, `5f4ab42` | Fixed (untested) |
 | 22 Dec | Slow start, tabs, Search and scrolling | Smaller start snapshot read off the main thread, fewer redraws (`3a92a24` to `6a24599`). Measured on Linux only | Fixed (untested) |
 | 22 Dec | App opened without any network: when the Wi-Fi came, the failed video, scan and downloads didn't go on by themselves | The first network was always taken for how things were at the start. Now only when there was one (`NetworkWatch`) | Fixed (untested): not confirmed on his phone |
+| 22 Dec | A download paused and then cancelled from its notification left the "Download paused" notification, whose Resume fetched it again | Nothing removed that notification on a cancel (`DownloadService.stop`) | Fixed (untested): not confirmed on his phone |
 
 **Earlier fixes, 16 Oct to 26 Oct** (from the full read):
 

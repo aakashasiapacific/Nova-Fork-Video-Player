@@ -117,6 +117,8 @@ class DownloadService : Service() {
     private suspend fun stop(ids: LongArray?, state: DownloadState?) {
         val items = VideoDownloads.items.value.filter { if (ids == null) it.active else it.videoId in ids }
         val running = items.any { it.videoId == current } && job?.isActive == true
+        // Its Resume would download a cancelled one after all.
+        if (state == null) notifications.cancel(PAUSED_ID)
         // What waits first, so that nothing new starts in between.
         for (item in items) {
             if (running && item.videoId == current) continue
