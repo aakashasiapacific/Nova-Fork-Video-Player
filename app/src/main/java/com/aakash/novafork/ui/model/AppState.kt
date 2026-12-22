@@ -49,6 +49,9 @@ sealed interface Route {
     /** An actor's or director's page: the library's movies and shows with [name] in their credits. */
     data class Person(val name: String) : Route
 
+    /** The library's movies and shows of one genre, from its name on a title page. */
+    data class Genre(val name: String) : Route
+
     /** Preferences › Hidden Videos: what was hidden from the library, each with "Unhide". */
     data object HiddenVideos : Route
 
@@ -60,16 +63,30 @@ sealed interface Route {
 
     /** Preferences › Library Health: videos without artwork or details, episodes the names gave no number. */
     data object LibraryHealth : Route
+
+    /** Library Health › Match Files: several unidentified films and shows at once. */
+    data object MatchFiles : Route
+
+    /** Preferences › Import Watched: a Letterboxd or Trakt export. */
+    data object ImportWatched : Route
+
+    /** Preferences › File Names: which names are read best. */
+    data object NameHelp : Route
+
+    /** Preferences › Watch Stats › Year in Review. */
+    data object YearInReview : Route
 }
 
 /** The tab a route belongs to (for highlighting the nav bar / rail). */
 val Route.top: TopDestination
     get() = when (this) {
         Route.Home, Route.Library, Route.ContinueWatching, Route.UpNext, Route.History, is Route.VideoDetails, is Route.ShowDetails, is Route.Playlist,
-        is Route.Person, Route.Upcoming, is Route.Channels,
+        is Route.Person, is Route.Genre, Route.Upcoming, is Route.Channels,
         -> TopDestination.VIDEO
         // Sources are under Settings.
-        Route.Browse, is Route.BrowseDir, Route.Settings, is Route.SettingsPage, Route.HiddenVideos, Route.LibraryHealth -> TopDestination.SETTINGS
+        Route.Browse, is Route.BrowseDir, Route.Settings, is Route.SettingsPage, Route.HiddenVideos, Route.LibraryHealth, Route.MatchFiles,
+        Route.ImportWatched, Route.NameHelp, Route.YearInReview,
+        -> TopDestination.SETTINGS
         Route.Audio -> TopDestination.AUDIO
         Route.Search -> TopDestination.SEARCH
     }
@@ -193,6 +210,19 @@ sealed interface DialogUi {
         val error: String? = null,
     ) : DialogUi
 
+    /** The sheet with the user's own stars and private note for a title. */
+    data class TitleNote(val title: String, val personal: TitlePersonalUi) : DialogUi
+
+    /** The sheet to pick the language of one title's details; [working] while TMDB is asked. */
+    data class TitleLanguage(
+        val title: String,
+        val personal: TitlePersonalUi,
+        /** The language in Preferences, what "Same as Preferences" means. */
+        val general: String,
+        val working: Boolean = false,
+        val error: String? = null,
+    ) : DialogUi
+
     /** "Add Network Source": picks the kind of server (SMB, FTP, SFTP, NFS, WebDAV, DLNA/UPnP, Jellyfin, Emby, Plex). */
     data object AddSource : DialogUi
 
@@ -276,6 +306,8 @@ data class RestorePreviewUi(
 )
 
 private val IdleBackupState: StateFlow<BackupUi> = MutableStateFlow(BackupUi())
+private val IdleImportState = MutableStateFlow(ImportWatchedUi())
+private val IdleMatchState = MutableStateFlow(MatchFilesUi())
 
 @Immutable
 data class AppUiState(
@@ -310,10 +342,14 @@ data class AppUiState(
     val channels: ChannelsUi? = null,
     /** An actor's or director's page (route Person): the library's movies and shows they are credited in, newest first. */
     val person: List<LibraryItemUi> = emptyList(),
+    /** Set while route is [Route.Genre]: that genre's movies and shows, newest first. */
+    val genre: List<LibraryItemUi> = emptyList(),
     /** Hidden Videos (route HiddenVideos): what was hidden from the library. */
     val hidden: List<HiddenItemUi> = emptyList(),
     /** Library Health (route LibraryHealth). */
     val health: LibraryHealthUi = LibraryHealthUi(),
+    /** Set while route is [Route.YearInReview]: the years with something played, newest first. */
+    val yearReviews: List<YearReviewUi> = emptyList(),
     val search: SearchUi = SearchUi(),
     val settings: SettingsUi = SettingsUi(),
     val scan: ScanUi = ScanUi(),
@@ -369,6 +405,7 @@ interface AppActions {
 
     /** Opens the page of an actor or director: the library's titles with [name] in their credits. */
     fun openPerson(name: String) = navigate(Route.Person(name))
+    fun openGenre(name: String) = navigate(Route.Genre(name))
 
     /** Hides a video from the library's screens (Browse still lists it); nothing is deleted. */
     fun hideVideo(videoId: Long) {}
@@ -412,6 +449,15 @@ interface AppActions {
 
     /** Back to TMDB's own poster and backdrop for [metadataKey]. */
     fun resetArtwork(metadataKey: String) {}
+
+    /** Saves the user's own stars (1 to 5, null = none) and private note for a title. */
+    fun saveTitleNote(personal: TitlePersonalUi, rating: Int?, note: String) {}
+
+    /** Shows one title's details in [language] ("hi-IN"; null = as in Preferences), fetching them from TMDB. */
+    fun setTitleLanguage(personal: TitlePersonalUi, language: String?) {}
+
+    /** Opens the language sheet for a title. */
+    fun chooseTitleLanguage(title: String, personal: TitlePersonalUi) {}
 
     /** The hero's "+": adds the item ([HeroUi.itemKey]) to the watchlist, or takes it off. */
     fun toggleWatchlist(itemKey: String) {}
@@ -588,17 +634,41 @@ interface AppActions {
     /** Saves a CSV list of every title in the library. */
     fun exportLibrary() {}
 
+    /** Import Watched's page. */
+    fun importWatchedState(): StateFlow<ImportWatchedUi> = IdleImportState
+
+    /** Picks a Letterboxd or Trakt export (system picker) and marks what it lists as watched. */
+    fun importWatched() {}
+
+    /** Match Files' page. */
+    fun matchFilesState(): StateFlow<MatchFilesUi> = IdleMatchState
+
+    /** Lists the unidentified films and shows and asks TMDB about each. */
+    fun openMatchFiles() {}
+    fun toggleMatch(key: String) {}
+    fun selectAllMatches(selected: Boolean) {}
+    fun chooseMatch(key: String, choice: IdentifyResultUi) {}
+
+    /** Matches every ticked row to its choice. */
+    fun matchSelected() {}
+
     /** Home › Library › Surprise Me: plays a movie picked at random, one not watched yet when there are any. */
     fun surpriseMe() {}
 
     /** Shows only one source's titles in the library (null = every source). */
     fun setLibrarySource(sourceId: Long?) {}
 
+    /** Picks a font file (system picker) for subtitles and chooses it. */
+    fun pickSubtitleFont() {}
+
     /** Picks a backup file (system picker) and reads it; [BackupUi.confirm] then asks before restoring. */
     fun importBackup() {}
 
-    /** Restores the backup [BackupUi.confirm] describes; the outcome comes as a message. */
-    fun confirmRestore() {}
+    /**
+     * Restores the backup [BackupUi.confirm] describes; the outcome comes as a message. With
+     * [progressOnly] only the videos' resume points, watched marks and plays.
+     */
+    fun confirmRestore(progressOnly: Boolean = false) {}
 
     /** Forgets the backup waiting in [BackupUi.confirm]. */
     fun cancelRestore() {}

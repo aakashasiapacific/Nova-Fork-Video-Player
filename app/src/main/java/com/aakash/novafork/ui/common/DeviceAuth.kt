@@ -6,8 +6,7 @@ import android.hardware.biometrics.BiometricManager
 import android.hardware.biometrics.BiometricPrompt
 import android.os.Build
 import android.os.CancellationSignal
-import androidx.activity.compose.ManagedActivityResultLauncher
-import androidx.activity.result.ActivityResult
+import androidx.activity.result.ActivityResultLauncher
 import android.content.Intent
 
 /**
@@ -34,7 +33,7 @@ internal object DeviceAuth {
     fun prompt(
         context: Context,
         title: String,
-        legacy: ManagedActivityResultLauncher<Intent, ActivityResult>,
+        legacy: ActivityResultLauncher<Intent>,
         onResult: (Boolean) -> Unit,
     ): CancellationSignal? {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {

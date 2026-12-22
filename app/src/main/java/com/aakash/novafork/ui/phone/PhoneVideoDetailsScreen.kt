@@ -1,5 +1,7 @@
 package com.aakash.novafork.ui.phone
 
+import com.aakash.novafork.ui.common.TitlePersonalMenuItems
+import com.aakash.novafork.ui.common.TitlePersonalRow
 import com.aakash.novafork.ui.common.breakableName
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -63,6 +65,7 @@ import com.aakash.novafork.ui.common.RenameFileDialog
 import com.aakash.novafork.ui.common.RenameFileMenuItem
 import com.aakash.novafork.ui.common.RollingText
 import com.aakash.novafork.ui.common.SectionHeader
+import com.aakash.novafork.ui.common.isSet
 import com.aakash.novafork.ui.common.metaLine
 import com.aakash.novafork.ui.common.rememberEndsAt
 import com.aakash.novafork.ui.common.resumeLine
@@ -119,6 +122,7 @@ fun PhoneVideoDetailsScreen(
                     badges = listOfNotNull(details.ageRating) + details.qualityBadges,
                     rating = details.rating,
                     genres = details.genres,
+                    onGenre = actions::openGenre,
                     maxBackdropHeight = backdropHeight,
                     modifier = Modifier.tintBand(tint, from = 1f, to = 0.8f),
                 )
@@ -138,6 +142,12 @@ fun PhoneVideoDetailsScreen(
             details.historyLine?.let { line ->
                 item(key = "history") {
                     GreyCaption(line, midBand.padding(start = dims.gutter, end = dims.gutter, top = 4.dp))
+                }
+            }
+            val personal = details.personal
+            if (personal.isSet()) {
+                item(key = "personal") {
+                    TitlePersonalRow(details.title, personal, actions, midBand.padding(start = dims.gutter, end = dims.gutter, top = 12.dp))
                 }
             }
             val trailer = details.trailerUrl
@@ -261,6 +271,7 @@ fun PhoneVideoDetailsScreen(
                     },
                 )
                 SharePosterCardItem(details, actions, close)
+                TitlePersonalMenuItems(details.title, details.personal, actions, close)
                 DownloadMenuItem(details, close)
                 RenameInLibraryMenuItems(
                     titleKey = details.titleKey,
@@ -371,6 +382,7 @@ private fun FileInfo(details: VideoDetailsUi, modifier: Modifier = Modifier) {
         details.sizeLabel?.takeIf { it.isNotBlank() }?.let { "Size" to it },
         details.resolutionLabel?.takeIf { it.isNotBlank() }?.let { "Video" to it },
         details.sourceLabel.takeIf { it.isNotBlank() }?.let { "Source" to it },
+        details.originalLanguage?.let { "Original Language" to it },
     )
     if (wide.isEmpty() && short.isEmpty()) return
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp)) {

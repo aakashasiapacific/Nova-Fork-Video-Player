@@ -158,15 +158,7 @@ class PlayerController(
     private val libVLC = graph.settings.settings.value.let { settings ->
         VlcEngine.videoLibVLC(
             appContext,
-            VlcEngine.SubtitleStyle(
-                settings.subtitleSize,
-                settings.subtitleBackground,
-                settings.subtitleMargin,
-                color = settings.subtitleColor,
-                bold = settings.subtitleBold,
-                font = settings.subtitleFont,
-                outline = settings.subtitleOutline,
-            ),
+            VlcEngine.SubtitleStyle.of(appContext, settings),
         )
     }
     private val mediaPlayer: MediaPlayer = MediaPlayer(libVLC)
@@ -176,6 +168,10 @@ class PlayerController(
         graph.library.smbCredentials(server, share)
     }
     private val subtitleDownloads = SubtitleDownloads(appContext, graph, subtitleFinder)
+    private val ownFont = OwnSubtitleFont(appContext)
+
+    /** Subtitle files as they are drawn in the person's own font, by the path of the file itself. */
+    private val inOwnFont = HashMap<String, File>()
     private val subtitleDelays = SubtitleDelays(appContext)
     private val showPreferences = ShowPreferences(appContext)
     private val audioDelays = AudioDelays(appContext)
@@ -1384,7 +1380,7 @@ class PlayerController(
         val pickedFor = session
         scope.launch {
             val file = try {
-                subtitleFinder.importPicked(uri)
+                subtitleFinder.importPicked(uri)?.also { prepareOwnFont(it) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -1924,7 +1920,7 @@ class PlayerController(
         val forSession = session
         subtitleDownloadJob = scope.launch {
             val message = try {
-                val file = subtitleDownloads.download(current.subtitleTarget, result)
+                val file = subtitleDownloads.download(current.subtitleTarget, result).also { prepareOwnFont(it) }
                 // Kept for its video either way; only that video's session gets the track.
                 if (released || session != forSession) return@launch
                 addDownloadedSubtitle(file)
@@ -2647,6 +2643,7 @@ class PlayerController(
                 Log.w(TAG, "Subtitle search failed", e)
                 emptyList()
             }
+            (files + pickedSubtitles.toList()).forEach { prepareOwnFont(it) }
             externalSubtitles = files
             trySetupSubtitles()
         }
@@ -2791,9 +2788,15 @@ class PlayerController(
         }
     }
 
+    /** Call before [addSubtitleFile]: with a font of the person's own, the file is drawn in it. */
+    private suspend fun prepareOwnFont(file: File) {
+        val drawn = ownFont.styled(file, graph.settings.settings.value)
+        if (drawn == null) inOwnFont -= file.absolutePath else inOwnFont[file.absolutePath] = drawn
+    }
+
     private fun addSubtitleFile(file: File, select: Boolean): Boolean {
         if (tracksBeforeFiles == null) tracksBeforeFiles = realTracks(mediaPlayer.spuTracks).map { it.id }.toSet()
-        if (!mediaPlayer.addSlave(IMedia.Slave.Type.Subtitle, Uri.fromFile(file), select)) return false
+        if (!mediaPlayer.addSlave(IMedia.Slave.Type.Subtitle, Uri.fromFile(inOwnFont[file.absolutePath] ?: file), select)) return false
         addedSubtitleFiles += file.absolutePath
         return true
     }
@@ -2863,7 +2866,7 @@ class PlayerController(
                         return@launch
                     }
                 }
-                val file = subtitleDownloads.download(target, best)
+                val file = subtitleDownloads.download(target, best).also { prepareOwnFont(it) }
                 subtitleDownloads.settleAutoDownload(current.videoKey)
                 if (released || session != forSession) return@launch
                 PlayerDiagnostics.record("subtitles: downloaded automatically")
@@ -2918,7 +2921,7 @@ class PlayerController(
                     SubtitleDownloadRules.AutoPick.Later -> return@launch
                 }
                 subtitleDownloads.markQuietAttempt(current.videoKey)
-                val file = subtitleDownloads.download(target, best)
+                val file = subtitleDownloads.download(target, best).also { prepareOwnFont(it) }
                 if (released || session != forSession || !mediaReady) return@launch
                 if (file.absolutePath !in addedSubtitleFiles && addSubtitleFile(file, select = false)) {
                     PlayerDiagnostics.record("subtitles: fetched quietly")

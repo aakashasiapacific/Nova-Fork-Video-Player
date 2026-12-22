@@ -4,6 +4,7 @@ import android.content.SharedPreferences
 import com.aakash.novafork.core.jellyfin.ServerSecrets
 import com.aakash.novafork.data.LayoutMode
 import com.aakash.novafork.data.PrefsSettingsStore
+import com.aakash.novafork.data.music.WebAudio
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonPrimitive
@@ -34,8 +35,18 @@ internal object SettingsBackup {
     fun export(prefs: SharedPreferences, includeSecrets: Boolean): List<BackupSetting> =
         prefs.all.entries
             .filter { (key, _) -> includeSecrets || !isSecret(key) }
+            // The font file itself isn't in the backup, so its name would promise what isn't there.
+            .filter { (key, _) -> key != PrefsSettingsStore.KEY_OWN_SUBTITLE_FONT }
             .sortedBy { it.key }
-            .mapNotNull { (key, value) -> entry(key, value) }
+            .mapNotNull { (key, value) -> entry(key, if (includeSecrets) value else withoutSecretLinks(key, value)) }
+
+    /** Stations and podcasts whose own link holds a password or a token stay out, as such streams do. */
+    private fun withoutSecretLinks(key: String, value: Any?): Any? = when {
+        value !is String -> value
+        key == PrefsSettingsStore.KEY_RADIO_STATIONS -> WebAudio.encodeStations(WebAudio.stations(value).filterNot { UriSecrets.hasSecret(it.url) })
+        key == PrefsSettingsStore.KEY_PODCASTS -> WebAudio.encodePodcasts(WebAudio.podcasts(value).filterNot { UriSecrets.hasSecret(it.feedUrl) })
+        else -> value
+    }
 
     private fun entry(key: String, value: Any?): BackupSetting? = when (value) {
         is String -> BackupSetting(key, SettingType.STRING, JsonPrimitive(value))

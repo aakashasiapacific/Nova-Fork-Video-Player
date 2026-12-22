@@ -66,6 +66,12 @@ internal class RepositoryFixture(
     val shares = FakeScanner()
     val tmdb = FakeTmdb()
     val settings = FakeSettingsStore(initialSettings)
+
+    init {
+        tmdb.titleLanguage = { key -> database.titleNoteDao().language(key) }
+    }
+
+    val titleNotes = TitleNotes(database, tmdb.client(), inertScope(), defaultLanguage = { settings.settings.value.tmdbLanguage })
     val repository = LibraryRepositoryImpl(
         context = context,
         database = database,
@@ -273,7 +279,10 @@ internal class FakeTmdb : Interceptor {
 
     fun requestCount(path: String): Int = requests.count { it == path }
 
-    /** Answers [path] with [json] and HTTP [code] from now on. */
+    /** Set by [RepositoryFixture] to what the app does: the language chosen for one title. */
+    var titleLanguage: suspend (String) -> String? = { null }
+
+    /** Answers [path] ("movie/603", or "movie/603?language=hi-IN" for one language only) with [json] and HTTP [code] from now on. */
     fun route(path: String, json: String, code: Int = 200) {
         routes[path] = Route(code, json)
     }
@@ -282,7 +291,7 @@ internal class FakeTmdb : Interceptor {
         val request = chain.request()
         val path = request.url.encodedPath.removePrefix("/3/")
         log.add(path)
-        val route = routes[path] ?: Route(404, NOT_FOUND)
+        val route = routes["$path?language=${request.url.queryParameter("language")}"] ?: routes[path] ?: Route(404, NOT_FOUND)
         return Response.Builder()
             .request(request)
             .protocol(Protocol.HTTP_1_1)
@@ -303,6 +312,7 @@ internal class FakeTmdb : Interceptor {
         language = { "en-US" },
         retryDelaysMs = emptyList(),
         rateLimitRequests = 0,
+        titleLanguage = { titleLanguage(it) },
     )
 
     private companion object {

@@ -5,18 +5,27 @@ import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.aakash.novafork.NovaApp
+import com.aakash.novafork.core.audio.PodcastFeed
 import com.aakash.novafork.data.Settings
 import com.aakash.novafork.data.StoragePermissions
 import com.aakash.novafork.data.db.MusicPlaylistRow
 import com.aakash.novafork.data.db.SongEntity
 import com.aakash.novafork.data.music.MusicLibraryData
+import com.aakash.novafork.data.music.MusicPicks
 import com.aakash.novafork.data.music.MusicScanState
+import com.aakash.novafork.data.music.PodcastShow
+import com.aakash.novafork.data.music.RadioStation
+import com.aakash.novafork.data.music.WebAudio
 import com.aakash.novafork.music.MusicPlayerState
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -88,9 +97,68 @@ class MusicViewModel(app: Application) : AndroidViewModel(app), AudioActions {
         if (gained) music.rescanInBackground()
     }
 
+    private val web = graph.webAudio
+
+    /** Radio and podcasts played or queued lately, by id: Up Next shows them among the songs. */
+    val webSongs: StateFlow<Map<Long, SongEntity>> = web.songs
+
+    val extras: StateFlow<AudioExtras> = combine(graph.settings.settings, web.played) { s, played ->
+        AudioExtras(
+            albums = MusicPicks.lines(s.favoriteAlbums),
+            artists = MusicPicks.lines(s.favoriteArtists),
+            leftOutFolders = MusicPicks.lines(s.hiddenMusicFolders),
+            stations = WebAudio.stations(s.radioStations),
+            podcasts = WebAudio.podcasts(s.podcasts),
+            playedEpisodes = played,
+        )
+    }.distinctUntilChanged().flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.Eagerly, AudioExtras())
+
+    override fun toggleFavoriteAlbum(albumKey: String) = updateSettings { it.copy(favoriteAlbums = MusicPicks.toggled(it.favoriteAlbums, albumKey)) }
+
+    override fun toggleFavoriteArtist(artistKey: String) = updateSettings { it.copy(favoriteArtists = MusicPicks.toggled(it.favoriteArtists, artistKey)) }
+
+    override fun toggleFolderLeftOut(path: String) = updateSettings { it.copy(hiddenMusicFolders = MusicPicks.toggled(it.hiddenMusicFolders, path)) }
+
+    override suspend fun findStations(words: String): Result<List<RadioStation>> = webResult {
+        if ("://" in words) listOf(web.stationFromLink(words)) else web.searchStations(words)
+    }
+
+    override fun addStation(station: RadioStation) = web.addStation(station)
+
+    override fun removeStation(url: String) = web.removeStation(url)
+
+    override suspend fun followPodcast(link: String): Result<PodcastShow> = webResult { web.follow(link) }
+
+    override fun unfollowPodcast(feedUrl: String) = web.unfollow(feedUrl)
+
+    override suspend fun episodes(feedUrl: String, refresh: Boolean): Result<PodcastFeed?> =
+        webResult { if (refresh) web.refresh(feedUrl) else web.kept(feedUrl) }
+
+    override fun setEpisodePlayed(audioUrl: String, played: Boolean) = web.setPlayed(audioUrl, played)
+
+    /** The playing song's lyrics [shiftMs] later; kept for this song. */
+    fun shiftLyrics(song: SongEntity, shiftMs: Long) {
+        updateSettings { it.copy(lyricsShifts = MusicPicks.withLyricsShift(it.lyricsShifts, song, shiftMs)) }
+        player.showLyrics(shiftMs)
+    }
+
+    /** [block]'s result; a failed connection as a line to show. */
+    private suspend fun <T> webResult(block: suspend () -> T): Result<T> = try {
+        Result.success(block())
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: java.net.UnknownHostException) {
+        Result.failure(java.io.IOException("Couldn't reach it. Check the link and your connection."))
+    } catch (e: java.io.InterruptedIOException) {
+        Result.failure(java.io.IOException("It took too long to answer."))
+    } catch (e: java.io.IOException) {
+        Result.failure(java.io.IOException(e.message?.takeIf { it.endsWith(".") } ?: "Couldn't open that link."))
+    }
+
     override fun rescan() = music.rescanInBackground()
 
     override fun play(songs: List<SongEntity>, index: Int, shuffle: Boolean) {
+        web.remember(songs)
         player.playSongs(
             songs.map { it.id }, index, shuffle,
             artists = songs.associate { it.id to it.artistKey },
@@ -98,7 +166,10 @@ class MusicViewModel(app: Application) : AndroidViewModel(app), AudioActions {
         )
     }
 
-    override fun enqueue(songs: List<SongEntity>, next: Boolean) = player.enqueue(songs.map { it.id }, next)
+    override fun enqueue(songs: List<SongEntity>, next: Boolean) {
+        web.remember(songs)
+        player.enqueue(songs.map { it.id }, next)
+    }
 
     override fun skipAhead(ahead: Int) = player.skipTo(player.state.value.queueIndex + ahead)
 
@@ -113,7 +184,8 @@ class MusicViewModel(app: Application) : AndroidViewModel(app), AudioActions {
     }
 
     override fun saveQueueAsPlaylist() {
-        val ids = player.queuedIds()
+        // Playlists hold songs of the library; radio and podcasts aren't.
+        val ids = player.queuedIds().filterNot(WebAudio::isWeb)
         if (ids.isEmpty()) return
         launchSafely {
             val day = java.time.LocalDate.now()

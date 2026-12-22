@@ -464,7 +464,9 @@ private fun WatchlistRow(items: List<LibraryItemUi>, actions: AppActions) {
             Box(Modifier.rowEntrance(entrance, index)) {
                 CompositionLocalProvider(LocalCardParallax provides remember(rowState, index) { rowState.parallaxAt(index) }) {
                     when (item) {
-                        is LibraryItemUi.Video -> PhoneWideVideoCard(card = item.card, onClick = { actions.openVideo(item.card.id) })
+                        is LibraryItemUi.Video -> VideoMenuBox(videoId = item.card.id, title = item.card.displayTitle(), actions = actions) { openMenu ->
+                            PhoneWideVideoCard(card = item.card, onClick = { actions.openVideo(item.card.id) }, onLongClick = openMenu)
+                        }
                         is LibraryItemUi.Show -> ShowMenuBox(showKey = item.card.key, actions = actions) { openMenu ->
                             PhoneWideShowCard(show = item.card, onClick = { actions.openShow(item.card.key) }, onLongClick = openMenu)
                         }

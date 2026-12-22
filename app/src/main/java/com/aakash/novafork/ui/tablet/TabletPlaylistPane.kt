@@ -41,6 +41,7 @@ import com.aakash.novafork.ui.common.ProgressStrip
 import com.aakash.novafork.ui.common.VideoMenuBox
 import com.aakash.novafork.ui.common.WatchedBadge
 import com.aakash.novafork.ui.common.WatchedMark
+import com.aakash.novafork.ui.common.rightClick
 import com.aakash.novafork.ui.dialogs.playlistCountLabel
 import com.aakash.novafork.ui.model.AppActions
 import com.aakash.novafork.ui.model.DialogUi
@@ -154,6 +155,7 @@ private fun PlaylistItemRow(
             .fillMaxWidth()
             .padding(horizontal = PlaylistGutter - 12.dp)
             .clip(RoundedCornerShape(16.dp))
+            .rightClick(onLongClick)
             .combinedClickable(onClickLabel = "Play from here", onLongClickLabel = "More options", onLongClick = onLongClick, onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,

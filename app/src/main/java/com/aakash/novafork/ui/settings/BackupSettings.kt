@@ -57,7 +57,8 @@ internal fun backupGroup(actions: AppActions): SettingsGroup = SettingsGroup(
         SettingsRow("backup-auto", "Automatic Backup", R.drawable.ic_history) { shape -> AutoBackupRow(shape, actions) },
         SettingsRow("backup-folder", "Backup Folder", R.drawable.ic_folder) { shape -> BackupFolderRow(shape, actions) },
     ),
-    footer = "Saves settings, sources, history, matches and playlists to a file. Restoring adds to what is here. " +
+    footer = "Saves settings, sources, history, matches, ratings, notes and playlists to a file. Restoring adds to what is " +
+        "here, or brings back watch progress alone. " +
         "Automatic backups are kept in the folder you pick, without passwords; the last 4 stay.",
 )
 
@@ -214,7 +215,8 @@ private fun RestoreRow(shape: Shape, actions: AppActions) {
 }
 
 @Composable
-private fun RestoreDialog(preview: RestorePreviewUi, onRestore: () -> Unit, onCancel: () -> Unit) {
+internal fun RestoreDialog(preview: RestorePreviewUi, onRestore: (progressOnly: Boolean) -> Unit, onCancel: () -> Unit) {
+    var progressOnly by remember { mutableStateOf(false) }
     val made = remember(preview.createdAt) { if (preview.createdAt > 0) dateTime(preview.createdAt) else null }
     NovaAlertDialog(
         form = true,
@@ -231,6 +233,30 @@ private fun RestoreDialog(preview: RestorePreviewUi, onRestore: () -> Unit, onCa
                 ).joinToString(" · ")
                 if (origin.isNotEmpty()) {
                     Text(origin, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                if (preview.videos > 0) {
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .toggleable(value = progressOnly, role = Role.Switch, onValueChange = { progressOnly = it }),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text("Only watch progress", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                        Spacer(Modifier.width(12.dp))
+                        IosSwitch(checked = progressOnly, onCheckedChange = null)
+                    }
+                }
+                if (progressOnly) {
+                    SummaryLine(count(preview.videos, "video with watch history", "videos with watch history"))
+                    Text(
+                        text = "Resume points, watched marks and plays of videos. Settings, sources, playlists and everything " +
+                            "else stay as they are here.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    return@Column
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     SummaryLine(count(preview.settings, "setting", "settings"))
@@ -257,7 +283,7 @@ private fun RestoreDialog(preview: RestorePreviewUi, onRestore: () -> Unit, onCa
                 )
             }
         },
-        confirmButton = { IosTextButton(onClick = onRestore) { Text("Restore") } },
+        confirmButton = { IosTextButton(onClick = { onRestore(progressOnly) }) { Text("Restore") } },
         dismissButton = { IosTextButton(onClick = onCancel) { Text("Cancel") } },
     )
 }

@@ -59,6 +59,8 @@ fun NovaDialogs(dialog: DialogUi?, actions: AppActions, playlists: List<Playlist
         is DialogUi.UpnpServers -> UpnpServersDialog(dialog = dialog, actions = actions)
         is DialogUi.Identify -> IdentifyDialog(dialog = dialog, actions = actions)
         is DialogUi.ChangeArtwork -> ChangeArtworkDialog(dialog = dialog, actions = actions)
+        is DialogUi.TitleNote -> TitleNoteSheet(dialog = dialog, actions = actions)
+        is DialogUi.TitleLanguage -> TitleLanguageSheet(dialog = dialog, actions = actions)
         is DialogUi.ConfirmRemoveSource -> ConfirmRemoveSourceDialog(
             source = dialog.source,
             onConfirm = { actions.removeSource(dialog.source.id) },

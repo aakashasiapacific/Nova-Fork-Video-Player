@@ -51,11 +51,15 @@ import com.aakash.novafork.sources.DeviceScanner
 import com.aakash.novafork.sources.media.MediaServerSources
 import com.aakash.novafork.sources.media.PlexSignIn
 import com.aakash.novafork.sources.net.FileServerSources
+import com.aakash.novafork.player.OwnSubtitleFont
 import com.aakash.novafork.ui.common.FileRenames
 import com.aakash.novafork.ui.common.FolderBookmarks
 import com.aakash.novafork.ui.model.AppActions
 import com.aakash.novafork.ui.model.AppUiState
 import com.aakash.novafork.ui.model.BackupUi
+import com.aakash.novafork.ui.model.ImportWatchedUi
+import com.aakash.novafork.ui.model.MatchFilesUi
+import com.aakash.novafork.ui.model.TitlePersonalUi
 import com.aakash.novafork.ui.model.BrowseUi
 import com.aakash.novafork.ui.model.VideoCardUi
 import com.aakash.novafork.ui.model.HomeUi
@@ -420,8 +424,9 @@ class MainViewModel(app: Application, private val savedState: SavedStateHandle) 
         library.scanState,
         settingsStore.settings,
         local,
-        // The last input only makes the page rebuild when a rating or air date arrives (see TitleExtras).
-        combine(playlists, musicLibrary, watchlist, videoFavorites, graph.titleExtras.changes) { lists, music, saved, starred, _ ->
+        // The last input only makes the page rebuild when a rating or air date arrives (see TitleExtras)
+        // or the user rates a title or writes a note (see TitleNotes).
+        combine(playlists, musicLibrary, watchlist, videoFavorites, combine(graph.titleExtras.changes, graph.titleNotes.notes, ::Pair)) { lists, music, saved, starred, _ ->
             Saved(lists, music, saved, starred)
         },
     ) { (index, scannedAt), scan, settings, user, extra -> Inputs(index, scannedAt, scan, settings, user, extra) }
@@ -698,14 +703,16 @@ class MainViewModel(app: Application, private val savedState: SavedStateHandle) 
             },
             browse = browse,
             browseDir = (route as? Route.BrowseDir)?.let { browseDirFor(index, it, user.listings, scan) },
-            videoDetails = videoId?.let { withStreamBadges(index, it, withAgeRating(index, it, UiMappers.videoDetails(index, it))) },
-            showDetails = showKey?.let { withShowExtras(index, it, UiMappers.showDetails(index, it)) },
+            videoDetails = videoId?.let { withStreamBadges(index, it, withAgeRating(index, it, UiMappers.videoDetails(index, it)))?.withPersonal(index, graph.titleNotes.notes.value) },
+            showDetails = showKey?.let { withShowExtras(index, it, UiMappers.showDetails(index, it))?.withPersonal(graph.titleNotes.notes.value, index) },
             previewKey = previewKey,
             history = if (route == Route.History) UiMappers.history(index, user.historyHidden) else emptyList(),
             upcoming = if (route == Route.Upcoming) upcomingOf(index) else emptyList(),
             channels = user.channels?.takeIf { route is Route.Channels && route.url == it.url },
             person = (route as? Route.Person)?.let { UiMappers.person(index, it.name) }.orEmpty(),
-            health = if (route == Route.LibraryHealth) UiMappers.libraryHealth(index) else LibraryHealthUi(),
+            yearReviews = if (route == Route.YearInReview) yearReviews(index, graph.titleNotes.notes.value) else emptyList(),
+            health = if (route == Route.LibraryHealth || route == Route.MatchFiles) UiMappers.libraryHealth(index) else LibraryHealthUi(),
+            genre = (route as? Route.Genre)?.let { UiMappers.genre(index, it.name) }.orEmpty(),
             hidden = if (route == Route.HiddenVideos) UiMappers.hiddenVideos(index, hiddenVideoIds.value) else emptyList(),
             playlist = openPlaylist?.let { UiMappers.playlistDetails(index, it.id, it.name, lists.openVideoIds) },
             search = searchMemo[Triple(index, user.query, music)].copy(recent = user.recentSearches),
@@ -1151,7 +1158,48 @@ class MainViewModel(app: Application, private val savedState: SavedStateHandle) 
         launchSafely("Couldn't change the artwork") {
             graph.database.metadataDao().clearArtworkChoice(metadataKey)
             dismissDialog()
-            showMessage("Back to TMDB's artwork")
+        }
+    }
+
+    override fun saveTitleNote(personal: TitlePersonalUi, rating: Int?, note: String) {
+        // In the app's scope: the last save comes as the sheet, and maybe the app, goes. On the main
+        // thread, so two saves in a row are written in that order.
+        graph.appScope.launch(Dispatchers.Main.immediate) {
+            try {
+                graph.titleNotes.save(personal.key, personal.fallbackKey, rating, note)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(TAG, "Saving a note failed", e)
+                showMessage("Couldn't save your note")
+            }
+        }
+    }
+
+    override fun chooseTitleLanguage(title: String, personal: TitlePersonalUi) {
+        showDialog(DialogUi.TitleLanguage(title, personal, general = settingsStore.settings.value.tmdbLanguage))
+    }
+
+    override fun setTitleLanguage(personal: TitlePersonalUi, language: String?) {
+        fun update(change: (DialogUi.TitleLanguage) -> DialogUi?) = local.update { state ->
+            val shown = state.dialog as? DialogUi.TitleLanguage
+            if (shown == null || shown.personal.key != personal.key) state else state.copy(dialog = change(shown))
+        }
+        if (language == personal.language) {
+            update { null }
+            return
+        }
+        update { it.copy(working = true, error = null) }
+        viewModelScope.launch {
+            try {
+                graph.titleNotes.setLanguage(personal.key, personal.fallbackKey, language)
+                update { null }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(TAG, "Changing a title's language failed", e)
+                update { it.copy(working = false, error = tmdbErrorText(e)) }
+            }
         }
     }
 
@@ -1764,6 +1812,23 @@ class MainViewModel(app: Application, private val savedState: SavedStateHandle) 
         }
     }
 
+    // Import Watched and Match Files (see LibraryTools)
+
+    private val tools: LibraryTools by lazy {
+        LibraryTools(graph.app.contentResolver, graph.database, graph.library, graph.appScope, { latestIndex }, ::tmdbErrorText, { it.toUi() }, { it.toSearchResult() })
+    }
+
+    override fun importWatchedState(): StateFlow<ImportWatchedUi> = tools.imported
+    override fun matchFilesState(): StateFlow<MatchFilesUi> = tools.matching
+    override fun openMatchFiles() = tools.openMatching()
+    override fun toggleMatch(key: String) = tools.toggle(key)
+    override fun selectAllMatches(selected: Boolean) = tools.selectAll(selected)
+    override fun chooseMatch(key: String, choice: IdentifyResultUi) = tools.choose(key, choice)
+    override fun matchSelected() = tools.matchSelected()
+
+    /** The file MainActivity's picker returned for Import Watched. */
+    fun readWatchedList(uri: Uri) = tools.importWatched(uri)
+
     private fun updateIdentifyDialog(transform: (DialogUi.Identify) -> DialogUi.Identify) {
         local.update { state ->
             val dialog = state.dialog as? DialogUi.Identify ?: return@update state
@@ -2154,6 +2219,18 @@ class MainViewModel(app: Application, private val savedState: SavedStateHandle) 
         if (value.any { it == ',' || it == '"' || it == '\n' || it == '\r' }) "\"" + value.replace("\"", "\"\"") + "\"" else value
 
     /** Reads and checks the backup file at [uri]; [BackupUi.confirm] then asks before restoring it. */
+    /** The font shows as chosen in its row; only a file that can't be used needs words. */
+    fun addSubtitleFont(uri: Uri) {
+        viewModelScope.launch {
+            val family = OwnSubtitleFont(getApplication()).add(uri)
+            if (family == null) {
+                showMessage("That file isn't a font subtitles can use. Choose a .ttf or .otf file")
+            } else {
+                updateSettings { it.copy(ownSubtitleFont = family, subtitleFont = OwnSubtitleFont.CHOSEN) }
+            }
+        }
+    }
+
     fun readBackup(uri: Uri) {
         val resolver = getApplication<Application>().contentResolver
         runBackupJob("Couldn't read the backup", viewModelScope) {
@@ -2166,7 +2243,7 @@ class MainViewModel(app: Application, private val savedState: SavedStateHandle) 
         }
     }
 
-    override fun confirmRestore() {
+    override fun confirmRestore(progressOnly: Boolean) {
         // The summary stays up meanwhile, so the restore can be confirmed again once the job is done.
         if (backup.value.working) {
             showMessage(BACKUP_BUSY)
@@ -2178,7 +2255,7 @@ class MainViewModel(app: Application, private val savedState: SavedStateHandle) 
         if (candidate == null) return
         // In the app's scope: leaving the screen must not stop a restore halfway.
         runBackupJob("Couldn't restore the backup", graph.appScope) {
-            val report = backups.restore(candidate)
+            val report = backups.restore(candidate, progressOnly)
             backup.update { it.copy(waiting = report.waiting.total) }
             showMessage(restoreMessage(report))
             if (report.addedSourceIds.isNotEmpty()) scanRestoredSources(report.addedSourceIds)

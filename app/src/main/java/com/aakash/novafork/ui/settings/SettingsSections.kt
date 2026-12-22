@@ -1,5 +1,8 @@
 package com.aakash.novafork.ui.settings
 
+import android.app.Activity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -32,8 +35,12 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.currentStateAsState
 import com.aakash.novafork.R
 import com.aakash.novafork.data.SourceSubtitleLanguages
+import com.aakash.novafork.ui.AppLock
+import com.aakash.novafork.ui.common.DeviceAuth
 import com.aakash.novafork.ui.model.PlayerButton
 import com.aakash.novafork.data.AspectMode
 import com.aakash.novafork.data.DetailsHeaderStyle
@@ -45,6 +52,7 @@ import com.aakash.novafork.data.LayoutMode
 import com.aakash.novafork.data.Settings
 import com.aakash.novafork.data.TmdbHost
 import com.aakash.novafork.data.db.SourceType
+import com.aakash.novafork.player.OwnSubtitleFont
 import com.aakash.novafork.ui.common.IosColors
 import com.aakash.novafork.ui.common.IosIconButton
 import com.aakash.novafork.ui.common.IosSpinner
@@ -87,7 +95,7 @@ internal fun sectionSummary(section: SettingsSection, state: SettingsUi): String
             ).joinToString(" · ").ifEmpty { if (settings.scanDeviceStorage) "Device storage" else "No sources" }
         }
         SettingsSection.ARTWORK -> {
-            val language = TmdbLanguages.firstOrNull { it.value == settings.tmdbLanguage }?.label ?: settings.tmdbLanguage
+            val language = DetailsLanguages.firstOrNull { it.value == settings.tmdbLanguage }?.label ?: settings.tmdbLanguage
             val key = when (state.keyStatus) {
                 KeyStatus.VALID -> "Key working"
                 KeyStatus.INVALID -> "Key not accepted"
@@ -134,6 +142,8 @@ private fun libraryGroups(state: SettingsUi, actions: AppActions): List<Settings
                 actionRow("duplicates", R.drawable.ic_video_library, "Find duplicates") { actions.openLibrary(LibraryFilter.DUPLICATES) },
                 actionRow("hidden", R.drawable.ic_visibility_off, "Hidden Videos") { actions.navigate(Route.HiddenVideos) },
                 actionRow("health", R.drawable.ic_check_circle, "Library Health") { actions.navigate(Route.LibraryHealth) },
+                actionRow("name-help", R.drawable.ic_info, "File Names") { actions.navigate(Route.NameHelp) },
+                actionRow("import-watched", R.drawable.ic_history, "Import Watched") { actions.navigate(Route.ImportWatched) },
                 actionRow("export-library", R.drawable.ic_video_library, "Export Library List") { actions.exportLibrary() },
                 SettingsRow("all-files", "All files access", R.drawable.ic_folder_special) { shape ->
                     AllFilesAccessRow(
@@ -215,7 +225,7 @@ private fun libraryGroups(state: SettingsUi, actions: AppActions): List<Settings
         storageGroup(state.space, state.duplicateBytes, actions),
         wakeNasGroup(state.settings, actions),
         dataUsageGroup(),
-        watchStatsGroup(state.watch),
+        watchStatsGroup(state.watch, actions),
         backupGroup(actions),
     ) + listOfNotNull(hiddenFoldersGroup(state, actions))
 }
@@ -370,7 +380,8 @@ private fun SourceRowLine(
 
 // Artwork & metadata
 
-private val TmdbLanguages = listOf(
+/** The languages offered for details from TMDB, for all titles here and for one on its page. */
+internal val DetailsLanguages = listOf(
     Option("en-US", "English (US)"),
     Option("en-GB", "English (UK)"),
     Option("hi-IN", "Hindi"),
@@ -391,6 +402,12 @@ private val TmdbLanguages = listOf(
     Option("ru-RU", "Russian"),
 )
 
+/** Countries whose age ratings TMDB holds widely; a title without one there shows the US rating. */
+internal val RatingsCountries: List<Option<String>> = listOf(Option("", "Same as Device")) + listOf(
+    "AU", "BR", "CA", "DK", "FI", "FR", "DE", "HK", "HU", "IN", "IE", "IT", "JP", "MY", "MX", "NL", "NZ", "NO", "PH", "PT",
+    "RU", "SG", "ZA", "KR", "ES", "SE", "TW", "TH", "TR", "GB", "US",
+).map { Option(it, java.util.Locale("", it).getDisplayCountry(java.util.Locale.ENGLISH)) }
+
 private fun artworkGroups(state: SettingsUi, actions: AppActions): List<SettingsGroup> {
     val settings = state.settings
     return listOf(
@@ -407,8 +424,11 @@ private fun artworkGroups(state: SettingsUi, actions: AppActions): List<Settings
             key = "tmdb-options",
             title = null,
             rows = listOf(
-                choiceRow("tmdb-language", R.drawable.ic_language, "Language", TmdbLanguages, settings.tmdbLanguage) { language ->
+                choiceRow("tmdb-language", R.drawable.ic_language, "Language", DetailsLanguages, settings.tmdbLanguage) { language ->
                     actions.updateSettings { it.copy(tmdbLanguage = language) }
+                },
+                choiceRow("ratings-country", R.drawable.ic_public, "Age Ratings From", RatingsCountries, settings.ratingsCountry) { country ->
+                    actions.updateSettings { it.copy(ratingsCountry = country) }
                 },
                 choiceRow("tmdb-host", R.drawable.ic_dns, "Server", TmdbHost.entries.map { Option(it, it.label) }, settings.tmdbHost) { host ->
                     actions.updateSettings { it.copy(tmdbHost = host) }
@@ -420,7 +440,8 @@ private fun artworkGroups(state: SettingsUi, actions: AppActions): List<Settings
                     actions.updateSettings { it.copy(preferLocalArtwork = on) }
                 },
             ),
-            footer = "Changing the language downloads titles and posters again. If posters don't load, try the " +
+            footer = "Changing the language downloads titles and posters again. A title with no age rating in the country " +
+                "you pick shows the US one. If posters don't load, try the " +
                 "api.tmdb.org server or Secure DNS. Local artwork is poster.jpg and fanart.jpg.",
         ),
         SettingsGroup(
@@ -648,6 +669,10 @@ private val SubtitleFonts = listOf(
     Option("sans-serif-condensed", "Condensed"),
 )
 
+/** The person's own font, when they added one, after Android's. */
+private fun subtitleFonts(settings: Settings) =
+    if (settings.ownSubtitleFont.isEmpty()) SubtitleFonts else SubtitleFonts + Option(OwnSubtitleFont.CHOSEN, settings.ownSubtitleFont)
+
 private val SubtitleOutlines = listOf(Option(0, "None"), Option(2, "Thin"), Option(4, "Normal"), Option(6, "Thick"))
 
 private val DeinterlaceChoices = listOf(Option(-1, "Automatic"), Option(0, "Off"), Option(1, "On"))
@@ -758,6 +783,16 @@ private fun playerGroups(settings: Settings, actions: AppActions): List<Settings
         footer = "Leaving the app while a video plays shrinks it into a floating window.",
     ),
     SettingsGroup(
+        key = "tv-by-cable",
+        title = null,
+        rows = listOf(
+            switchRow("video-alone-on-tv", R.drawable.ic_cast, "Only the Video on a TV", settings.videoAloneOnTv) { on ->
+                actions.updateSettings { it.copy(videoAloneOnTv = on) }
+            },
+        ),
+        footer = "With a TV or monitor on a cable, the video fills it and the phone is the remote. Off: it shows the phone's screen.",
+    ),
+    SettingsGroup(
         key = "tracks",
         title = "Subtitles and audio",
         rows = listOf(
@@ -805,14 +840,18 @@ private fun playerGroups(settings: Settings, actions: AppActions): List<Settings
             choiceRow("subtitle-position", R.drawable.ic_subtitles, "Position", SubtitlePositions, settings.subtitleMargin) { margin ->
                 actions.updateSettings { it.copy(subtitleMargin = margin) }
             },
-            choiceRow("subtitle-font", R.drawable.ic_subtitles, "Font", SubtitleFonts, settings.subtitleFont) { font ->
+            choiceRow("subtitle-font", R.drawable.ic_subtitles, "Font", subtitleFonts(settings), settings.subtitleFont.takeIf { it != OwnSubtitleFont.CHOSEN || settings.ownSubtitleFont.isNotEmpty() }.orEmpty()) { font ->
                 actions.updateSettings { it.copy(subtitleFont = font) }
+            },
+            actionRow("subtitle-own-font", R.drawable.ic_subtitles, if (settings.ownSubtitleFont.isEmpty()) "Add Font File…" else "Replace Font File…") {
+                actions.pickSubtitleFont()
             },
             choiceRow("subtitle-outline", R.drawable.ic_subtitles, "Outline", SubtitleOutlines, settings.subtitleOutline) { outline ->
                 actions.updateSettings { it.copy(subtitleOutline = outline) }
             },
         ),
-        footer = "Applies from the next video you open.",
+        footer = "Applies from the next video you open. A font file of yours is used for subtitle files (.srt, .vtt); subtitles " +
+            "inside a video use Default, and so do languages your font has no letters for.",
     ),
     SettingsGroup(
         key = "music",
@@ -948,7 +987,43 @@ private fun appearanceGroups(settings: Settings, actions: AppActions): List<Sett
         ),
         footer = "Light ticks when you tap, swipe and scrub.",
     ),
+    SettingsGroup(
+        key = "app-lock",
+        title = null,
+        rows = listOf(SettingsRow("app-lock", "Lock Nova Fork", R.drawable.ic_lock) { shape -> AppLockRow(shape) }),
+        footer = "Asks for your fingerprint or screen lock when the app opens and after a minute away. " +
+            "Playing sound and picture-in-picture carry on. It needs a screen lock set in Android settings.",
+    ),
 )
+
+/** Turning it on asks for the fingerprint first, so it is only on once that is known to work here. */
+@Composable
+private fun AppLockRow(shape: Shape) {
+    val context = LocalContext.current
+    val lifecycle = LocalLifecycleOwner.current.lifecycle.currentStateAsState()
+    // Read again on the way back from Android settings, where a screen lock may have been set.
+    val canAsk = remember(lifecycle.value) { AppLock.canAsk(context) }
+    if (!canAsk) {
+        InfoRow(shape, R.drawable.ic_lock, "Lock Nova Fork", "No screen lock")
+        return
+    }
+    val legacy = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        if (result.resultCode == Activity.RESULT_OK) AppLock.turn(true)
+    }
+    SwitchRow(
+        shape = shape,
+        icon = R.drawable.ic_lock,
+        title = "Lock Nova Fork",
+        checked = AppLock.enabled,
+        onCheckedChange = { on ->
+            if (on) {
+                DeviceAuth.prompt(context, "Lock Nova Fork", legacy) { ok -> if (ok) AppLock.turn(true) }
+            } else {
+                AppLock.turn(false)
+            }
+        },
+    )
+}
 
 // About
 

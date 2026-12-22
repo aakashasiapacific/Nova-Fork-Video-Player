@@ -106,7 +106,7 @@ private fun VideoPreview(details: VideoDetailsUi, paneColor: Color, actions: App
         rating = details.rating,
         paneColor = paneColor,
     ) {
-        PreviewGenres(details.genres)
+        PreviewGenres(details.genres, actions)
         Row(verticalAlignment = Alignment.CenterVertically) {
             TabletPlayButton(label = details.playLabel, onClick = { actions.play(details.id) }, progress = details.progress)
             Spacer(Modifier.width(8.dp))
@@ -140,7 +140,7 @@ private fun ShowPreview(details: ShowDetailsUi, paneColor: Color, actions: AppAc
         rating = details.rating,
         paneColor = paneColor,
     ) {
-        PreviewGenres(details.genres)
+        PreviewGenres(details.genres, actions)
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (playId != null) {
                 TabletPlayButton(label = details.playLabel, onClick = { actions.play(playId) })
@@ -249,13 +249,13 @@ private fun PreviewLayout(
 }
 
 @Composable
-private fun PreviewGenres(genres: List<String>) {
+private fun PreviewGenres(genres: List<String>, actions: AppActions) {
     if (genres.isEmpty()) return
     FlowRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        genres.take(4).forEach { TabletTag(it) }
+        genres.take(4).forEach { TabletTag(it, onClick = { actions.openGenre(it) }) }
     }
 }
 

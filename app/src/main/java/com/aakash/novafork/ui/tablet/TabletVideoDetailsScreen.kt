@@ -1,5 +1,7 @@
 package com.aakash.novafork.ui.tablet
 
+import com.aakash.novafork.ui.common.TitlePersonalMenuItems
+import com.aakash.novafork.ui.common.TitlePersonalRow
 import com.aakash.novafork.ui.common.breakableName
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.layout.Arrangement
@@ -56,6 +58,7 @@ import com.aakash.novafork.ui.common.RenameTitleDialog
 import com.aakash.novafork.ui.common.TrailerPill
 import com.aakash.novafork.ui.common.RenameFileMenuItem
 import com.aakash.novafork.ui.common.RollingText
+import com.aakash.novafork.ui.common.isSet
 import com.aakash.novafork.ui.common.metaLine
 import com.aakash.novafork.ui.common.rememberEndsAt
 import com.aakash.novafork.ui.model.AppActions
@@ -115,7 +118,7 @@ internal fun TabletVideoDetailsScreen(
                             .weight(1f, fill = false)
                             .widthIn(max = 760.dp),
                     ) {
-                        VideoHeadline(details)
+                        VideoHeadline(details, actions)
                         Spacer(Modifier.height(28.dp))
                         VideoBody(details, actions)
                     }
@@ -126,7 +129,7 @@ internal fun TabletVideoDetailsScreen(
                         TabletDetailsPoster(details.artwork, details.title, CompactDetailPosterWidth)
                         Spacer(Modifier.width(28.dp))
                     }
-                    Column(Modifier.weight(1f)) { VideoHeadline(details) }
+                    Column(Modifier.weight(1f)) { VideoHeadline(details, actions) }
                 }
                 Spacer(Modifier.height(28.dp))
                 VideoBody(details, actions)
@@ -138,7 +141,7 @@ internal fun TabletVideoDetailsScreen(
 }
 
 @Composable
-private fun VideoHeadline(details: VideoDetailsUi) {
+private fun VideoHeadline(details: VideoDetailsUi, actions: AppActions) {
     Column {
         Text(
             text = details.title,
@@ -173,7 +176,7 @@ private fun VideoHeadline(details: VideoDetailsUi) {
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                details.genres.forEach { TabletTag(it) }
+                details.genres.forEach { TabletTag(it, onClick = { actions.openGenre(it) }) }
             }
         }
     }
@@ -253,6 +256,7 @@ private fun VideoBody(details: VideoDetailsUi, actions: AppActions) {
                         },
                     )
                     if (!isStream) SharePosterCardItem(details, actions, close = { menuOpen = false })
+                    TitlePersonalMenuItems(details.title, details.personal, actions, close = { menuOpen = false })
                     DownloadMenuItem(details, close = { menuOpen = false })
                     RenameInLibraryMenuItems(
                         titleKey = details.titleKey,
@@ -266,6 +270,8 @@ private fun VideoBody(details: VideoDetailsUi, actions: AppActions) {
             }
         }
         VideoCaptions(details)
+        val personal = details.personal
+        if (personal.isSet()) TitlePersonalRow(details.title, personal, actions, Modifier.widthIn(max = ReadableWidth))
         DownloadStatus(details, Modifier.widthIn(max = DownloadBarWidth))
         val showKey = details.showKey
         if (details.kind == MediaKind.EPISODE && showKey != null && !details.showTitle.isNullOrBlank()) {
@@ -351,6 +357,7 @@ private fun VideoFileCard(details: VideoDetailsUi, modifier: Modifier = Modifier
         details.sizeLabel?.takeIf { it.isNotBlank() }?.let { FileFact(R.drawable.ic_sd_storage, "Size", it) },
         details.resolutionLabel?.takeIf { it.isNotBlank() }?.let { FileFact(R.drawable.ic_hd, "Video", it) },
         details.sourceLabel.takeIf { it.isNotBlank() }?.let { FileFact(R.drawable.ic_storage, "Source", it) },
+        details.originalLanguage?.let { FileFact(R.drawable.ic_language, "Original Language", it) },
     )
     if (facts.isEmpty()) return
     Surface(

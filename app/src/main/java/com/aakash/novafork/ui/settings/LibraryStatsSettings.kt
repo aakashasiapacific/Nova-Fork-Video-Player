@@ -14,6 +14,7 @@ import com.aakash.novafork.ui.common.IosColors
 import com.aakash.novafork.ui.model.AppActions
 import com.aakash.novafork.ui.model.FolderSpace
 import com.aakash.novafork.ui.model.LibraryFilter
+import com.aakash.novafork.ui.model.Route
 import com.aakash.novafork.ui.model.SpaceUsage
 import com.aakash.novafork.ui.model.WatchStats
 import com.aakash.novafork.ui.model.watchTimeLabel
@@ -97,7 +98,7 @@ private fun FolderSpace.detail(): String {
  * this month and the shows with most episodes watched. Only what the library stores can be summed,
  * so this month counts each video's latest viewing once (see [com.aakash.novafork.ui.model.watchStats]).
  */
-internal fun watchStatsGroup(watch: WatchStats): SettingsGroup = SettingsGroup(
+internal fun watchStatsGroup(watch: WatchStats, actions: AppActions): SettingsGroup = SettingsGroup(
     key = "watch-stats",
     title = "Watch Stats",
     rows = if (watch.isEmpty) {
@@ -107,6 +108,7 @@ internal fun watchStatsGroup(watch: WatchStats): SettingsGroup = SettingsGroup(
             add(infoRow("watch-month", R.drawable.ic_history, "Watched this month", watchTimeLabel(watch.monthMs)))
             add(infoRow("watch-all", R.drawable.ic_timer, "Watched in all", watchTimeLabel(watch.allTimeMs)))
             add(infoRow("watch-films", R.drawable.ic_movie, "Films finished this month", watch.filmsFinishedThisMonth.toString()))
+            add(actionRow("year-review", R.drawable.ic_event, "Year in Review") { actions.navigate(Route.YearInReview) })
             watch.topShows.forEachIndexed { index, show ->
                 // Not searchable: a show's name has no place among Preferences' search results.
                 add(

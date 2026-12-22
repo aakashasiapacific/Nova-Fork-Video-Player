@@ -633,6 +633,13 @@ private fun PhonePage(state: AppUiState, actions: AppActions) {
             actions = actions,
             modifier = pageModifier,
         )
+        // The same page as a person's: a name over the library's posters.
+        is Route.Genre -> PhonePersonScreen(
+            name = route.name,
+            items = state.genre,
+            actions = actions,
+            modifier = pageModifier,
+        )
         Route.HiddenVideos -> PhoneHiddenVideosScreen(
             items = state.hidden,
             actions = actions,
@@ -644,6 +651,8 @@ private fun PhonePage(state: AppUiState, actions: AppActions) {
             actions = actions,
             modifier = pageModifier,
         )
+        Route.MatchFiles, Route.ImportWatched, Route.NameHelp, Route.YearInReview ->
+            LibraryToolPage(state = state, actions = actions, modifier = pageModifier)
         is Route.Playlist -> PhonePlaylistScreen(
             playlist = state.playlist?.takeIf { it.id == route.playlistId },
             actions = actions,

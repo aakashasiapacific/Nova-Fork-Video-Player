@@ -71,6 +71,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -110,6 +111,8 @@ import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.aakash.novafork.R
+import com.aakash.novafork.core.audio.AudioQuality
+import com.aakash.novafork.core.format.Formats
 import com.aakash.novafork.sources.music.OnlineMusicArt
 import com.aakash.novafork.data.db.MusicPlaylistRow
 import com.aakash.novafork.data.db.SongEntity
@@ -119,6 +122,7 @@ import com.aakash.novafork.data.music.AutoPlaylist
 import com.aakash.novafork.data.music.MusicFolders
 import com.aakash.novafork.data.music.MusicLibrary
 import com.aakash.novafork.data.music.MusicLibraryData
+import com.aakash.novafork.data.music.MusicPicks
 import com.aakash.novafork.data.music.MusicScanState
 import com.aakash.novafork.data.music.SimilarSongs
 import com.aakash.novafork.music.MusicPlayerState
@@ -135,6 +139,7 @@ import com.aakash.novafork.ui.common.IosIconButton
 import com.aakash.novafork.ui.common.IosSheet
 import com.aakash.novafork.ui.common.IosSheetShape
 import com.aakash.novafork.ui.common.IosSpinner
+import com.aakash.novafork.ui.common.IosSwitch
 import com.aakash.novafork.ui.common.IosTextButton
 import com.aakash.novafork.ui.common.LocalBottomBarSpace
 import com.aakash.novafork.ui.common.LocalHud
@@ -148,12 +153,15 @@ import com.aakash.novafork.ui.common.NovaTextField
 import com.aakash.novafork.ui.common.OnTabReselect
 import com.aakash.novafork.ui.common.iosScrollIndicator
 import com.aakash.novafork.ui.common.rememberRowSnap
+import com.aakash.novafork.ui.common.rightClick
 import com.aakash.novafork.ui.common.stretchWithPull
 import com.aakash.novafork.ui.theme.AudioTheme
 import com.aakash.novafork.ui.theme.NovaColors
 import kotlin.math.pow
 import kotlin.math.roundToInt
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 
 /**
  * The Audio tab, after Apple Music's Library (dark): a big "Library" title, Playlists / Artists /
@@ -171,6 +179,7 @@ fun AudioScreen(modifier: Modifier = Modifier, viewModel: MusicViewModel = viewM
     val openPlaylist by viewModel.openPlaylist.collectAsStateWithLifecycle()
     val favorites by viewModel.favorites.collectAsStateWithLifecycle()
     val pageRequest by viewModel.pageRequest.collectAsStateWithLifecycle()
+    val extras by viewModel.extras.collectAsStateWithLifecycle()
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.onAccessChecked() }
     val access = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { viewModel.onAccessChecked() }
     AudioTheme {
@@ -187,6 +196,7 @@ fun AudioScreen(modifier: Modifier = Modifier, viewModel: MusicViewModel = viewM
             favorites = favorites,
             pageRequest = pageRequest,
             onPageRequestHandled = viewModel::pageRequestHandled,
+            extras = extras,
         )
     }
 }
@@ -207,6 +217,11 @@ private const val AUTO = "auto:"
 private const val TOP_SONGS_PAGE = "topsongs:"
 private const val FOLDERS = "folders"
 private const val FOLDER = "folder:"
+private const val DUPLICATES = "duplicates"
+internal const val RADIO = "radio"
+internal const val ADD_STATION = "radio:add"
+internal const val PODCASTS = "podcasts"
+internal const val PODCAST = "podcast:"
 private const val STACK_SEPARATOR = "\u0001"
 
 /** How many songs the Recently Played page lists. */
@@ -238,6 +253,7 @@ fun AudioContent(
     /** A page asked for from outside the tab ([albumPage], [artistPage]); opened over Library. */
     pageRequest: String? = null,
     onPageRequestHandled: () -> Unit = {},
+    extras: AudioExtras = AudioExtras(),
 ) {
     // The pages opened over Library, as one saveable string.
     var stackText by rememberSaveable { mutableStateOf("") }
@@ -285,6 +301,7 @@ fun AudioContent(
         favorites = favorites.toSet(),
         favouriteOrder = favorites,
         isPlaying = player.isPlaying,
+        extras = extras,
     )
     // On a page opened over Library a swipe right goes back, as on iOS (and is not taken for a
     // tab change).
@@ -329,6 +346,12 @@ fun AudioContent(
                 }
                 FavoritesPage(starred, ctx)
             }
+            shown == DUPLICATES -> DuplicatesPage(ctx)
+            shown == RADIO -> RadioPage(ctx)
+            shown == ADD_STATION -> AddStationPage(ctx)
+            shown == PODCASTS -> PodcastsPage(ctx)
+            shown.startsWith(PODCAST) -> extras.podcasts.firstOrNull { it.feedUrl == shown.removePrefix(PODCAST) }
+                ?.let { PodcastPage(it, ctx) } ?: Missing(ctx)
             shown == FOLDERS -> FolderPage("", ctx)
             shown.startsWith(FOLDER) -> FolderPage(shown.removePrefix(FOLDER), ctx)
             shown == RECENT -> RecentlyPlayedPage(remember(library) { recentSongs(library) }, ctx)
@@ -366,7 +389,7 @@ fun AudioContent(
 }
 
 /** What every page needs: the library, actions, navigation and the playing song. */
-private class PageContext(
+internal class PageContext(
     val library: MusicLibraryData,
     val actions: AudioActions,
     val nowPlayingId: Long?,
@@ -382,6 +405,7 @@ private class PageContext(
     val favouriteOrder: List<Long> = emptyList(),
     /** The playing song's bars move only while it plays. */
     val isPlaying: Boolean = false,
+    val extras: AudioExtras = AudioExtras(),
 )
 
 private fun pageTitle(page: String, library: MusicLibraryData): String = when {
@@ -390,6 +414,10 @@ private fun pageTitle(page: String, library: MusicLibraryData): String = when {
     page == FAVORITES -> "Favorites"
     page == RECENT -> "Recently Played"
     page == FOLDERS -> "Folders"
+    page == DUPLICATES -> "Duplicate Songs"
+    page == RADIO -> "Radio"
+    page == ADD_STATION -> "Add Station"
+    page == PODCASTS -> "Podcasts"
     page.startsWith(FOLDER) -> page.removePrefix(FOLDER).substringAfterLast('/')
     page == ARTISTS -> "Artists"
     page == ALBUMS -> "Albums"
@@ -413,7 +441,7 @@ private fun pageTitle(page: String, library: MusicLibraryData): String = when {
  * iOS's large titles collapse.
  */
 @Composable
-private fun AudioPage(title: String?, content: LazyGridScope.() -> Unit) {
+internal fun AudioPage(title: String?, content: LazyGridScope.() -> Unit) {
     val gridState = rememberLazyGridState()
     OnTabReselect { gridState.animateScrollToItem(0) }
     val collapsed by remember { derivedStateOf { gridState.firstVisibleItemIndex > 1 } }
@@ -439,7 +467,7 @@ private fun AudioPage(title: String?, content: LazyGridScope.() -> Unit) {
 /** The grid of the page being shown, for headers that move with its scrolling. */
 private val LocalPageGrid = staticCompositionLocalOf<LazyGridState?> { null }
 
-private fun LazyGridScope.row(key: Any? = null, content: @Composable () -> Unit) {
+internal fun LazyGridScope.row(key: Any? = null, content: @Composable () -> Unit) {
     item(key = key, span = { GridItemSpan(maxLineSpan) }) { content() }
 }
 
@@ -475,6 +503,15 @@ private fun LibraryHome(
                             ctx.actions.play(library.albums.shuffled().flatMap { it.songs }, 0, false)
                         },
                     )
+                    NovaMenuItem(
+                        text = { Text("Duplicate Songs") },
+                        leadingIcon = { NovaIcon(R.drawable.ic_music_notes, contentDescription = null) },
+                        enabled = library.songs.isNotEmpty(),
+                        onClick = {
+                            close()
+                            ctx.onOpen(DUPLICATES)
+                        },
+                    )
                 }
             }
         }
@@ -494,11 +531,14 @@ private fun LibraryHome(
         row("favorites") { CategoryRow(R.drawable.ic_star, "Favorites") { ctx.onOpen(FAVORITES) } }
         // Under Favorites, a library of its own (owner), when something has been played.
         if (library.songs.any { it.lastPlayedAt != null }) {
-            row("recent") { CategoryRow(R.drawable.ic_history, "Recently Played", divider = library.songs.isNotEmpty()) { ctx.onOpen(RECENT) } }
+            row("recent") { CategoryRow(R.drawable.ic_history, "Recently Played") { ctx.onOpen(RECENT) } }
         }
-        if (library.songs.isNotEmpty()) {
-            row("folders") { CategoryRow(R.drawable.ic_folder, "Folders", divider = false) { ctx.onOpen(FOLDERS) } }
+        // Still there with every folder left out, or none could be brought back.
+        if (library.songs.isNotEmpty() || ctx.extras.leftOutFolders.isNotEmpty()) {
+            row("folders") { CategoryRow(R.drawable.ic_folder, "Folders") { ctx.onOpen(FOLDERS) } }
         }
+        row("podcasts") { CategoryRow(R.drawable.ic_mic, "Podcasts") { ctx.onOpen(PODCASTS) } }
+        row("radio") { CategoryRow(R.drawable.ic_radio, "Radio", divider = false) { ctx.onOpen(RADIO) } }
         if (library.recentlyAdded.isNotEmpty()) {
             row("albumsTitle") { SectionTitle("Recently Added") }
             // Newest first.
@@ -621,9 +661,34 @@ private fun GenresPage(ctx: PageContext) {
 /** Starred songs, most recently starred first; the star in Now Playing takes one out. */
 @Composable
 private fun FavoritesPage(songs: List<SongEntity>, ctx: PageContext) {
+    val artists = remember(ctx.library, ctx.extras.artists) {
+        val byKey = ctx.library.artists.associateBy { it.key }
+        ctx.extras.artists.mapNotNull(byKey::get)
+    }
+    val albums = remember(ctx.library, ctx.extras.albums) {
+        val byKey = ctx.library.albums.associateBy { it.key }
+        ctx.extras.albums.mapNotNull(byKey::get)
+    }
     AudioPage("Favorites") {
         header("Favorites", ctx)
-        if (songs.isEmpty()) row("empty") { Hint("No favorites yet. Tap the star in Now Playing to add a song.") }
+        if (songs.isEmpty() && artists.isEmpty() && albums.isEmpty()) {
+            row("empty") { Hint("No favorites yet. Tap the star in Now Playing to add a song, or choose Favourite in an album's or artist's “…” menu.") }
+        }
+        artists.forEach { artist ->
+            row("fa:${artist.key}") {
+                ListRow(
+                    title = artist.name,
+                    subtitle = "Artist",
+                    art = { Cover(artist.albums.firstOrNull()?.artUri, size = 48, round = true, fallback = OnlineMusicArt.artist(artist.name)) },
+                    onClick = { ctx.onOpen(ARTIST + artist.key) },
+                )
+            }
+        }
+        if (albums.isNotEmpty()) {
+            row("albumsTitle") { SectionTitle("Albums") }
+            row("albums") { AlbumShelf(albums, ctx) }
+        }
+        if (songs.isNotEmpty() && (artists.isNotEmpty() || albums.isNotEmpty())) row("songsTitle") { SectionTitle("Songs") }
         if (songs.isNotEmpty()) row("play") { PlayShuffle(songs, ctx.actions) }
         songs.forEachIndexed { index, song ->
             row("f:${song.id}") {
@@ -639,8 +704,26 @@ private fun FolderPage(path: String, ctx: PageContext) {
     val listing = remember(ctx.library, path) { MusicFolders.list(ctx.library.songs, path) }
     val title = if (path.isEmpty()) "Folders" else path.substringAfterLast('/')
     AudioPage(title) {
-        header(title, ctx)
-        if (listing.all.isEmpty()) row("empty") { Hint("No songs in this folder.") }
+        if (path.isEmpty()) {
+            header(title, ctx)
+        } else {
+            row("back") {
+                BackRow(ctx) { close ->
+                    QueueItems(listing.all, ctx, close)
+                    NovaMenuItem(
+                        text = { Text("Leave Out of Music") },
+                        leadingIcon = { NovaIcon(R.drawable.ic_remove_circle, contentDescription = null) },
+                        onClick = {
+                            close()
+                            ctx.actions.toggleFolderLeftOut(path)
+                            ctx.onBack()
+                        },
+                    )
+                }
+            }
+            row("title") { PageTitle(title) }
+        }
+        if (listing.all.isEmpty()) row("empty") { Hint(if (path.isEmpty()) "Every folder with songs is left out." else "No songs in this folder.") }
         listing.folders.forEach { folder ->
             row("fo:${folder.path}") {
                 ListRow(
@@ -660,6 +743,20 @@ private fun FolderPage(path: String, ctx: PageContext) {
         }
         if (listing.all.isNotEmpty()) row("play") { PlayShuffle(listing.all, ctx.actions) }
         songRows(listing.songs, ctx)
+        if (path.isEmpty() && ctx.extras.leftOutFolders.isNotEmpty()) {
+            row("leftOutTitle") { SectionTitle("Left Out of Music") }
+            ctx.extras.leftOutFolders.sorted().forEach { folder ->
+                row("lo:$folder") {
+                    ListRow(
+                        title = folder.substringAfterLast('/'),
+                        subtitle = folder,
+                        chevron = false,
+                        trailing = { IosSwitch(checked = false, onCheckedChange = { ctx.actions.toggleFolderLeftOut(folder) }) },
+                        onClick = { ctx.actions.toggleFolderLeftOut(folder) },
+                    )
+                }
+            }
+        }
     }
 }
 
@@ -699,6 +796,7 @@ private fun AlbumPage(album: Album, ctx: PageContext) {
             BackRow(ctx) { close ->
                 QueueItems(album.songs, ctx, close)
                 PlaySimilarItem(album, ctx, close)
+                StarItem(album.key in ctx.extras.albums, close) { ctx.actions.toggleFavoriteAlbum(album.key) }
             }
         }
         row(ALBUM_COVER_KEY) {
@@ -923,7 +1021,12 @@ private fun ArtistPage(artist: Artist, ctx: PageContext) {
     // Most played first (the artist's songs are already in that order); never-played ones don't count.
     val topSongs = remember(artist) { artist.songs.filter { it.playCount > 0 } }
     AudioPage(artist.name) {
-        row("back") { BackRow(ctx) { close -> QueueItems(artist.songs, ctx, close) } }
+        row("back") {
+            BackRow(ctx) { close ->
+                QueueItems(artist.songs, ctx, close)
+                StarItem(artist.key in ctx.extras.artists, close) { ctx.actions.toggleFavoriteArtist(artist.key) }
+            }
+        }
         row(ARTIST_HERO_KEY) { ArtistHero(artist, ctx) }
         if (topSongs.isNotEmpty()) {
             row("songsTitle") {
@@ -943,14 +1046,52 @@ private fun ArtistPage(artist: Artist, ctx: PageContext) {
             }
             songRows(topSongs.take(TOP_SONGS), ctx)
         }
-        if (artist.albums.isNotEmpty()) {
+        // Apple Music's two shelves.
+        val (singles, albums) = artist.albums.partition { it.isSingleOrEp }
+        if (albums.isNotEmpty()) {
             row("albumsTitle") { SectionTitle("Albums") }
-            row("albums") {
-                val rowState = rememberLazyListState()
-                LazyRow(state = rowState, flingBehavior = rememberRowSnap(rowState), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                    items(artist.albums, key = { it.key }) { album ->
-                        AlbumTile(album, ctx, Modifier.width(150.dp)) { ctx.onOpen(ALBUM + album.key) }
-                    }
+            row("albums") { AlbumShelf(albums, ctx) }
+        }
+        if (singles.isNotEmpty()) {
+            row("singlesTitle") { SectionTitle("Singles & EPs") }
+            row("singles") { AlbumShelf(singles, ctx) }
+        }
+    }
+}
+
+/** Albums side by side, sliding sideways. */
+@Composable
+private fun AlbumShelf(albums: List<Album>, ctx: PageContext) {
+    val rowState = rememberLazyListState()
+    LazyRow(state = rowState, flingBehavior = rememberRowSnap(rowState), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        items(albums, key = { it.key }) { album ->
+            AlbumTile(album, ctx, Modifier.width(150.dp)) { ctx.onOpen(ALBUM + album.key) }
+        }
+    }
+}
+
+/** Songs there more than once, each copy with where it is and how good it is. Nothing is ever deleted here. */
+@Composable
+private fun DuplicatesPage(ctx: PageContext) {
+    val groups by produceState<List<List<SongEntity>>?>(null, ctx.library) {
+        value = withContext(Dispatchers.Default) { MusicPicks.duplicates(ctx.library.songs) }
+    }
+    AudioPage("Duplicate Songs") {
+        header("Duplicate Songs", ctx)
+        val found = groups ?: return@AudioPage
+        if (found.isEmpty()) row("empty") { Hint("No song is in your library twice.") }
+        found.forEach { copies ->
+            val first = copies.first()
+            row("dt:${first.id}") { SectionTitle(first.title) }
+            copies.forEach { song ->
+                row("d:${song.id}") {
+                    ListRow(
+                        title = song.folder.ifBlank { song.fileName },
+                        subtitle = listOfNotNull(song.artist, AudioQuality.formatName(song.fileName, null), song.sizeBytes?.let(Formats::size)).joinToString(" · "),
+                        art = { Cover(MusicLibrary.artUri(song), size = 48, corner = 6) },
+                        titleColor = if (song.id == ctx.nowPlayingId) NovaColors.AppleMusicRed else Color.White,
+                        onClick = { ctx.onInfo(song) },
+                    )
                 }
             }
         }
@@ -1108,27 +1249,29 @@ private fun Missing(ctx: PageContext) {
 // ---------------------------------------------------------------------------------------------
 
 /** A page's back link ("‹ Library", in red) and its big title. */
-private fun LazyGridScope.header(title: String, ctx: PageContext) {
+internal fun LazyGridScope.header(title: String, ctx: PageContext) {
     row("back") { BackRow(ctx) }
-    row("title") {
-        Text(
-            title,
-            fontSize = 34.sp,
-            fontWeight = FontWeight.Bold,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(top = 4.dp, bottom = 12.dp).stretchWithPull(),
-        )
-    }
+    row("title") { PageTitle(title) }
+}
+
+@Composable
+internal fun PageTitle(title: String) {
+    Text(
+        title,
+        fontSize = 34.sp,
+        fontWeight = FontWeight.Bold,
+        maxLines = 2,
+        overflow = TextOverflow.Ellipsis,
+        modifier = Modifier.padding(top = 4.dp, bottom = 12.dp).stretchWithPull(),
+    )
 }
 
 /** "‹ Library" in the accent blue; with [menu], a blue "…" circle on the right. */
 @Composable
-private fun BackRow(ctx: PageContext, menu: (@Composable ColumnScope.(close: () -> Unit) -> Unit)? = null) {
+internal fun BackRow(ctx: PageContext, menu: (@Composable ColumnScope.(close: () -> Unit) -> Unit)? = null) {
     Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Row(
+        Box(Modifier.weight(1f)) { Row(
             Modifier
-                .weight(1f, fill = false)
                 .clip(RoundedCornerShape(8.dp))
                 .clickable(onClickLabel = "Back", onClick = ctx.onBack)
                 .padding(vertical = 8.dp, horizontal = 2.dp),
@@ -1143,9 +1286,8 @@ private fun BackRow(ctx: PageContext, menu: (@Composable ColumnScope.(close: () 
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(start = 6.dp),
             )
-        }
+        } }
         if (menu != null) {
-            Spacer(Modifier.weight(1f))
             MoreButton("More", content = menu)
         }
     }
@@ -1195,6 +1337,19 @@ private fun QueueItems(songs: List<SongEntity>, ctx: PageContext, close: () -> U
     )
 }
 
+/** Favourite or Remove from Favourites, for an album or an artist. */
+@Composable
+private fun StarItem(starred: Boolean, close: () -> Unit, onToggle: () -> Unit) {
+    NovaMenuItem(
+        text = { Text(if (starred) "Remove from Favourites" else "Favourite") },
+        leadingIcon = { NovaIcon(if (starred) R.drawable.ic_star_slash else R.drawable.ic_star_outline, contentDescription = null) },
+        onClick = {
+            close()
+            onToggle()
+        },
+    )
+}
+
 /** "Play Similar": a station of the library's own songs close to [album], shuffled. */
 @Composable
 private fun PlaySimilarItem(album: Album, ctx: PageContext, close: () -> Unit) {
@@ -1222,7 +1377,7 @@ private const val SIMILAR_SONGS = 50
 
 /** A Library link (Playlists, Favorites): its glyph in Apple Music's red, the name, and a chevron. */
 @Composable
-private fun CategoryRow(@DrawableRes icon: Int, label: String, divider: Boolean = true, onClick: () -> Unit) {
+internal fun CategoryRow(@DrawableRes icon: Int, label: String, divider: Boolean = true, onClick: () -> Unit) {
     Column(Modifier.clickable(onClick = onClick)) {
         Row(Modifier.padding(vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
             NovaIcon(icon, contentDescription = null, tint = NovaColors.AppleMusicRed, modifier = Modifier.size(26.dp))
@@ -1234,7 +1389,7 @@ private fun CategoryRow(@DrawableRes icon: Int, label: String, divider: Boolean 
 }
 
 @Composable
-private fun SectionTitle(text: String) {
+internal fun SectionTitle(text: String) {
     Text(text, fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 28.dp, bottom = 12.dp))
 }
 
@@ -1268,6 +1423,7 @@ private fun AlbumTile(album: Album, ctx: PageContext, modifier: Modifier = Modif
             )
             QueueItems(album.songs, ctx, close)
             PlaySimilarItem(album, ctx, close)
+            StarItem(album.key in ctx.extras.albums, close) { ctx.actions.toggleFavoriteAlbum(album.key) }
             NovaMenuItem(
                 text = { Text("Go to Artist") },
                 leadingIcon = { NovaIcon(R.drawable.ic_artist, contentDescription = null) },
@@ -1288,6 +1444,7 @@ private fun AlbumTileContent(album: Album, onClick: () -> Unit, onLongClick: () 
     Column(
         Modifier
             .padding(bottom = 18.dp)
+            .rightClick(onLongClick)
             .combinedClickable(interactionSource = press, indication = null, onClick = onClick, onLongClickLabel = "More", onLongClick = onLongClick),
     ) {
         Box(
@@ -1395,6 +1552,10 @@ private fun SongRow(song: SongEntity, ctx: PageContext, onClick: () -> Unit, onR
                                 )
                             }
                         }
+                        .rightClick {
+                            pressed = true
+                            menuOpen = true
+                        }
                         .combinedClickable(
                             interactionSource = touch,
                             indication = null,
@@ -1468,7 +1629,10 @@ private fun TrackRow(song: SongEntity, ctx: PageContext, onClick: () -> Unit) {
                 },
             ) {
                 Column(
-                    Modifier.combinedClickable(
+                    Modifier.rightClick {
+                        pressed = true
+                        menuOpen = true
+                    }.combinedClickable(
                         onClick = onClick,
                         onLongClickLabel = "More",
                         onLongClick = {
@@ -1531,7 +1695,7 @@ private fun FavoriteStar(favorite: Boolean) {
 }
 
 @Composable
-private fun RowMoreButton(onClick: () -> Unit) {
+internal fun RowMoreButton(onClick: () -> Unit) {
     IosIconButton(onClick = onClick) {
         NovaIcon(R.drawable.ic_more_vert, contentDescription = "More", tint = Color.White, modifier = Modifier.size(20.dp))
     }
@@ -1733,13 +1897,14 @@ private fun Footer(songs: List<SongEntity>) {
 }
 
 @Composable
-private fun ListRow(
+internal fun ListRow(
     title: String,
     onClick: () -> Unit,
     subtitle: String? = null,
     art: (@Composable () -> Unit)? = null,
     titleColor: Color = Color.White,
     chevron: Boolean = true,
+    trailing: (@Composable () -> Unit)? = null,
 ) {
     Column(Modifier.clickable(onClick = onClick)) {
         Row(Modifier.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -1751,6 +1916,7 @@ private fun ListRow(
                 Text(title, fontSize = 17.sp, color = titleColor, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 if (subtitle != null) Text(subtitle, fontSize = 13.sp, color = Color.White.copy(alpha = 0.55f))
             }
+            trailing?.invoke()
             if (chevron) NovaIcon(R.drawable.ic_chevron_right, contentDescription = null, tint = Color.White.copy(alpha = 0.3f))
         }
         HorizontalDivider(thickness = 0.5.dp, color = Color.White.copy(alpha = 0.12f))
@@ -1778,7 +1944,7 @@ private fun AccessCard(onRequestAccess: () -> Unit) {
 }
 
 @Composable
-private fun Hint(text: String) {
+internal fun Hint(text: String) {
     Text(text, fontSize = 15.sp, color = Color.White.copy(alpha = 0.55f), modifier = Modifier.padding(vertical = 24.dp))
 }
 

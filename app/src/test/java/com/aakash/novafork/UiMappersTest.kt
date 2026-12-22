@@ -217,6 +217,26 @@ class UiMappersTest {
     }
 
     @Test
+    fun aGenrePageListsItsMoviesAndShowsNewestFirst() {
+        fun row(video: VideoEntity, type: String, genres: String): VideoWithMeta {
+            val meta = MetadataEntity(key = "$type:${video.id}", tmdbId = video.id.toInt(), type = type, title = "T${video.id}", genres = genres)
+            return VideoWithMeta(video.copy(metadataKey = meta.key), meta)
+        }
+        val rows = listOf(
+            row(creditedMovie(1, "Older", cast = null).video, "movie", "Drama, Science Fiction"),
+            row(creditedMovie(2, "Newer", cast = null).video, "movie", "science fiction"),
+            row(creditedMovie(3, "Other", cast = null).video, "movie", "Fiction"),
+            row(episode(id = 10, season = 1, episode = 1), "tv", "Science Fiction,Mystery"),
+        )
+        val small = LibraryIndex.build(rows, listOf(device, nas), preferLocalArtwork = false)
+        val keys = UiMappers.genre(small, "Science Fiction").map { it.key }
+        assertEquals(setOf("v:1", "v:2", "s:name:show"), keys.toSet())
+        assertTrue(keys.indexOf("v:2") < keys.indexOf("v:1"))
+        assertEquals(listOf("v:3"), UiMappers.genre(small, "Fiction").map { it.key })
+        assertTrue(UiMappers.genre(small, " ").isEmpty())
+    }
+
+    @Test
     fun hiddenVideosLeaveEveryListButBrowse() {
         val rows = listOf(
             creditedMovie(1, "Hidden Film", cast = "A B"),
@@ -721,6 +741,11 @@ class UiMappersTest {
         assertEquals(listOf(Crumb("Movies", "")), root.crumbs)
         assertEquals(listOf("Anime" to 1, "Sci-Fi" to 2), root.folders.map { it.name to it.videoCount })
         assertEquals(listOf("Anime", "Sci-Fi"), root.folders.map { it.path })
+        // Each shows the posters of what is in it, one per title.
+        root.folders.forEach { folder ->
+            val inside = index.videos.filter { it.video.sourceId == MOVIES_FOLDER && it.relativeFolder.startsWith(folder.path) }
+            assertEquals(inside.mapNotNull { it.card.artwork.posterUrl }.distinct().take(3), folder.posters.map { it.posterUrl })
+        }
         assertEquals(listOf(EVERYTHING, OPPENHEIMER, PARASITE, RRR), root.videos.map { it.id })
 
         val sciFi = requireNotNull(UiMappers.browseDir(index, MOVIES_FOLDER, "Sci-Fi", idle))

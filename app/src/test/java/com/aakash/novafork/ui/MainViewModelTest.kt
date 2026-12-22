@@ -226,7 +226,7 @@ class MainViewModelTest {
             Route.Home, Route.Library, Route.Browse, Route.Settings, Route.Audio, Route.Search, Route.ContinueWatching, Route.UpNext,
             Route.History, Route.Upcoming, Route.LibraryHealth, Route.VideoDetails(7), Route.ShowDetails("tv:95396"),
             Route.ShowDetails("name:a:b"), Route.BrowseDir(3, ""), Route.BrowseDir(3, "Movies/A: B"), Route.Playlist(4),
-            Route.SettingsPage("LIBRARY"), Route.Person("Ms: Casey"), Route.Channels("https://x.test:8080/list.m3u?a=b"),
+            Route.SettingsPage("LIBRARY"), Route.Person("Ms: Casey"), Route.Genre("Sci-Fi & Fantasy"), Route.Channels("https://x.test:8080/list.m3u?a=b"),
         )
         assertEquals(pages, SavedPages.decode(SavedPages.encode(pages)))
         assertEquals(listOf(Route.Home, Route.Settings), SavedPages.decode(SavedPages.encode(listOf(Route.Home, Route.Settings, Route.HiddenVideos))))

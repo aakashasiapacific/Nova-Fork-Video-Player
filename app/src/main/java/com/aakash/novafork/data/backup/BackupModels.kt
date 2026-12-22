@@ -46,6 +46,10 @@ data class NovaBackup(
      * every device. Older apps ignore this field.
      */
     val titleOverrides: Map<String, String> = emptyMap(),
+    /** The user's own ratings, notes and details languages. Older apps ignore this field (and the next). */
+    val titleNotes: List<BackupTitleNote> = emptyList(),
+    /** Posters and backdrops picked in Change Artwork. */
+    val artwork: List<BackupArtwork> = emptyList(),
 ) {
     fun summary(): BackupSummary = BackupSummary(
         createdAt = createdAt,
@@ -196,6 +200,27 @@ data class BackupSavedItem(
     /** Epoch ms; 0 = unknown. */
     val addedAt: Long = 0,
 )
+
+/**
+ * The user's rating, note and details language of a title: by [titleKey] ("movie:603", "tv:1396",
+ * "show:name:severance"), or by [video] for one with no key of its own. [sourceType] and
+ * [sourceLocation] as in [BackupSavedItem].
+ */
+@Serializable
+data class BackupTitleNote(
+    val titleKey: String? = null,
+    val video: BackupVideoRef? = null,
+    val sourceType: String? = null,
+    val sourceLocation: String? = null,
+    val rating: Int? = null,
+    val note: String? = null,
+    val language: String? = null,
+    val updatedAt: Long = 0,
+)
+
+/** Artwork picked for a TMDB title: TMDB paths, null = TMDB's default. */
+@Serializable
+data class BackupArtwork(val titleKey: String, val posterPath: String? = null, val backdropPath: String? = null)
 
 /** A starred song. */
 @Serializable
