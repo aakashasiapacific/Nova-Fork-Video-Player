@@ -471,7 +471,7 @@ class MusicPlayer(
     /** The next song; at the end of the queue only with repeat on. */
     fun next() {
         val position = queue.nextPosition(wrap = _state.value.repeat != RepeatMode.OFF) ?: return
-        moveTo(position)
+        moveByHand(position)
     }
 
     /** Back to the start of the song after its first seconds, else the song before. */
@@ -482,7 +482,7 @@ class MusicPlayer(
             return
         }
         val position = queue.previousPosition(wrap = state.repeat == RepeatMode.ALL)
-        if (position == null) seekTo(0) else moveTo(position)
+        if (position == null) seekTo(0) else moveByHand(position)
     }
 
     /**
@@ -547,7 +547,7 @@ class MusicPlayer(
 
     /** Plays the song at [position] of the play order. */
     fun skipTo(position: Int) {
-        if (position in 0 until queue.size) moveTo(position)
+        if (position in 0 until queue.size) moveByHand(position)
     }
 
     fun seekTo(positionMs: Long) {
@@ -613,6 +613,12 @@ class MusicPlayer(
         // Android often keeps the app running after it is cleared from recents: no new start, which
         // would read the queue, comes then.
         if (!forget) restoreJob = scope.launch { restore() }
+    }
+
+    /** Another song picked; it plays, also from a pause that the service may not have lasted through (see [play]). */
+    private fun moveByHand(position: Int) {
+        if (!_state.value.playRequested) MusicService.start(appContext)
+        moveTo(position)
     }
 
     private fun moveTo(position: Int) {
