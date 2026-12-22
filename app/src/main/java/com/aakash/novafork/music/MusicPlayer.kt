@@ -272,7 +272,7 @@ class MusicPlayer(
     private fun saveResume() {
         val state = _state.value
         if (!state.active || queue.isEmpty) {
-            resumePrefs.edit().clear().apply()
+            forgetQueue()
             return
         }
         lastSavedAt = System.currentTimeMillis()
@@ -282,6 +282,11 @@ class MusicPlayer(
             .putLong(KEY_POSITION_MS, state.positionMs)
             .putString(KEY_REPEAT, state.repeat.name)
             .apply()
+    }
+
+    /** Forgets the saved queue, never the places kept in long files ([LONG_AUDIO_KEY]). */
+    private fun forgetQueue() {
+        resumePrefs.edit().remove(KEY_QUEUE).remove(KEY_POSITION).remove(KEY_POSITION_MS).remove(KEY_REPEAT).apply()
     }
 
     /**
@@ -505,7 +510,7 @@ class MusicPlayer(
      * (the app cleared from recents) the queue is kept for the next start, paused.
      */
     fun close(forget: Boolean = true) {
-        if (forget) resumePrefs.edit().clear().apply() else saveResume()
+        if (forget) forgetQueue() else saveResume()
         sleepJob?.cancel()
         holdNextStart = false
         cancelCrossfade()
