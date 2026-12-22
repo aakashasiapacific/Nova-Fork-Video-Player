@@ -36,6 +36,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.videolan.libvlc.Media
 import org.videolan.libvlc.MediaPlayer
+import org.videolan.libvlc.interfaces.IMedia
 
 /** The song playing (or paused), as the Audio tab and the notification show it. */
 data class NowPlaying(
@@ -1011,6 +1012,13 @@ class MusicPlayer(
             if (_state.value.nowPlaying?.songId == song.id) _state.update { it.copy(lyrics = lyrics) }
         }
         saveResume()
+        // It ended or failed while it faded in, before anyone listened: act on it now, once
+        // (listening afresh drops the same news if it is still on its way).
+        val outcome = next.player.playerState
+        if (outcome == IMedia.State.Ended || outcome == IMedia.State.Error) {
+            next.player.setEventListener(eventListener)
+            if (outcome == IMedia.State.Ended) onEnded() else onFailed(song, "Can't play this song")
+        }
     }
 
     /** Stops a crossfade: the song coming in is let go and the playing one is back at full volume. */
