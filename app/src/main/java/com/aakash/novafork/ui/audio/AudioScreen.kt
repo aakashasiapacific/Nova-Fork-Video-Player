@@ -69,7 +69,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -82,13 +82,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -102,6 +106,7 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.aakash.novafork.R
@@ -146,6 +151,9 @@ import com.aakash.novafork.ui.common.rememberRowSnap
 import com.aakash.novafork.ui.common.stretchWithPull
 import com.aakash.novafork.ui.theme.AudioTheme
 import com.aakash.novafork.ui.theme.NovaColors
+import kotlin.math.pow
+import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
 
 /**
  * The Audio tab, after Apple Music's Library (dark): a big "Library" title, Playlists / Artists /
@@ -255,6 +263,9 @@ fun AudioContent(
     var infoSong by remember { mutableStateOf<SongEntity?>(null) }
     BackHandler(enabled = stack.isNotEmpty() || openPlaylist != null) { back() }
 
+    // The playlist just left, for its page to keep showing while it slides away.
+    val lastPlaylist = remember { mutableStateOf(openPlaylist) }
+    if (openPlaylist != null) lastPlaylist.value = openPlaylist
     val page = if (openPlaylist != null) "playlist:${openPlaylist.id}" else stack.lastOrNull() ?: HOME
     val backLabel = when {
         openPlaylist != null -> pageTitle(stack.lastOrNull() ?: HOME, library)
@@ -309,15 +320,18 @@ fun AudioContent(
     ) { shown ->
         when {
             shown == HOME -> LibraryHome(library, scan, hasAccess, onRequestAccess, ctx)
-            shown.startsWith("playlist:") && openPlaylist != null -> PlaylistPage(openPlaylist, ctx)
+            shown.startsWith("playlist:") -> lastPlaylist.value?.let { PlaylistPage(it, ctx) } ?: Missing(ctx)
             shown == PLAYLISTS -> PlaylistsPage(playlists, ctx)
             shown == FAVORITES -> {
-                val byId = library.songs.associateBy { it.id }
-                FavoritesPage(favorites.mapNotNull { byId[it] }, ctx)
+                val starred = remember(library, favorites) {
+                    val byId = library.songs.associateBy { it.id }
+                    favorites.mapNotNull { byId[it] }
+                }
+                FavoritesPage(starred, ctx)
             }
             shown == FOLDERS -> FolderPage("", ctx)
             shown.startsWith(FOLDER) -> FolderPage(shown.removePrefix(FOLDER), ctx)
-            shown == RECENT -> RecentlyPlayedPage(recentSongs(library), ctx)
+            shown == RECENT -> RecentlyPlayedPage(remember(library) { recentSongs(library) }, ctx)
             shown == ARTISTS -> ArtistsPage(library.artists, ctx)
             shown == ALBUMS -> AlbumsPage("Albums", library.albums, ctx)
             shown == SONGS -> SongsPage("Songs", library.songs, ctx)
@@ -451,6 +465,16 @@ private fun LibraryHome(
                             ctx.actions.rescan()
                         },
                     )
+                    // Whole albums in a random order, each album's songs in its own order.
+                    NovaMenuItem(
+                        text = { Text("Shuffle Albums") },
+                        leadingIcon = { NovaIcon(R.drawable.ic_shuffle, contentDescription = null) },
+                        enabled = library.albums.size > 1,
+                        onClick = {
+                            close()
+                            ctx.actions.play(library.albums.shuffled().flatMap { it.songs }, 0, false)
+                        },
+                    )
                 }
             }
         }
@@ -491,6 +515,7 @@ private fun LibraryHome(
 private fun PlaylistsPage(playlists: List<MusicPlaylistRow>, ctx: PageContext) {
     // The automatic playlists that have songs now; they follow the library.
     val automatic = remember(ctx.library, ctx.favouriteOrder) { AutoPlaylist.withSongs(ctx.library, ctx.favouriteOrder) }
+    val songsById = remember(ctx.library) { ctx.library.songs.associateBy { it.id } }
     AudioPage("Playlists") {
         header("Playlists", ctx)
         // Apple Music's first row: a blue "+" tile and New Playlist….
@@ -543,7 +568,7 @@ private fun PlaylistsPage(playlists: List<MusicPlaylistRow>, ctx: PageContext) {
                         // The same 2×2 grid of album covers as the playlist's own page, small.
                         val ids = playlist.coverSongIds?.split(',')?.mapNotNull { it.toLongOrNull() }
                             ?: listOfNotNull(playlist.coverSongId)
-                        val songs = ids.mapNotNull { id -> ctx.library.songs.firstOrNull { it.id == id } }
+                        val songs = ids.mapNotNull(songsById::get)
                         Box(Modifier.size(56.dp).clip(RoundedCornerShape(6.dp))) { PlaylistArtwork(songs, corner = 6) }
                     },
                     onClick = { ctx.actions.showPlaylist(playlist) },
@@ -573,16 +598,6 @@ private fun ArtistsPage(artists: List<Artist>, ctx: PageContext) {
 private fun AlbumsPage(title: String, albums: List<Album>, ctx: PageContext) {
     AudioPage(title) {
         header(title, ctx)
-        if (albums.size > 1) {
-            // Whole albums in a random order, each album's songs in its own order.
-            row("shuffle-albums") {
-                Row(Modifier.padding(vertical = 14.dp)) {
-                    GreyPill(R.drawable.ic_shuffle, "Shuffle Albums", Modifier.weight(1f)) {
-                        ctx.actions.play(albums.shuffled().flatMap { it.songs }, 0, false)
-                    }
-                }
-            }
-        }
         items(albums, key = { it.key }) { album -> AlbumTile(album, ctx) { ctx.onOpen(ALBUM + album.key) } }
     }
 }
@@ -776,10 +791,9 @@ private fun AlbumPage(album: Album, ctx: PageContext) {
         }
         row("play") { PlayShuffle(album.songs, ctx.actions) }
         // Albums on more than one disc get Apple Music's "Disc 1", "Disc 2" over each disc's tracks.
-        val discs = album.songs.mapNotNull { it.discNumber }.distinct()
+        val discs = MusicLibrary.discHeadings(album.songs)
         album.songs.forEachIndexed { index, song ->
-            val disc = song.discNumber
-            if (discs.size > 1 && disc != null && (index == 0 || album.songs[index - 1].discNumber != disc)) {
+            discs[index]?.let { disc ->
                 row("disc:$disc") {
                     Text(
                         "Disc $disc",
@@ -1249,7 +1263,7 @@ private fun AlbumTile(album: Album, ctx: PageContext, modifier: Modifier = Modif
                 leadingIcon = { NovaIcon(R.drawable.ic_shuffle, contentDescription = null) },
                 onClick = {
                     close()
-                    ctx.actions.play(album.songs, 0, true)
+                    ctx.actions.shuffle(album.songs)
                 },
             )
             QueueItems(album.songs, ctx, close)
@@ -1317,7 +1331,7 @@ private fun AlbumTileContent(album: Album, onClick: () -> Unit, onLongClick: () 
 private fun PlayShuffle(songs: List<SongEntity>, actions: AudioActions) {
     Row(Modifier.padding(vertical = 14.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
         GreyPill(R.drawable.ic_play_arrow, "Play", Modifier.weight(1f)) { actions.play(songs, 0, false) }
-        GreyPill(R.drawable.ic_shuffle, "Shuffle", Modifier.weight(1f)) { actions.play(songs, 0, true) }
+        GreyPill(R.drawable.ic_shuffle, "Shuffle", Modifier.weight(1f)) { actions.shuffle(songs) }
     }
 }
 
@@ -1377,7 +1391,7 @@ private fun SongRow(song: SongEntity, ctx: PageContext, onClick: () -> Unit, onR
                                 drawRect(
                                     color = Color.White.copy(alpha = 0.08f),
                                     topLeft = Offset(-edge, 0f),
-                                    size = androidx.compose.ui.geometry.Size(size.width + edge * 2, size.height),
+                                    size = Size(size.width + edge * 2, size.height),
                                 )
                             }
                         }
@@ -1600,58 +1614,104 @@ private fun SongMenu(
  */
 @Composable
 internal fun PlayingBars(playing: Boolean, color: Color, modifier: Modifier = Modifier, barWidth: Dp = 3.dp) {
+    // The song's rhythm is read only while there are bars to show it.
+    LifecycleStartEffect(playing) {
+        if (playing) SongPulses.watch()
+        onStopOrDispose { if (playing) SongPulses.unwatch() }
+    }
     val pulse by SongPulses.current.collectAsState()
     val shown = pulse
-    Row(
-        modifier.height(14.dp),
-        horizontalArrangement = Arrangement.spacedBy(barWidth * 2 / 3),
-        verticalAlignment = Alignment.Bottom,
-    ) {
-        if (playing && shown != null) {
-            val heights = remember { mutableStateListOf(*Array(SongPulse.BANDS) { BarRest }) }
-            LaunchedEffect(shown) {
-                val levels = FloatArray(SongPulse.BANDS)
-                while (true) {
-                    withFrameMillis { }
-                    SongPulses.levelsNow(shown, levels)
-                    for (bar in 0 until SongPulse.BANDS) {
-                        val target = BarRest + (1f - BarRest) * levels[BarBands[bar]]
-                        val current = heights[bar]
-                        // Up at once with a beat, down a little slower, as a level meter falls.
-                        heights[bar] = if (target > current) current + (target - current) * 0.7f else current + (target - current) * 0.22f
-                    }
-                }
+    val heights = when {
+        !playing -> RestingBars
+        shown != null -> pulsingBars(shown)
+        else -> bouncingBars()
+    }
+    BarsRow(heights, color, modifier.height(14.dp), barWidth)
+}
+
+/**
+ * The bars' heights (parts of the whole) following [pulse], stepped about thirty times a second (the
+ * pulse itself changes every 40 ms) by as much as they would move over that time frame by frame.
+ */
+@Composable
+private fun pulsingBars(pulse: SongPulse): (Int) -> Float {
+    val heights = remember { FloatArray(SongPulse.BANDS) { BarRest } }
+    val step = remember { mutableIntStateOf(0) }
+    val view = LocalView.current
+    LaunchedEffect(pulse) {
+        val levels = FloatArray(SongPulse.BANDS)
+        var last = withFrameMillis { it }
+        while (true) {
+            delay(BAR_STEP_MS)
+            // Off screen no frame comes, and the bars wait with it.
+            val now = withFrameMillis { it }
+            val frames = (now - last) / 1000f * (view.display?.refreshRate ?: 60f)
+            last = now
+            SongPulses.levelsNow(pulse, levels)
+            // Up at once with a beat, down a little slower, as a level meter falls.
+            val rise = 1f - (1f - 0.7f).pow(frames)
+            val fall = 1f - (1f - 0.22f).pow(frames)
+            for (bar in 0 until SongPulse.BANDS) {
+                val target = BarRest + (1f - BarRest) * levels[BarBands[bar]]
+                val current = heights[bar]
+                heights[bar] = current + (target - current) * if (target > current) rise else fall
             }
-            heights.forEach { height -> Bar(height, color, barWidth) }
-        } else {
-            val transition = rememberInfiniteTransition(label = "bars")
-            listOf(0, 180, 90, 270).forEachIndexed { index, phase ->
-                val bounce by transition.animateFloat(
-                    initialValue = BarRest,
-                    targetValue = 1f,
-                    animationSpec = infiniteRepeatable(
-                        tween(durationMillis = 420 + index * 70, easing = FastOutSlowInEasing),
-                        repeatMode = RepeatMode.Reverse,
-                        initialStartOffset = StartOffset(phase),
-                    ),
-                    label = "bar$index",
-                )
-                Bar(if (playing) bounce else BarRest, color, barWidth)
-            }
+            step.intValue++
+        }
+    }
+    return remember {
+        { bar ->
+            // Read while drawing, so a step redraws the bars and nothing else.
+            step.intValue
+            heights[bar]
         }
     }
 }
 
+/** The bars bouncing on their own. */
 @Composable
-private fun Bar(height: Float, color: Color, width: Dp) {
-    Box(
-        Modifier
-            .width(width)
-            .fillMaxHeight(height.coerceIn(BarRest, 1f))
-            .clip(RoundedCornerShape(1.dp))
-            .background(color),
+private fun bouncingBars(): (Int) -> Float {
+    val transition = rememberInfiniteTransition(label = "bars")
+    val bounces = listOf(0, 180, 90, 270).mapIndexed { index, phase ->
+        transition.animateFloat(
+            initialValue = BarRest,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                tween(durationMillis = 420 + index * 70, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse,
+                initialStartOffset = StartOffset(phase),
+            ),
+            label = "bar$index",
+        )
+    }
+    return { bar -> bounces[bar].value }
+}
+
+/** Four thin bars standing on the bottom edge, [heights] read as they are drawn. */
+@Composable
+internal fun BarsRow(heights: (Int) -> Float, color: Color, modifier: Modifier, barWidth: Dp) {
+    Spacer(
+        modifier
+            .layout { measurable, constraints ->
+                val width = barWidth.roundToPx() * SongPulse.BANDS + (barWidth * 2 / 3).roundToPx() * (SongPulse.BANDS - 1)
+                val placeable = measurable.measure(constraints.copy(minWidth = width, maxWidth = width))
+                layout(width, placeable.height) { placeable.place(0, 0) }
+            }
+            .drawBehind {
+                val width = barWidth.roundToPx().toFloat()
+                val step = width + (barWidth * 2 / 3).roundToPx()
+                for (bar in 0 until SongPulse.BANDS) {
+                    val height = (size.height * heights(bar).coerceIn(BarRest, 1f)).roundToInt().toFloat()
+                    drawRoundRect(color, Offset(step * bar, size.height - height), Size(width, height), CornerRadius(1.dp.toPx()))
+                }
+            },
     )
 }
+
+private val RestingBars: (Int) -> Float = { BarRest }
+
+/** How long the bars rest between two steps; the next frame after it draws them. */
+private const val BAR_STEP_MS = 25L
 
 /** A bar at rest (paused, or a quiet moment). */
 private const val BarRest = 0.25f

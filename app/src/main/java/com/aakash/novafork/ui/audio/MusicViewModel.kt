@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -37,7 +38,17 @@ class MusicViewModel(app: Application) : AndroidViewModel(app), AudioActions {
     val scan: StateFlow<MusicScanState> = music.scanState
     val playlists: StateFlow<List<MusicPlaylistRow>> =
         music.observePlaylists().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
-    val playerState: StateFlow<MusicPlayerState> = player.state
+    /**
+     * The player without its position, which changes several times a second and would redraw every
+     * page with it: its positionMs is left at 0 here and read from [position] where it shows.
+     */
+    val playerState: StateFlow<MusicPlayerState> =
+        player.state.map { it.copy(positionMs = 0) }
+            .stateIn(viewModelScope, SharingStarted.Eagerly, player.state.value.copy(positionMs = 0))
+
+    /** Where the playing song is, in ms. */
+    val position: StateFlow<Long> =
+        player.state.map { it.positionMs }.stateIn(viewModelScope, SharingStarted.Eagerly, player.state.value.positionMs)
 
     /** The app's settings: Now Playing's equaliser reads and changes them. */
     val settings: StateFlow<Settings> = graph.settings.settings
@@ -96,11 +107,13 @@ class MusicViewModel(app: Application) : AndroidViewModel(app), AudioActions {
     override fun clearUpNext() = player.clearUpNext()
 
     /** Now Playing's Fix Name: shown instead of the tags; the file is not changed. */
-    fun renameSong(songId: Long, title: String, artist: String) = music.renameSong(songId, title, artist)
+    fun renameSong(songId: Long, title: String, artist: String) {
+        music.renameSong(songId, title, artist)
+        player.onRenamed(songId)
+    }
 
     override fun saveQueueAsPlaylist() {
-        val state = player.state.value
-        val ids = listOfNotNull(state.nowPlaying?.songId) + state.upNext
+        val ids = player.queuedIds()
         if (ids.isEmpty()) return
         launchSafely {
             val day = java.time.LocalDate.now()

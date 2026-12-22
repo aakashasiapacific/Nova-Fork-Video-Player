@@ -2,6 +2,7 @@ package com.aakash.novafork.ui.audio
 
 import com.aakash.novafork.data.db.MusicPlaylistRow
 import com.aakash.novafork.data.db.SongEntity
+import kotlin.random.Random
 
 /** What the Audio tab can do (implemented by [MusicViewModel]; tests pass a no-op). */
 interface AudioActions {
@@ -48,3 +49,7 @@ interface AudioActions {
     /** Now Playing's sleep timer: minutes from now, -1 for the end of the song, 0 off. */
     fun setSleepTimer(minutes: Int) = Unit
 }
+
+/** A Shuffle button: [songs] in random order, the first of them picked at random too. */
+internal fun AudioActions.shuffle(songs: List<SongEntity>, random: Random = Random.Default) =
+    play(songs, if (songs.isEmpty()) 0 else random.nextInt(songs.size), shuffle = true)

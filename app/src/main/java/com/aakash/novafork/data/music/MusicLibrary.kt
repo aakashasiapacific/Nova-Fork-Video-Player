@@ -60,6 +60,17 @@ object MusicLibrary {
         .thenBy { it.trackNumber ?: Int.MAX_VALUE }
         .thenBy(NaturalOrder) { it.fileName }
 
+    /**
+     * Where an album's "Disc 1", "Disc 2" headings go: the disc by the index of its first song, for
+     * [songs] in [trackOrder]; empty for a single disc. A song without a disc number is on disc 1,
+     * as it is sorted, so no disc is headed twice.
+     */
+    fun discHeadings(songs: List<SongEntity>): Map<Int, Int> {
+        val discs = songs.map { it.discNumber ?: 1 }
+        if (discs.distinct().size < 2) return emptyMap()
+        return discs.withIndex().distinctBy { it.value }.associate { it.index to it.value }
+    }
+
     private val titleOrder: Comparator<SongEntity> = compareBy<SongEntity> { MusicKeys.sortKey(it.title) }
         .thenBy { MusicKeys.sortKey(it.artist.orEmpty()) }
         .thenBy { it.id }

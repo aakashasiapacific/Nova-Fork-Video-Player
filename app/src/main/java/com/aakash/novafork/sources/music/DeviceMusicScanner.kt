@@ -47,13 +47,14 @@ class DeviceMusicScanner(context: Context) : MusicScanner {
             }
             val canListFolders = StoragePermissions.hasAllFilesAccess(context)
             val listings = HashMap<String, List<String>>()
+            val mixedFolders = rows.groupBy({ it.dirPath }, { it.album }).filterValues(AudioFiles::severalAlbums).keys
             val now = System.currentTimeMillis()
             val songs = ArrayList<ScannedSong>(rows.size)
             for ((i, row) in rows.withIndex()) {
                 if (i % PROGRESS_EVERY == 0) currentCoroutineContext().ensureActive()
                 val dir = row.dirPath?.takeIf { canListFolders }
                 val names = dir?.let { path -> listings.getOrPut(path) { listFolder(path) } }.orEmpty()
-                val cover = AudioFiles.coverOf(names)?.let { Uri.fromFile(File(dir, it)).toString() }
+                val cover = AudioFiles.coverOf(names, severalAlbums = dir in mixedFolders)?.let { Uri.fromFile(File(dir, it)).toString() }
                 val lyrics = AudioFiles.lyricsFileFor(row.name, names)?.let { Uri.fromFile(File(dir, it)).toString() }
                 songs += ScannedSong(
                     uri = row.uri,

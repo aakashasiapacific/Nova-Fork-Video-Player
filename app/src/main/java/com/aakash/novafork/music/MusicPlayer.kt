@@ -12,6 +12,7 @@ import com.aakash.novafork.data.Settings
 import com.aakash.novafork.data.db.SongEntity
 import com.aakash.novafork.data.music.MusicLibrary
 import com.aakash.novafork.data.music.MusicRepository
+import com.aakash.novafork.data.music.OnlineLyrics
 import com.aakash.novafork.data.music.SimilarSongs
 import com.aakash.novafork.player.AudioEffects
 import com.aakash.novafork.player.OpenedMedia
@@ -21,6 +22,7 @@ import com.aakash.novafork.player.VlcEngine
 import com.aakash.novafork.player.closeQuietly
 import com.aakash.novafork.ui.model.RepeatMode
 import java.io.FileNotFoundException
+import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
@@ -36,6 +38,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.videolan.libvlc.Media
 import org.videolan.libvlc.MediaPlayer
+import org.videolan.libvlc.interfaces.IMedia
 
 /** The song playing (or paused), as the Audio tab and the notification show it. */
 data class NowPlaying(
@@ -156,6 +159,9 @@ class MusicPlayer(
 
     private var incoming: Incoming? = null
 
+    /** Stops and releases finished players one after another, off the main thread ([letGo]). */
+    private val releaser = Executors.newSingleThreadExecutor { task -> Thread(task, "music-release") }
+
     /** The crossfade into the next song; set from its start until the song changes, so it runs once. */
     private var crossfadeJob: Job? = null
 
@@ -167,11 +173,14 @@ class MusicPlayer(
         appContext,
         object : PlaybackAudio.Listener {
             override fun onFocusLost(transient: Boolean) {
+                // Something else plays for good (a video): headphones coming back are for that.
+                if (!transient) pausedByUnplugAt = 0L
                 val player = mediaPlayer ?: return
                 if (!player.isPlaying) return
                 pausedByFocusLoss = transient
                 if (!transient) _state.update { it.copy(playRequested = false) }
-                player.pause()
+                // With a crossfade under way the song coming in goes too, or it would play on alone.
+                silence()
             }
 
             override fun onFocusRegained() {
@@ -185,8 +194,10 @@ class MusicPlayer(
             }
 
             override fun onBecomingNoisy() {
-                pausedByUnplugAt = SystemClock.elapsedRealtime()
+                // Android also says so to an app that is paused but still holds audio focus.
+                val wasPlaying = mediaPlayer?.isPlaying == true
                 pause()
+                if (wasPlaying) pausedByUnplugAt = SystemClock.elapsedRealtime()
             }
         },
         contentType = AudioAttributes.CONTENT_TYPE_MUSIC,
@@ -222,8 +233,15 @@ class MusicPlayer(
 
     val hasContent: Boolean get() = _state.value.active
 
+    /** Reads the queue kept from last time. */
+    private val restoreJob: Job = scope.launch { restore() }
+
+    /** The queue kept from last time is still being read: what is asked for now waits for it ([awaitRestored]). */
+    val restoring: Boolean get() = restoreJob.isActive
+
+    suspend fun awaitRestored() = restoreJob.join()
+
     init {
-        scope.launch { restore() }
         // The equaliser follows the setting as it changes, on whichever player is current.
         AudioEffects.follow(appContext, scope) { mediaPlayer }
     }
@@ -255,9 +273,29 @@ class MusicPlayer(
             repeat = repeat,
             restored = true,
         ).withQueue()
+        loadLyrics(song)
+        learnAlbums(ids)
+    }
+
+    /** The albums and artists of queued [ids] that came without them (End of Album, gapless albums and smart shuffle need them). */
+    private fun learnAlbums(ids: List<Long>) {
+        val unknown = ids.filter { it !in albumOf }
+        if (unknown.isEmpty()) return
+        scope.launch {
+            runCatchingLogged {
+                for (song in music.songs(unknown)) {
+                    albumOf[song.id] = song.albumKey
+                    artistOf[song.id] = song.artistKey
+                }
+            }
+        }
+    }
+
+    /** [song]'s own .lrc lyrics, else LRCLIB's when that setting is on; shown if it is still the song by then. */
+    private fun loadLyrics(song: SongEntity) {
+        lyricsJob?.cancel()
         lyricsJob = scope.launch {
-            val lyrics = music.lyrics(song)
-                ?: if (settings().onlineLyrics) com.aakash.novafork.data.music.OnlineLyrics.lyrics(appContext, song) else null
+            val lyrics = music.lyrics(song) ?: if (settings().onlineLyrics) OnlineLyrics.lyrics(appContext, song) else null
             if (_state.value.nowPlaying?.songId == song.id) _state.update { it.copy(lyrics = lyrics) }
         }
     }
@@ -266,7 +304,7 @@ class MusicPlayer(
     private fun saveResume() {
         val state = _state.value
         if (!state.active || queue.isEmpty) {
-            resumePrefs.edit().clear().apply()
+            forgetQueue()
             return
         }
         lastSavedAt = System.currentTimeMillis()
@@ -276,6 +314,11 @@ class MusicPlayer(
             .putLong(KEY_POSITION_MS, state.positionMs)
             .putString(KEY_REPEAT, state.repeat.name)
             .apply()
+    }
+
+    /** Forgets the saved queue, never the places kept in long files ([LONG_AUDIO_KEY]). */
+    private fun forgetQueue() {
+        resumePrefs.edit().remove(KEY_QUEUE).remove(KEY_POSITION).remove(KEY_POSITION_MS).remove(KEY_REPEAT).apply()
     }
 
     /**
@@ -294,6 +337,7 @@ class MusicPlayer(
         if (songIds.isEmpty()) return
         autoplayIds.clear()
         queue.set(songIds, startIndex, shuffle)
+        learnAlbums(songIds)
         pendingSeekMs = 0L
         _state.update { it.copy(active = true, isBuffering = true, playRequested = true, shuffle = shuffle, restored = false) }
         MusicService.start(appContext)
@@ -301,7 +345,16 @@ class MusicPlayer(
     }
 
     fun play() {
-        if (!hasContent || _state.value.nowPlaying == null) return
+        if (!hasContent) return
+        pausedByUnplugAt = 0L
+        if (loading) {
+            // Paused while the song was loading, and now played after all: it starts once loaded.
+            holdNextStart = false
+            _state.update { it.copy(playRequested = true) }
+            MusicService.start(appContext)
+            return
+        }
+        if (_state.value.nowPlaying == null) return
         _state.update { it.copy(playRequested = true, restored = false) }
         // The service may have stopped while paused (Android ends idle ones); this brings back
         // its notification and media session.
@@ -314,21 +367,38 @@ class MusicPlayer(
         pausedByFocusLoss = false
         audio.requestFocus()
         audio.registerNoisyReceiver()
+        player.volume = songVolume
         player.play()
     }
 
     fun pause() {
         pausedByFocusLoss = false
-        // A crossfade under way is dropped: the song playing now plays on alone when resumed.
-        cancelCrossfade()
+        pausedByUnplugAt = 0L
+        // A song that failed is no longer skipped, and one still loading waits (see startCurrent).
+        skipJob?.cancel()
         _state.update { it.copy(playRequested = false) }
-        mediaPlayer?.pause()
+        silence()
         saveResume()
     }
 
-    fun togglePlay() {
-        if (_state.value.isPlaying) pause() else play()
+    /**
+     * Pauses the sound. A crossfade under way is dropped: the song playing now plays on alone when
+     * resumed. A volume turned down by a fade comes back only once libVLC says it has paused, so the
+     * end of the sleep timer's fade is never followed by a blip at full volume.
+     */
+    private fun silence() {
+        dropIncoming()
+        val player = mediaPlayer ?: return
+        if (player.isPlaying) player.pause() else player.volume = songVolume
     }
+
+    fun togglePlay() {
+        val state = _state.value
+        if (state.isPlaying || (loading && state.playRequested)) pause() else play()
+    }
+
+    /** The current song is being opened; nothing of it plays yet. */
+    private val loading: Boolean get() = loadJob?.isActive == true
 
     private var sleepJob: Job? = null
 
@@ -369,7 +439,6 @@ class MusicPlayer(
             }
         }
         pause()
-        mediaPlayer?.volume = songVolume
         _state.update { it.copy(sleep = null) }
     }
 
@@ -411,6 +480,7 @@ class MusicPlayer(
             autoplayIds.removeAll(upcoming)
         }
         queue.insert(songIds, next)
+        learnAlbums(songIds)
         _state.update { it.withQueue() }
         saveResume()
     }
@@ -437,17 +507,38 @@ class MusicPlayer(
         saveResume()
     }
 
+    /** The playing song and every one queued after it, for Now Playing's Save. */
+    fun queuedIds(): List<Long> = listOfNotNull(queue.currentId) + queue.upNext(Int.MAX_VALUE)
+
+    /** The song's name was fixed in the app: shown here, in the notification and on the widget if it is playing. */
+    fun onRenamed(songId: Long) {
+        if (_state.value.nowPlaying?.songId != songId) return
+        scope.launch {
+            val song = findSong(songId) ?: return@launch
+            _state.update { if (it.nowPlaying?.songId == songId) it.copy(nowPlaying = nowPlaying(song)) else it }
+        }
+    }
+
     /** Plays the song at [position] of the play order. */
     fun skipTo(position: Int) {
         if (position in 0 until queue.size) moveTo(position)
     }
 
     fun seekTo(positionMs: Long) {
-        val player = mediaPlayer ?: return
+        val target = positionMs.coerceIn(0L, _state.value.durationMs.takeIf { it > 0 } ?: Long.MAX_VALUE)
+        val player = mediaPlayer
+        if (player == null) {
+            // A restored song that hasn't played yet: it starts from there.
+            val id = _state.value.nowPlaying?.songId ?: return
+            pendingSeekMs = target
+            if (target == 0L) resumePrefs.edit().remove(LONG_AUDIO_KEY + id).apply()
+            _state.update { it.copy(positionMs = target) }
+            saveResume()
+            return
+        }
         if (!player.isSeekable) return
         // Back from the last seconds: the song coming in goes again; it starts over nearer the end.
         cancelCrossfade()
-        val target = positionMs.coerceIn(0L, _state.value.durationMs.takeIf { it > 0 } ?: Long.MAX_VALUE)
         player.setTime(target)
         _state.update { it.copy(positionMs = target) }
     }
@@ -474,7 +565,7 @@ class MusicPlayer(
      * (the app cleared from recents) the queue is kept for the next start, paused.
      */
     fun close(forget: Boolean = true) {
-        if (forget) resumePrefs.edit().clear().apply() else saveResume()
+        if (forget) forgetQueue() else saveResume()
         sleepJob?.cancel()
         holdNextStart = false
         cancelCrossfade()
@@ -482,13 +573,8 @@ class MusicPlayer(
         loadJob?.cancel()
         lyricsJob?.cancel()
         skipJob?.cancel()
-        mediaPlayer?.let { player ->
-            player.setEventListener(null)
-            player.stop()
-            player.release()
-        }
+        mediaPlayer?.let { letGo(it, descriptor) }
         mediaPlayer = null
-        descriptor.closeQuietly()
         descriptor = null
         queue.clear()
         autoplayIds.clear()
@@ -508,6 +594,7 @@ class MusicPlayer(
 
     private fun startCurrent() {
         val songId = queue.currentId ?: return close()
+        pausedByUnplugAt = 0L
         cancelCrossfade()
         // Its open may be under way: a media it finishes is still taken below when it is this song.
         preloadJob?.cancel()
@@ -518,6 +605,9 @@ class MusicPlayer(
         ended = false
         durationSaved = false
         autoplayJob = null
+        // A new song always starts playing (next/previous while paused too), unless it is paused
+        // while it loads.
+        _state.update { it.copy(playRequested = true) }
         loadJob = scope.launch {
             val song = try {
                 music.song(songId)
@@ -541,8 +631,6 @@ class MusicPlayer(
                 it.copy(
                     nowPlaying = nowPlaying(song),
                     isPlaying = false,
-                    // A new song always starts playing (next/previous while paused too).
-                    playRequested = true,
                     isBuffering = true,
                     restored = false,
                     positionMs = pendingSeekMs,
@@ -553,10 +641,7 @@ class MusicPlayer(
             }
             // The bars follow this song's own rhythm, read from its file in the background.
             SongPulses.prepare(appContext, scope, song.id, song.uri)
-            lyricsJob = scope.launch {
-                val lyrics = music.lyrics(song)
-                if (_state.value.nowPlaying?.songId == song.id) _state.update { it.copy(lyrics = lyrics) }
-            }
+            loadLyrics(song)
             // Opened ahead while the song before played, when it was this one: no gap.
             val opened = takePreloaded(song.id) ?: open(song.uri)
             if (opened == null) {
@@ -585,9 +670,9 @@ class MusicPlayer(
             descriptor.closeQuietly()
             descriptor = opened.descriptor
             pausedByFocusLoss = false
-            if (holdNextStart) {
+            if (holdNextStart || !_state.value.playRequested) {
                 holdNextStart = false
-                _state.update { it.copy(playRequested = false) }
+                _state.update { it.copy(playRequested = false, isBuffering = false) }
             } else {
                 audio.requestFocus()
                 audio.registerNoisyReceiver()
@@ -634,13 +719,18 @@ class MusicPlayer(
         when (event.type) {
             MediaPlayer.Event.Playing -> {
                 _state.update { it.copy(isPlaying = true, isBuffering = false, error = null) }
+                // Paused after it was asked to play but before it did.
+                if (!_state.value.playRequested) silence()
                 // A restored song picks up where it was left.
                 if (pendingSeekMs > 0L) {
                     mediaPlayer?.setTime(pendingSeekMs)
                     pendingSeekMs = 0L
                 }
             }
-            MediaPlayer.Event.Paused, MediaPlayer.Event.Stopped -> _state.update { it.copy(isPlaying = false) }
+            MediaPlayer.Event.Paused, MediaPlayer.Event.Stopped -> {
+                _state.update { it.copy(isPlaying = false) }
+                mediaPlayer?.volume = songVolume
+            }
             MediaPlayer.Event.Buffering -> {
                 val buffering = event.buffering < 100f
                 if (buffering != _state.value.isBuffering) _state.update { it.copy(isBuffering = buffering) }
@@ -709,11 +799,9 @@ class MusicPlayer(
                 moveTo(next)
                 return
             }
-            // Asleep at the queue's end: Autoplay doesn't carry on.
-            if (_state.value.repeat == RepeatMode.OFF) {
-                endQueue()
-                return
-            }
+            // Asleep at the queue's end: neither Autoplay nor Repeat One carries on.
+            endQueue()
+            return
         }
         val repeat = _state.value.repeat
         if (repeat == RepeatMode.ONE) {
@@ -808,6 +896,9 @@ class MusicPlayer(
      * Music does. [song] is the one that failed when known before it reached the player.
      */
     private fun onFailed(song: SongEntity?, message: String, failedId: Long? = song?.id) {
+        // The song before still plays when this one couldn't even be opened: it must not sound on
+        // under this one's name, where Pause can't reach it.
+        silence()
         _state.update { state ->
             state.copy(
                 nowPlaying = song?.let { nowPlaying(it) } ?: state.nowPlaying,
@@ -817,7 +908,8 @@ class MusicPlayer(
             ).withQueue()
         }
         val next = queue.nextPosition(wrap = _state.value.repeat == RepeatMode.ALL)
-        if (next == null) {
+        // Paused while it loaded: it says why, and nothing starts by itself.
+        if (next == null || !_state.value.playRequested) {
             _state.update { it.copy(playRequested = false) }
             return
         }
@@ -940,12 +1032,7 @@ class MusicPlayer(
         incoming = null
         crossfadeJob = null
         _state.value.nowPlaying?.songId?.let { endedId -> scope.launch { runCatchingLogged { music.markPlayed(endedId) } } }
-        mediaPlayer?.let { old ->
-            old.setEventListener(null)
-            old.stop()
-            old.release()
-        }
-        descriptor.closeQuietly()
+        mediaPlayer?.let { letGo(it, descriptor) }
         mediaPlayer = next.player
         descriptor = next.descriptor
         songVolume = next.volume
@@ -973,25 +1060,46 @@ class MusicPlayer(
             ).withQueue()
         }
         SongPulses.prepare(appContext, scope, song.id, song.uri)
-        lyricsJob = scope.launch {
-            val lyrics = music.lyrics(song)
-                ?: if (settings().onlineLyrics) com.aakash.novafork.data.music.OnlineLyrics.lyrics(appContext, song) else null
-            if (_state.value.nowPlaying?.songId == song.id) _state.update { it.copy(lyrics = lyrics) }
-        }
+        loadLyrics(song)
         saveResume()
+        // It ended or failed while it faded in, before anyone listened: act on it now, once
+        // (listening afresh drops the same news if it is still on its way).
+        val outcome = next.player.playerState
+        if (outcome == IMedia.State.Ended || outcome == IMedia.State.Error) {
+            next.player.setEventListener(eventListener)
+            if (outcome == IMedia.State.Ended) onEnded() else onFailed(song, "Can't play this song")
+        }
     }
 
     /** Stops a crossfade: the song coming in is let go and the playing one is back at full volume. */
     private fun cancelCrossfade() {
+        dropIncoming()
+        mediaPlayer?.volume = songVolume
+    }
+
+    private fun dropIncoming() {
         crossfadeJob?.cancel()
         crossfadeJob = null
-        incoming?.let { coming ->
-            coming.player.stop()
-            coming.player.release()
-            coming.descriptor.closeQuietly()
-        }
+        incoming?.let { letGo(it.player, it.descriptor) }
         incoming = null
-        mediaPlayer?.volume = songVolume
+    }
+
+    /**
+     * Ends a player for good, and its file after it: silent and unheard from here on, but stopped
+     * and released on [releaser], as libVLC's stop() waits for its threads and would hold up the screen.
+     */
+    private fun letGo(player: MediaPlayer, file: ParcelFileDescriptor?) {
+        player.setEventListener(null)
+        player.volume = 0
+        releaser.execute {
+            try {
+                player.stop()
+                player.release()
+            } catch (e: RuntimeException) {
+                Log.w(TAG, "Couldn't release a player", e)
+            }
+            file.closeQuietly()
+        }
     }
 
     /** The volume (percent) [song]'s loudness tag asks for with Sound Check on; 100 otherwise. */
@@ -1034,7 +1142,7 @@ class MusicPlayer(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            Log.w(TAG, "Saving playback state failed", e)
+            Log.w(TAG, "Reading or saving playback state failed", e)
         }
     }
 

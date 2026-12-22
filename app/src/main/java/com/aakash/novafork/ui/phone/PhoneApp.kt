@@ -132,6 +132,7 @@ import com.aakash.novafork.ui.audio.PlayingBars
 import com.aakash.novafork.ui.audio.ShellNowPlaying
 import com.aakash.novafork.ui.audio.miniContentAlpha
 import com.aakash.novafork.ui.audio.rememberCoverAccent
+import com.aakash.novafork.ui.audio.rememberMusicPosition
 import com.aakash.novafork.ui.audio.rememberMusicShell
 import com.aakash.novafork.ui.common.Motion
 import com.aakash.novafork.ui.common.EndOfListGap
@@ -499,6 +500,7 @@ fun PhoneApp(state: AppUiState, actions: AppActions, modifier: Modifier = Modifi
                             actions = viewModel,
                             onOpen = { nowPlayingOpen = true },
                             docked = true,
+                            positionMs = rememberMusicPosition(viewModel),
                             // Its title and buttons fade in only over the last part of Now Playing coming
                             // down into it (and out over the first part of its going up).
                             modifier = Modifier.graphicsLayer { alpha = miniContentAlpha(nowPlayingSheet.openFraction) },

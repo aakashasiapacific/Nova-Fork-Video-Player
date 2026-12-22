@@ -74,6 +74,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -167,6 +168,13 @@ fun rememberMusicShell(): Pair<MusicViewModel, MusicPlayerState>? {
     return viewModel to player
 }
 
+/** The playing song's position, to be read where it is drawn: reading it here would recompose the whole caller. */
+@Composable
+fun rememberMusicPosition(viewModel: MusicViewModel): () -> Long {
+    val position = viewModel.position.collectAsStateWithLifecycle()
+    return remember(position) { { position.value } }
+}
+
 /**
  * Now Playing over the whole app, sliding up from the bottom; closes itself when the player
  * does.
@@ -178,11 +186,13 @@ fun NowPlayingHost(
     actions: AudioActions,
     favorite: Boolean,
     onDismiss: () -> Unit,
-    upNext: List<SongEntity> = emptyList(),
+    upNext: List<QueuedSong> = emptyList(),
     menu: (@Composable ColumnScope.(close: () -> Unit) -> Unit)? = null,
     sheet: NowPlayingSheet? = null,
     /** "Lossless" / "Hi-Res Lossless" under the title; null = none. */
     quality: String? = null,
+    /** Where the song is ([rememberMusicPosition]). */
+    positionMs: () -> Long = { player.positionMs },
 ) {
     LaunchedEffect(player.active) { if (!player.active && open) onDismiss() }
     // One number, [NowPlayingSheet.openFraction], moves everything in the same frame: the sheet's
@@ -230,6 +240,7 @@ fun NowPlayingHost(
             upNext = upNext,
             quality = quality,
             menu = menu,
+            positionMs = positionMs,
             progress = { state.openFraction },
             onDragBy = { delta ->
                 state.stopSettling()
@@ -452,6 +463,7 @@ fun ShellNowPlaying(
         onDismiss = onDismiss,
         sheet = sheet,
         quality = song?.let { losslessLabel(it, info) },
+        positionMs = rememberMusicPosition(viewModel),
         menu = song?.let { current ->
             { close ->
                 NovaMenuItem(
@@ -559,14 +571,24 @@ fun ShellNowPlaying(
     }
 }
 
+/** A song in Now Playing's queue, [ahead] places after the playing one. */
+data class QueuedSong(val ahead: Int, val song: SongEntity)
+
+/**
+ * The queue's rows: [upNext]'s songs looked up in [songs]. One the library leaves out (a clip under
+ * Shortest Song, a file that is gone) has no row but keeps its place, so a tap or a drag on the rows
+ * after it still means the right song.
+ */
+internal fun queueRows(upNext: List<Long>, songs: List<SongEntity>): List<QueuedSong> {
+    val byId = songs.associateBy { it.id }
+    return upNext.mapIndexedNotNull { index, id -> byId[id]?.let { QueuedSong(index + 1, it) } }
+}
+
 /** The songs after the playing one, looked up in the library for Now Playing's queue. */
 @Composable
-fun rememberUpNext(viewModel: MusicViewModel, player: MusicPlayerState): List<SongEntity> {
+fun rememberUpNext(viewModel: MusicViewModel, player: MusicPlayerState): List<QueuedSong> {
     val library by viewModel.library.collectAsStateWithLifecycle()
-    return remember(player.upNext, library) {
-        val byId = library.songs.associateBy { it.id }
-        player.upNext.mapNotNull { byId[it] }
-    }
+    return remember(player.upNext, library) { queueRows(player.upNext, library.songs) }
 }
 
 /** The floating mini player's height; the space pages leave for it comes from the shell. */
@@ -593,6 +615,8 @@ fun MiniPlayerBar(
     /** In the shrunk tab bar: no Next button, so the song's title has room. */
     compact: Boolean = false,
     docked: Boolean = false,
+    /** Where the song is ([rememberMusicPosition]), read while drawing. */
+    positionMs: () -> Long = { player.positionMs },
 ) {
     val now = player.nowPlaying
     // As in Apple Music, a sideways swipe on the mini player skips: left for the next song,
@@ -617,7 +641,7 @@ fun MiniPlayerBar(
                         drawContent()
                         val duration = player.durationMs
                         if (duration > 0L) {
-                            val done = (player.positionMs.toFloat() / duration).coerceIn(0f, 1f)
+                            val done = (positionMs().toFloat() / duration).coerceIn(0f, 1f)
                             drawRect(NovaColors.AppleMusicRed, size = Size(size.width * done, MiniProgressHeight.toPx()))
                         }
                     }
@@ -729,11 +753,13 @@ fun NowPlayingScreen(
     modifier: Modifier = Modifier,
     favorite: Boolean = false,
     /** The songs queued after this one (see [rememberUpNext]). */
-    upNext: List<SongEntity> = emptyList(),
+    upNext: List<QueuedSong> = emptyList(),
     /** Apple Music's grey "Lossless" / "Hi-Res Lossless" tag under the title; null = none. */
     quality: String? = null,
     /** Apple Music's "…" beside the star; null = none (previews). */
     menu: (@Composable ColumnScope.(close: () -> Unit) -> Unit)? = null,
+    /** Where the song is ([rememberMusicPosition]); only the scrubber, the lyrics and the cover's change read it. */
+    positionMs: () -> Long = { player.positionMs },
     /** How far it is open, 0 to 1 ([NowPlayingHost] moves it), read while drawing; 1 stands still. */
     progress: () -> Float = { 1f },
     /** The finger pulled it down by this part of the screen's height. */
@@ -812,7 +838,7 @@ fun NowPlayingScreen(
                             .weight(1f)
                             .fillMaxWidth(),
                         contentAlignment = Alignment.Center,
-                    ) { BigCover(player) }
+                    ) { BigCover(player, positionMs) }
                     Spacer(Modifier.height(12.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         SongTitles(player, Modifier.weight(1f), small = true, quality = quality)
@@ -820,7 +846,7 @@ fun NowPlayingScreen(
                         if (menu != null) NowPlayingMore(menu)
                     }
                     Spacer(Modifier.height(8.dp))
-                    Scrubber(player, actions)
+                    Scrubber(player, actions, positionMs)
                     TransportRow(player, actions)
                     NowPlayingButtons(
                         player = player,
@@ -841,7 +867,7 @@ fun NowPlayingScreen(
                         transitionSpec = { fadeIn(Motion.content<Float>()) togetherWith fadeOut(Motion.press<Float>()) },
                         label = "nowPlayingSide",
                     ) { shown ->
-                        if (shown == NowPlayingPane.LYRICS) LyricsPane(player, actions) else QueuePane(player, actions, upNext)
+                        if (shown == NowPlayingPane.LYRICS) LyricsPane(player, actions, positionMs) else QueuePane(player, actions, upNext)
                     }
                 }
             }
@@ -870,8 +896,8 @@ fun NowPlayingScreen(
                         label = "nowPlayingPane",
                     ) { shown ->
                         when (shown) {
-                            NowPlayingPane.ART -> BigCover(player)
-                            NowPlayingPane.LYRICS -> LyricsPane(player, actions)
+                            NowPlayingPane.ART -> BigCover(player, positionMs)
+                            NowPlayingPane.LYRICS -> LyricsPane(player, actions, positionMs)
                             NowPlayingPane.QUEUE -> QueuePane(player, actions, upNext)
                         }
                     }
@@ -884,7 +910,7 @@ fun NowPlayingScreen(
                     }
                 }
                 Spacer(Modifier.height(20.dp))
-                Scrubber(player, actions)
+                Scrubber(player, actions, positionMs)
                 Spacer(Modifier.height(18.dp))
                 TransportRow(player, actions)
                 Spacer(Modifier.height(14.dp))
@@ -1083,7 +1109,7 @@ private fun FavoriteButton(favorite: Boolean, onClick: () -> Unit) {
 
 /** The big cover; it shrinks back a little while paused, as in Apple Music. */
 @Composable
-private fun BigCover(player: MusicPlayerState) {
+private fun BigCover(player: MusicPlayerState, positionMs: () -> Long) {
     // Apple Music: paused, the cover sinks back small with a light shadow; playing, it springs
     // forward with a deep one.
     val scale = animateFloatAsState(
@@ -1145,7 +1171,12 @@ private fun BigCover(player: MusicPlayerState) {
                 change.ranOut = change.songId != null && change.nearEnd
                 change.songId = songId
             }
-            change.nearEnd = player.durationMs > 0 && player.positionMs >= player.durationMs - RAN_OUT_MARGIN_MS
+            val position by rememberUpdatedState(positionMs)
+            // Recomposes as the song comes near its end, not with every report of its position.
+            val nearEnd by remember(player.durationMs) {
+                derivedStateOf { player.durationMs > 0 && position() >= player.durationMs - RAN_OUT_MARGIN_MS }
+            }
+            change.nearEnd = nearEnd
             AnimatedContent(
                 targetState = CoverSlide(player.nowPlaying?.artUri, songId, player.queueIndex, change.ranOut),
                 transitionSpec = {
@@ -1185,13 +1216,14 @@ private const val ALBUM_FADE_MS = 600
  * lights every line up for reading and stops the follow for a moment.
  */
 @Composable
-private fun LyricsPane(player: MusicPlayerState, actions: AudioActions) {
+private fun LyricsPane(player: MusicPlayerState, actions: AudioActions, positionMs: () -> Long) {
     val lyrics = player.lyrics
     if (lyrics == null) {
         Text("No lyrics for this song", color = Color.White.copy(alpha = 0.6f), fontSize = 18.sp)
         return
     }
-    val active = lyrics.activeIndex(player.positionMs)
+    val position by rememberUpdatedState(positionMs)
+    val active by remember(lyrics) { derivedStateOf { lyrics.activeIndex(position()) } }
     val listState = rememberLazyListState()
     val haptics = LocalHapticFeedback.current
     val dragged by listState.interactionSource.collectIsDraggedAsState()
@@ -1227,7 +1259,7 @@ private fun LyricsPane(player: MusicPlayerState, actions: AudioActions) {
             val sung = lyrics.synced && !browsing && index == active && line.text.isNotEmpty()
             val shown = if (sung) {
                 val next = lyrics.lines.getOrNull(index + 1)?.timeMs
-                sungLyric(line.text, sungChars(line, next, player.positionMs))
+                sungLyric(line.text, sungChars(line, next, position()))
             } else {
                 AnnotatedString(line.text.ifEmpty { "♪" })
             }
@@ -1319,7 +1351,7 @@ private const val LAST_WORD_MS = 600L
  * others slide aside, with a tick at each new place), and Stop at the end.
  */
 @Composable
-private fun QueuePane(player: MusicPlayerState, actions: AudioActions, upNext: List<SongEntity>) {
+private fun QueuePane(player: MusicPlayerState, actions: AudioActions, upNext: List<QueuedSong>) {
     val haptics = LocalHapticFeedback.current
     // The row being dragged ([dragFrom], -1 for none), how far, and the place it would drop at.
     var dragFrom by remember { mutableIntStateOf(-1) }
@@ -1328,11 +1360,17 @@ private fun QueuePane(player: MusicPlayerState, actions: AudioActions, upNext: L
     val lastIndex = upNext.lastIndex.coerceAtLeast(0)
     // Read when called: the gesture callbacks outlive the composition that made them.
     fun target(): Int = if (dragFrom < 0) -1 else (dragFrom + (dragOffset / rowHeight).roundToInt()).coerceIn(0, lastIndex)
+    // Gestures started before the queue changed still read it as it is now.
+    val rows by rememberUpdatedState(upNext)
+    // Where Autoplay's songs begin among the rows shown; -1 for none.
+    val autoplayRow = if (player.autoplayFrom < 0) -1 else upNext.indexOfFirst { it.ahead > player.autoplayFrom }
     val dragTo = target()
     LaunchedEffect(dragTo) { if (dragTo >= 0 && dragFrom >= 0 && dragTo != dragFrom) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove) }
     fun drop() {
         val to = target()
-        if (dragFrom >= 0 && to >= 0 && to != dragFrom) actions.moveUpNext(dragFrom + 1, to + 1)
+        val moved = rows.getOrNull(dragFrom)
+        val place = rows.getOrNull(to)
+        if (moved != null && place != null && to != dragFrom) actions.moveUpNext(moved.ahead, place.ahead)
         dragFrom = -1
         dragOffset = 0f
     }
@@ -1396,7 +1434,8 @@ private fun QueuePane(player: MusicPlayerState, actions: AudioActions, upNext: L
                 )
             }
         }
-        itemsIndexed(upNext, key = { index, song -> "$index:${song.id}" }) { index, song ->
+        itemsIndexed(upNext, key = { index, row -> "$index:${row.song.id}" }) { index, row ->
+            val song = row.song
             val dragged = index == dragFrom
             // The others make room for the dragged one at its new place.
             val shift by animateFloatAsState(
@@ -1428,7 +1467,7 @@ private fun QueuePane(player: MusicPlayerState, actions: AudioActions, upNext: L
                 }
             }
             Column {
-                if (index == player.autoplayFrom) {
+                if (index == autoplayRow) {
                     Text(
                         "Autoplay",
                         fontSize = 13.sp,
@@ -1452,7 +1491,7 @@ private fun QueuePane(player: MusicPlayerState, actions: AudioActions, upNext: L
                         .clip(RoundedCornerShape(8.dp))
                         .background(if (dragged) Color.White.copy(alpha = 0.12f) else Color.Transparent)
                         .then(reorder)
-                        .clickable { actions.skipAhead(index + 1) }
+                        .clickable { actions.skipAhead(row.ahead) }
                         .padding(vertical = 7.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -1529,10 +1568,10 @@ private fun SquareToggle(@DrawableRes icon: Int, label: String, on: Boolean, onC
 
 /** Apple Music's thin scrubber: grows while held, elapsed and remaining time below. */
 @Composable
-private fun Scrubber(player: MusicPlayerState, actions: AudioActions) {
+private fun Scrubber(player: MusicPlayerState, actions: AudioActions, positionMs: () -> Long) {
     var scrubbing by remember { mutableStateOf<Float?>(null) }
     val duration = player.durationMs.coerceAtLeast(1L)
-    val fraction = scrubbing ?: (player.positionMs.toFloat() / duration).coerceIn(0f, 1f)
+    val fraction = scrubbing ?: (positionMs().toFloat() / duration).coerceIn(0f, 1f)
     ThinSlider(
         value = fraction,
         enabled = player.durationMs > 0,

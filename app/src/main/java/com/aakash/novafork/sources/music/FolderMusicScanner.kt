@@ -84,7 +84,9 @@ class FolderMusicScanner(context: Context) : MusicScanner {
             }
             if (songs.isEmpty()) continue
             val sidecarNames = sidecars.keys.toList()
-            val cover = AudioFiles.coverOf(sidecarNames)?.let { documentUri(treeUri, sidecars.getValue(it)) }
+            // The songs' albums decide whether the folder's picture is their cover, so it is set after them.
+            val first = found.size
+            val albums = ArrayList<String?>(songs.size)
             for (song in songs) {
                 currentCoroutineContext().ensureActive()
                 val uri = documentUri(treeUri, song.id)
@@ -93,6 +95,7 @@ class FolderMusicScanner(context: Context) : MusicScanner {
                 val unchanged = previous != null && previous.sizeBytes == song.sizeBytes &&
                     previous.dateModified == song.lastModified && song.lastModified != null
                 val tags = if (unchanged) null else AudioTags.read(context, Uri.parse(uri))
+                albums += if (unchanged) previous?.album else tags?.album
                 found += ScannedSong(
                     uri = uri,
                     fileName = song.name,
@@ -109,11 +112,13 @@ class FolderMusicScanner(context: Context) : MusicScanner {
                     sizeBytes = song.sizeBytes,
                     dateAdded = song.lastModified ?: now,
                     dateModified = song.lastModified,
-                    coverUri = cover,
                     lyricsUri = lyrics,
                     tagsUnchanged = unchanged,
                 )
             }
+            val cover = AudioFiles.coverOf(sidecarNames, AudioFiles.severalAlbums(albums))
+                ?.let { documentUri(treeUri, sidecars.getValue(it)) } ?: continue
+            for (i in first until found.size) found[i] = found[i].copy(coverUri = cover)
         }
         return found
     }

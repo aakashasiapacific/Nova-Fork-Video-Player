@@ -36,6 +36,15 @@ class AudioFilesTest {
     }
 
     @Test
+    fun aLoneImageAmongSeveralAlbumsIsNotTheirCover() {
+        assertNull(AudioFiles.coverOf(listOf("IMG_2041.jpg", "a.mp3"), severalAlbums = true))
+        assertEquals("cover.jpg", AudioFiles.coverOf(listOf("cover.jpg", "a.mp3"), severalAlbums = true))
+        assertEquals(true, AudioFiles.severalAlbums(listOf("Help!", "Goats Head Soup", null)))
+        assertEquals(false, AudioFiles.severalAlbums(listOf("Help!", " help! ", null, "<unknown>")))
+        assertEquals(false, AudioFiles.severalAlbums(emptyList()))
+    }
+
+    @Test
     fun findsLyricsWithTheSongsName() {
         val siblings = listOf("01 Song.flac", "01 song.LRC", "02 Other.lrc")
         assertEquals("01 song.LRC", AudioFiles.lyricsFileFor("01 Song.flac", siblings))

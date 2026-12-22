@@ -32,7 +32,7 @@ data class ScannedSong(
 )
 
 /** What the library already knows about a file, so a scanner can skip reading unchanged tags. */
-data class KnownSong(val sizeBytes: Long?, val dateModified: Long?)
+data class KnownSong(val sizeBytes: Long?, val dateModified: Long?, val album: String? = null)
 
 /** Finds the music of one local source (DEVICE or FOLDER). */
 interface MusicScanner {

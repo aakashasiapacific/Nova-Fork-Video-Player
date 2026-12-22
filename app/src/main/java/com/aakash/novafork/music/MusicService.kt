@@ -27,13 +27,15 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
  * Keeps music playing while the app is in the background: a foreground service with a
  * MediaStyle notification (previous, play/pause, next, close) and a media session for the lock
- * screen, headsets and cars. It follows [MusicPlayer]: in the foreground while a song plays, a
- * dismissible notification while paused, gone once the queue is closed. While a sleep timer runs,
+ * screen, headsets and cars. It follows [MusicPlayer]: in the foreground while a song plays and
+ * for ten minutes after a pause, a dismissible notification while paused, gone once the queue is
+ * closed. While a sleep timer runs,
  * Android 16 and later also show it as a Live Update: a promoted notification counting down to
  * when the music stops, with its progress, and the minutes left in the status bar's chip.
  */
@@ -56,6 +58,9 @@ class MusicService : Service() {
     private lateinit var artworkLoader: PlaybackArtwork
 
     private var foreground = false
+
+    /** Leaves the foreground once the music has stayed paused for [PAUSED_FOREGROUND_MS]. */
+    private var detachJob: Job? = null
 
     /** A start was handled (startForeground called): only then may sync() stop the service. */
     private var started = false
@@ -98,7 +103,11 @@ class MusicService : Service() {
         createChannel()
         session = PlaybackSession(this, openAppIntent, controls, seekButtons = false)
         // The home-screen Now Playing widget follows the player while the service runs.
-        NowPlayingWidget.follow(this, player.state, scope)
+        // Not before the queue is back, or it would say Not Playing meanwhile.
+        scope.launch {
+            player.awaitRestored()
+            NowPlayingWidget.follow(this@MusicService, player.state, scope)
+        }
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -114,15 +123,30 @@ class MusicService : Service() {
             // Plain Main: a state change inside a player call is handled after that call.
             scope.launch(Dispatchers.Main) { player.state.collect { sync() } }
         }
-        when (intent?.action) {
+        val action = intent?.action
+        if (player.restoring) {
+            // Started by the widget or a notification after Android ended the app: the queue is
+            // still being read, and the button is for that queue.
+            scope.launch(Dispatchers.Main) {
+                player.awaitRestored()
+                act(action)
+                sync()
+            }
+        } else {
+            act(action)
+            sync()
+        }
+        return START_NOT_STICKY
+    }
+
+    private fun act(action: String?) {
+        when (action) {
             ACTION_PLAY -> player.play()
             ACTION_PAUSE -> player.pause()
             ACTION_NEXT -> player.next()
             ACTION_PREVIOUS -> player.previous()
             ACTION_STOP -> player.close()
         }
-        sync()
-        return START_NOT_STICKY
     }
 
     /** Music plays on in the background, until the app is cleared from recents (owner's choice). */
@@ -130,6 +154,7 @@ class MusicService : Service() {
         super.onTaskRemoved(rootIntent)
         // Stops, but keeps the queue: the next start shows it paused on the Audio tab.
         player.close(forget = false)
+        detachJob?.cancel()
         if (foreground) stopForeground(STOP_FOREGROUND_REMOVE)
         foreground = false
         notificationManager.cancel(NOTIFICATION_ID)
@@ -152,7 +177,7 @@ class MusicService : Service() {
 
     /** Media session, foreground state and notification in line with the player. */
     private fun sync() {
-        if (destroyed) return
+        if (destroyed || player.restoring) return
         val state = player.state.value
         val now = state.nowPlaying
         loadArtwork(now?.artUri)
@@ -165,6 +190,10 @@ class MusicService : Service() {
             artwork = artwork,
         )
         syncSleepUpdate(state)
+        if (!state.active || state.playRequested) {
+            detachJob?.cancel()
+            detachJob = null
+        }
         when {
             !state.active -> {
                 if (foreground) stopForeground(STOP_FOREGROUND_REMOVE)
@@ -179,10 +208,16 @@ class MusicService : Service() {
                 if (!foreground) goForeground(content(ongoing = true)) else post(content(ongoing = true))
             }
             else -> {
-                if (foreground) {
-                    // Paused: the notification stays and can be swiped away.
-                    stopForeground(STOP_FOREGROUND_DETACH)
-                    foreground = false
+                // Paused: the notification stays and can be swiped away. The foreground is kept for
+                // a while, as Android soon stops a service without it, and the lock screen's controls
+                // and Resume on Headphones would go with it.
+                if (foreground && detachJob == null) {
+                    detachJob = scope.launch(Dispatchers.Main) {
+                        delay(PAUSED_FOREGROUND_MS)
+                        stopForeground(STOP_FOREGROUND_DETACH)
+                        foreground = false
+                        detachJob = null
+                    }
                 }
                 post(content(ongoing = false))
             }
@@ -374,6 +409,9 @@ class MusicService : Service() {
         /** The sleep timer's progress bar's length, in steps. */
         private const val SLEEP_PROGRESS_STEPS = 1_000
         private const val DEFAULT_TITLE = "Nova Fork"
+
+        /** How long paused music keeps the service in the foreground. */
+        private const val PAUSED_FOREGROUND_MS = 10 * 60_000L
         private const val REQUEST_OPEN = 1
         private const val REQUEST_ACTION = 2
 
