@@ -90,9 +90,6 @@ class PlayerScreensTest {
 
     @Test fun phoneError() = capture("error", FakePlayer.error(), DeviceLayout.PHONE, frame = episodeFrame)
 
-    /** Just resumed: the banner sits above the controls, which are still up from opening. */
-    @Test fun phoneResume() = capture("resume", FakePlayer.resumed(), DeviceLayout.PHONE)
-
     /** A shuffled queue repeating all: shuffle and repeat lit in the bottom row, the queue sheet closed. */
     @Test fun phoneQueue() = capture("queue", FakePlayer.queued(), DeviceLayout.PHONE, frame = episodeFrame)
 
@@ -125,10 +122,6 @@ class PlayerScreensTest {
     @Test
     @Config(qualifiers = TABLET)
     fun tabletError() = capture("error", FakePlayer.error(), DeviceLayout.TABLET_EXPANDED, frame = episodeFrame)
-
-    @Test
-    @Config(qualifiers = TABLET)
-    fun tabletResume() = capture("resume", FakePlayer.resumed(), DeviceLayout.TABLET_EXPANDED)
 
     @Test
     @Config(qualifiers = TABLET)

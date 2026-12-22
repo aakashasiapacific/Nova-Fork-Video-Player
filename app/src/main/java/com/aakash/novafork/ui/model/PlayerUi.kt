@@ -160,8 +160,6 @@ data class PlayerUiState(
      * volume key; null while it is hidden. The system's volume panel stays away in the player.
      */
     val volumeHud: Float? = null,
-    /** Shown for a few seconds after auto-resume: "Resumed at 12:34" with a Start over button. */
-    val resumedFromMs: Long? = null,
     val upNext: UpNextUi? = null,
     val hasPrevious: Boolean = false,
     val hasNext: Boolean = false,
@@ -254,8 +252,6 @@ interface PlayerActions {
     fun rotate()
     fun enterPictureInPicture()
 
-    fun startOver()
-    fun dismissResumeBanner()
     fun playNext()
     fun playPrevious()
     fun cancelUpNext()
@@ -344,8 +340,6 @@ open class NoOpPlayerActions : PlayerActions {
     override fun toggleLock() {}
     override fun rotate() {}
     override fun enterPictureInPicture() {}
-    override fun startOver() {}
-    override fun dismissResumeBanner() {}
     override fun playNext() {}
     override fun playPrevious() {}
     override fun cancelUpNext() {}

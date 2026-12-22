@@ -10,7 +10,7 @@ data class PlayRequest(
     val uri: String? = null,
     val title: String? = null,
     val startOver: Boolean = false,
-    /** Exact position to continue from after the activity was re-created; shows no resume banner. */
+    /** Exact position to continue from after the activity was re-created. */
     val startPositionMs: Long? = null,
 ) {
     companion object {

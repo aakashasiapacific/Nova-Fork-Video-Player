@@ -249,7 +249,6 @@ class PlayerController(
     private var playbackStarted = false
     private var ended = false
     private var pendingSeekMs: Long? = null
-    private var resumeBannerPending = false
     private var userRotated = false
 
     /** Frames for the scrub bubble: the open retriever, for which uri, and the latest request. */
@@ -343,7 +342,6 @@ class PlayerController(
     private var subtitleDownloadJob: Job? = null
     private var autoSubtitleJob: Job? = null
     private var upNextJob: Job? = null
-    private var resumeBannerJob: Job? = null
     private var feedbackJob: Job? = null
     private var pictureWatchJob: Job? = null
 
@@ -576,7 +574,6 @@ class PlayerController(
         subtitleDownloadJob?.cancel()
         autoSubtitleJob?.cancel()
         upNextJob?.cancel()
-        resumeBannerJob?.cancel()
         feedbackJob?.cancel()
         pictureWatchJob?.cancel()
         queueJob?.cancel()
@@ -630,7 +627,6 @@ class PlayerController(
         subtitleSearchJob?.cancel()
         autoSubtitleJob?.cancel()
         upNextJob?.cancel()
-        resumeBannerJob?.cancel()
         pictureWatchJob?.cancel()
         if (mediaPlayer.hasMedia()) {
             mediaPlayer.stop()
@@ -846,7 +842,6 @@ class PlayerController(
             null
         }
         pendingSeekMs = request.startPositionMs ?: resumeAt
-        resumeBannerPending = request.startPositionMs == null && resumeAt != null
 
         startSubtitleSearch(current, settings)
 
@@ -1008,7 +1003,6 @@ class PlayerController(
         playbackStarted = false
         ended = false
         pendingSeekMs = null
-        resumeBannerPending = false
         rememberedAudio = null
         rememberedSubtitle = null
         audioChoicePending = false
@@ -1214,7 +1208,6 @@ class PlayerController(
         subtitleDownloadJob?.cancel()
         autoSubtitleJob?.cancel()
         upNextJob?.cancel()
-        resumeBannerJob?.cancel()
         feedbackJob?.cancel()
         pictureWatchJob?.cancel()
         queueJob?.cancel()
@@ -1508,17 +1501,6 @@ class PlayerController(
         val host = host
         // Casting, this screen shows no video to put in a window.
         if (!released && !isCasting && host != null && host.supportsPictureInPicture) host.enterPictureInPicture()
-    }
-
-    override fun startOver() {
-        resumeBannerJob?.cancel()
-        _state.update { it.copy(resumedFromMs = null) }
-        if (!released) seekInternal(0)
-    }
-
-    override fun dismissResumeBanner() {
-        resumeBannerJob?.cancel()
-        _state.update { it.copy(resumedFromMs = null) }
     }
 
     override fun playNext() {
@@ -1880,9 +1862,7 @@ class PlayerController(
                 mediaPlayer.setTime(target)
                 lastPositionUpdate = SystemClock.uptimeMillis()
                 _state.update { it.copy(positionMs = target) }
-                // No "Resumed at … · Start Over" pill (owner: no interruptions); it just plays on.
             }
-            resumeBannerPending = false
         }
         if (firstStart) {
             val rate = _state.value.rate
@@ -1948,10 +1928,7 @@ class PlayerController(
         ended = true
         audio.unregisterNoisyReceiver()
         val duration = _state.value.durationMs.takeIf { it > 0 } ?: mediaPlayer.length.coerceAtLeast(0L)
-        resumeBannerJob?.cancel()
-        _state.update {
-            it.copy(isPlaying = false, isBuffering = false, positionMs = duration, resumedFromMs = null)
-        }
+        _state.update { it.copy(isPlaying = false, isBuffering = false, positionMs = duration) }
         val videoId = nowPlaying?.videoId
         // Saving the full length marks it watched.
         if (videoId != null && duration > 0) persistPlayback(videoId, duration, duration)
@@ -2761,7 +2738,6 @@ class PlayerController(
         if (!playbackStarted) {
             // Not playing yet: replaces the resume point instead.
             pendingSeekMs = targetMs
-            resumeBannerPending = false
         } else {
             mediaPlayer.setTime(targetMs)
         }
@@ -2796,15 +2772,6 @@ class PlayerController(
     private fun showError(message: String) {
         _playRequested.value = false
         _state.update { it.copy(error = message, isPlaying = false, isBuffering = false) }
-    }
-
-    private fun showResumeBanner(positionMs: Long) {
-        resumeBannerJob?.cancel()
-        _state.update { it.copy(resumedFromMs = positionMs) }
-        resumeBannerJob = scope.launch {
-            delay(RESUME_BANNER_MS)
-            _state.update { it.copy(resumedFromMs = null) }
-        }
     }
 
     override fun toggleNightMode() {
@@ -2994,10 +2961,8 @@ class PlayerController(
 
         const val SAVE_INTERVAL_MS = 10_000L
         const val POSITION_UPDATE_INTERVAL_MS = 250L
-        const val RESUME_MIN_MS = 10_000L
         const val HOLD_RATE = 2f
         const val FRAME_MS = 42L
-        const val RESUME_BANNER_MS = 6_000L
         const val GESTURE_FEEDBACK_MS = 600L
         const val LABEL_MS = 1_200L
 
