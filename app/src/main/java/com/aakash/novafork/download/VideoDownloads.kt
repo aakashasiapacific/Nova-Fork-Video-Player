@@ -56,15 +56,17 @@ object VideoDownloads {
 
     fun start(context: Context, videoId: Long) = start(context, listOf(videoId))
 
-    /** Stops [videoId] and keeps what has arrived. */
-    fun pause(context: Context, videoId: Long) =
-        send(context, DownloadService.ACTION_PAUSE) { putExtra(DownloadService.EXTRA_VIDEO_IDS, longArrayOf(videoId)) }
+    /** Stops [videoIds] and keeps what has arrived. */
+    fun pause(context: Context, videoIds: List<Long>) =
+        send(context, DownloadService.ACTION_PAUSE) { putExtra(DownloadService.EXTRA_VIDEO_IDS, videoIds.toLongArray()) }
 
-    fun resume(context: Context, videoId: Long) = start(context, videoId)
+    fun pause(context: Context, videoId: Long) = pause(context, listOf(videoId))
 
-    /** Stops [videoId] and removes the part that has arrived. */
-    fun cancel(context: Context, videoId: Long) =
-        send(context, DownloadService.ACTION_CANCEL) { putExtra(DownloadService.EXTRA_VIDEO_IDS, longArrayOf(videoId)) }
+    /** Stops [videoIds] and removes what has arrived. */
+    fun cancel(context: Context, videoIds: List<Long>) =
+        send(context, DownloadService.ACTION_CANCEL) { putExtra(DownloadService.EXTRA_VIDEO_IDS, videoIds.toLongArray()) }
+
+    fun cancel(context: Context, videoId: Long) = cancel(context, listOf(videoId))
 
     /** The app came on screen: what was interrupted goes on (Android only lets a download start then). */
     fun onAppOpened(context: Context) {
