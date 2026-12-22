@@ -107,6 +107,23 @@ internal fun DownloadStatus(details: VideoDetailsUi, modifier: Modifier = Modifi
     }
 }
 
+/** The title page's menu entry that shares its poster with the title and facts on it. */
+@Composable
+internal fun SharePosterCardItem(details: VideoDetailsUi, actions: AppActions, close: () -> Unit) {
+    NovaMenuItem(
+        text = { Text("Share Poster Card") },
+        leadingIcon = { NovaIcon(R.drawable.ic_share, contentDescription = null) },
+        onClick = {
+            close()
+            actions.sharePosterCard(
+                details.showTitle ?: details.title,
+                listOfNotNull(details.episodeCode, details.year?.toString(), details.runtimeLabel).joinToString(" · ").ifBlank { null },
+                details.artwork.posterUrl,
+            )
+        },
+    )
+}
+
 /** The title page's menu entry: copies a share or server video into Movies/Nova Fork. */
 @Composable
 internal fun DownloadMenuItem(details: VideoDetailsUi, close: () -> Unit) {

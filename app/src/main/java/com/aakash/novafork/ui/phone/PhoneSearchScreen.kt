@@ -391,7 +391,7 @@ private fun BrowseTile(label: String, icon: Int, tint: Color, modifier: Modifier
 }
 
 /** The chips under the search field: what kind of result is shown. */
-private enum class SearchFilter(val label: String) {
+internal enum class SearchFilter(val label: String) {
     ALL("All"),
     MOVIES("Movies"),
     SHOWS("Shows"),

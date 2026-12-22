@@ -21,7 +21,7 @@ class TabReselect {
     }
 }
 
-/** The phone shell's [TabReselect]; null elsewhere (the tablet, previews), where nothing happens. */
+/** The app shell's [TabReselect] (phone and tablet); null elsewhere (previews), where nothing happens. */
 val LocalTabReselect = staticCompositionLocalOf<TabReselect?> { null }
 
 /**

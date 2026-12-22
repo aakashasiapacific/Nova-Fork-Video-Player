@@ -150,6 +150,20 @@ fun ShowMenuBox(
     }
 }
 
+/** Apple TV's "Remove from Up Next": the video forgets where it was left, so it leaves Continue Watching. */
+@Composable
+fun RemoveFromContinueWatchingItem(videoId: Long, actions: AppActions, close: () -> Unit) {
+    NovaMenuItem(
+        text = { Text("Remove from Continue Watching") },
+        destructive = true,
+        leadingIcon = { NovaIcon(R.drawable.ic_close, contentDescription = null) },
+        onClick = {
+            close()
+            actions.setWatched(videoId, false)
+        },
+    )
+}
+
 /** Pin to Top of Home and Hide from Home: Home only, the title stays in the library. */
 @Composable
 private fun HomePickItems(itemKey: String, actions: AppActions, close: () -> Unit) {
