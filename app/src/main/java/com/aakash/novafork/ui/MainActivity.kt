@@ -143,6 +143,7 @@ class MainActivity : ComponentActivity() {
                     return
                 }
                 viewModel.dismissDialog()
+                com.aakash.novafork.data.RecentStreams(this@MainActivity).opened(link)
                 // An IPTV channel list opens as a page of its channels.
                 if (com.aakash.novafork.data.IptvPlaylist.isChannelList(link)) {
                     viewModel.openChannelList(link)

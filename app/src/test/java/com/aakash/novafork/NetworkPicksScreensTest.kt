@@ -6,6 +6,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.assertCountEquals
@@ -165,5 +167,18 @@ class NetworkPicksScreensTest {
         compose.onNodeWithContentDescription("Options for NAS · Media").performClick()
         after("source_menu")
         compose.onNodeWithText("Speed Test").assertExists()
+    }
+
+    @Test
+    fun recentStreams() {
+        val app = ApplicationProvider.getApplicationContext<android.app.Application>()
+        val recent = com.aakash.novafork.data.RecentStreams(app)
+        recent.opened("https://cdn.example.com/channels/news/master.m3u8", 1)
+        recent.opened("rtsp://admin:hunter2@192.168.1.20:554/stream1", 2)
+        recent.opened("https://media.example.org/a/very/long/folder/name/with/many/parts/film-2160p.mkv?token=abcdef", 3)
+        var shown by androidx.compose.runtime.mutableStateOf(FakeScreens.browse())
+        compose.captureScreen("net_recent_streams", wholeScreen = true, reveal = { shown = shown.copy(dialog = com.aakash.novafork.ui.model.DialogUi.OpenUrl) }) {
+            AppUnderTest(shown) {}
+        }
     }
 }
