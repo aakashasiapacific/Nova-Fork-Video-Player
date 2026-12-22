@@ -22,6 +22,7 @@ import com.aakash.novafork.player.VlcEngine
 import com.aakash.novafork.player.closeQuietly
 import com.aakash.novafork.ui.model.RepeatMode
 import java.io.FileNotFoundException
+import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
@@ -157,6 +158,9 @@ class MusicPlayer(
     private class Incoming(val position: Int, val song: SongEntity, val player: MediaPlayer, val descriptor: ParcelFileDescriptor?, val volume: Int)
 
     private var incoming: Incoming? = null
+
+    /** Stops and releases finished players one after another, off the main thread ([letGo]). */
+    private val releaser = Executors.newSingleThreadExecutor { task -> Thread(task, "music-release") }
 
     /** The crossfade into the next song; set from its start until the song changes, so it runs once. */
     private var crossfadeJob: Job? = null
@@ -569,13 +573,8 @@ class MusicPlayer(
         loadJob?.cancel()
         lyricsJob?.cancel()
         skipJob?.cancel()
-        mediaPlayer?.let { player ->
-            player.setEventListener(null)
-            player.stop()
-            player.release()
-        }
+        mediaPlayer?.let { letGo(it, descriptor) }
         mediaPlayer = null
-        descriptor.closeQuietly()
         descriptor = null
         queue.clear()
         autoplayIds.clear()
@@ -1033,12 +1032,7 @@ class MusicPlayer(
         incoming = null
         crossfadeJob = null
         _state.value.nowPlaying?.songId?.let { endedId -> scope.launch { runCatchingLogged { music.markPlayed(endedId) } } }
-        mediaPlayer?.let { old ->
-            old.setEventListener(null)
-            old.stop()
-            old.release()
-        }
-        descriptor.closeQuietly()
+        mediaPlayer?.let { letGo(it, descriptor) }
         mediaPlayer = next.player
         descriptor = next.descriptor
         songVolume = next.volume
@@ -1086,12 +1080,26 @@ class MusicPlayer(
     private fun dropIncoming() {
         crossfadeJob?.cancel()
         crossfadeJob = null
-        incoming?.let { coming ->
-            coming.player.stop()
-            coming.player.release()
-            coming.descriptor.closeQuietly()
-        }
+        incoming?.let { letGo(it.player, it.descriptor) }
         incoming = null
+    }
+
+    /**
+     * Ends a player for good, and its file after it: silent and unheard from here on, but stopped
+     * and released on [releaser], as libVLC's stop() waits for its threads and would hold up the screen.
+     */
+    private fun letGo(player: MediaPlayer, file: ParcelFileDescriptor?) {
+        player.setEventListener(null)
+        player.volume = 0
+        releaser.execute {
+            try {
+                player.stop()
+                player.release()
+            } catch (e: RuntimeException) {
+                Log.w(TAG, "Couldn't release a player", e)
+            }
+            file.closeQuietly()
+        }
     }
 
     /** The volume (percent) [song]'s loudness tag asks for with Sound Check on; 100 otherwise. */
