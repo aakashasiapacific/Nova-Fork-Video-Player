@@ -351,7 +351,7 @@ internal fun ShowMenuItems(details: ShowDetailsUi, actions: AppActions, close: (
         },
         onClick = {
             close()
-            allEpisodes.forEach { actions.setWatched(it.videoId, !showWatched) }
+            actions.setWatched(allEpisodes.map { it.videoId }, !showWatched)
         },
     )
     RenameInLibraryMenuItems(
@@ -407,7 +407,7 @@ internal fun SeasonOptionItems(season: SeasonUi, actions: AppActions, close: () 
         text = { Text(if (allWatched) "Mark Season Unwatched" else "Mark Season Watched") },
         onClick = {
             close()
-            season.episodes.forEach { actions.setWatched(it.videoId, !allWatched) }
+            actions.setWatched(season.episodes.map { it.videoId }, !allWatched)
         },
     )
 }

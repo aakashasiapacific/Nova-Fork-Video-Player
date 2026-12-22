@@ -26,6 +26,12 @@ val LocalStatusBarIcons = staticCompositionLocalOf<(darkIcons: Boolean) -> Unit>
 val LocalHeroPreviewEnabled = staticCompositionLocalOf { false }
 
 /**
+ * Whether the page around has arrived: false while it is still sliding in or being dragged in by
+ * a swipe that may yet spring back. Call it from an effect, not while composing.
+ */
+internal val LocalPageSettled = staticCompositionLocalOf<() -> Boolean> { { true } }
+
+/**
  * Which picture last set the status bar's icons. A page going away puts them back to light only
  * while it is still the one that set them, so the page coming in (which sets them first, during
  * the transition) keeps its own.

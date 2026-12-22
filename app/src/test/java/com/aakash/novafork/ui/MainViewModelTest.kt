@@ -1,0 +1,237 @@
+package com.aakash.novafork.ui
+
+import android.app.Application
+import android.os.Bundle
+import android.os.Looper
+import androidx.lifecycle.SavedStateHandle
+import androidx.test.core.app.ApplicationProvider
+import com.aakash.novafork.FakeLibrary
+import com.aakash.novafork.FakeLibrary.DUNE
+import com.aakash.novafork.FakeLibrary.OPPENHEIMER
+import com.aakash.novafork.FakeLibrary.SEVERANCE_KEY
+import com.aakash.novafork.NovaApp
+import com.aakash.novafork.ui.model.AppUiState
+import com.aakash.novafork.ui.model.LibraryFilter
+import com.aakash.novafork.ui.model.Route
+import com.aakash.novafork.ui.model.TopDestination
+import java.util.concurrent.Executors
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+
+/** The view model over the app's own graph and a real database, for when its state changes and when it must not. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
+class MainViewModelTest {
+    private val app: Application = ApplicationProvider.getApplicationContext()
+    private val graph = NovaApp.graph(app)
+
+    @Before
+    fun fill() = runBlocking {
+        // All on the phone, whose videos nothing scans here (there is no permission): the tests change them.
+        graph.database.sourceDao().insert(FakeLibrary.sources.first { it.id == FakeLibrary.DEVICE })
+        for (meta in FakeLibrary.rows.mapNotNull { it.meta }.distinctBy { it.key }) graph.database.metadataDao().upsert(meta)
+        graph.database.videoDao().insertAll(FakeLibrary.rows.map { it.video.copy(sourceId = FakeLibrary.DEVICE) })
+        Unit
+    }
+
+    @After
+    fun close() {
+        HomeSnapshot.file(app.filesDir).delete()
+        Executors.newSingleThreadExecutor().run {
+            submit { graph.database.clearAllTables() }.get()
+            shutdown()
+        }
+    }
+
+    private fun idle() = shadowOf(Looper.getMainLooper()).idle()
+
+    private fun waitUntil(what: String, done: () -> Boolean) {
+        val end = System.nanoTime() + 15_000_000_000L
+        while (!done()) {
+            idle()
+            if (System.nanoTime() > end) throw AssertionError("Timed out waiting for $what")
+            Thread.sleep(2)
+        }
+    }
+
+    private fun pass(ms: Long) {
+        val end = System.nanoTime() + ms * 1_000_000L
+        while (System.nanoTime() < end) {
+            idle()
+            Thread.sleep(2)
+        }
+    }
+
+    private fun started(saved: SavedStateHandle = SavedStateHandle()): MainViewModel = MainViewModel(app, saved).also { vm ->
+        waitUntil("the library") { vm.state.value.libraryLoaded && vm.state.value.library.items.isNotEmpty() }
+        pass(500)
+    }
+
+    private fun MainViewModel.continueIds() = state.value.home.continueWatching.map { it.id }
+
+    @Test
+    fun aTabShowsInTheSameMomentItIsTapped() {
+        val vm = started()
+        val tabs = listOf(TopDestination.SEARCH to Route.Search, TopDestination.SETTINGS to Route.Settings, TopDestination.AUDIO to Route.Audio, TopDestination.VIDEO to Route.Home)
+        for ((tab, route) in tabs) {
+            vm.selectTab(tab)
+            // Nothing ran in between: no waiting for the rest of the state.
+            assertEquals(route, vm.state.value.route)
+            assertEquals(route != Route.Home, vm.state.value.canGoBack)
+        }
+        vm.selectTab(TopDestination.SETTINGS)
+        waitUntil("Preferences' sums") { !vm.state.value.settings.space.isEmpty && vm.state.value.settings.videoFolders.isNotEmpty() }
+        assertEquals(Route.Settings, vm.state.value.route)
+    }
+
+    @Test
+    fun aPageIsNeverShownBeforeWhatItDraws() {
+        val vm = started()
+        // How soon the page is built varies; each state seen on the way has to be whole.
+        fun opens(route: Route, whole: (AppUiState) -> Boolean) = waitUntil("$route") {
+            val seen = vm.state.value
+            if (seen.route == route) assertTrue("$route without what it draws", whole(seen))
+            seen.route == route
+        }
+        repeat(20) {
+            vm.openShow(SEVERANCE_KEY)
+            opens(Route.ShowDetails(SEVERANCE_KEY)) { it.showDetails?.key == SEVERANCE_KEY }
+            vm.back()
+            vm.openLibrary(if (it % 2 == 0) LibraryFilter.SHOWS else LibraryFilter.MOVIES)
+            opens(Route.Library) { seen -> seen.library.filter == if (it % 2 == 0) LibraryFilter.SHOWS else LibraryFilter.MOVIES }
+            vm.back()
+        }
+    }
+
+    @Test
+    fun theLastTapWinsHoweverFastTheTapsCome() {
+        val vm = started()
+        repeat(40) { n ->
+            vm.selectTab(TopDestination.entries[n % 4])
+            vm.openVideo(DUNE)
+            vm.selectTab(if (n % 2 == 0) TopDestination.SEARCH else TopDestination.VIDEO)
+            val want = if (n % 2 == 0) Route.Search else Route.Home
+            repeat(5) {
+                assertEquals(want, vm.state.value.route)
+                Thread.sleep(1)
+                idle()
+            }
+        }
+        pass(300)
+        assertEquals(Route.Home, vm.state.value.route)
+    }
+
+    @Test
+    fun aScanThatFoundNothingNewDoesNotBuildTheLibraryAgain() {
+        val vm = started()
+        val home = vm.state.value.home
+        runBlocking { graph.database.sourceDao().markScanned(FakeLibrary.DEVICE, 4_000_000_000_000L) }
+        waitUntil("the scan's time") { vm.state.value.settings.lastScanAt == 4_000_000_000_000L }
+        runBlocking { graph.library.saveTracks(DUNE, 3, 4) }
+        pass(800)
+        assertSame(home.hero, vm.state.value.home.hero)
+    }
+
+    @Test
+    fun nothingIsBuiltBehindThePlayerAndComingBackShowsWhereItWasLeft() {
+        val vm = started()
+        assertEquals(DUNE, vm.continueIds().first())
+        // The player's screen starts, then the library's stops.
+        graph.startedActivities.value = 1
+        vm.onShown(false)
+        pass(100)
+        val before = vm.state.value
+        repeat(3) { n ->
+            runBlocking { graph.library.savePlayback(OPPENHEIMER, 1_000_000L + n * 10_000, 10_800_000) }
+            pass(400)
+        }
+        assertSame(before, vm.state.value)
+
+        vm.onShown(true)
+        waitUntil("Home") { vm.continueIds().first() == OPPENHEIMER }
+        val card = vm.state.value.home.continueWatching.first()
+        assertEquals(1_020_000f / requireNotNull(card.durationMs), requireNotNull(card.progress), 1e-4f)
+        // And it follows the library again.
+        vm.setWatched(OPPENHEIMER, true)
+        waitUntil("the change") { OPPENHEIMER !in vm.continueIds() }
+        graph.startedActivities.value = 0
+    }
+
+    @Test
+    fun leavingTheAppFromThePlayerKeepsHomeForTheNextStart() {
+        val vm = started()
+        graph.startedActivities.value = 1
+        vm.onShown(false)
+        runBlocking { graph.library.savePlayback(OPPENHEIMER, 2_000_000L, 10_800_000) }
+        pass(1_500)
+        assertFalse(OPPENHEIMER in vm.continueIds())
+        graph.startedActivities.value = 0
+        waitUntil("the page kept") { HomeSnapshot.read(app.filesDir)?.continueWatching?.firstOrNull()?.id == OPPENHEIMER }
+    }
+
+    @Test
+    fun aFolderTurnedOffLeavesTheLibraryAndStaysInBrowse() {
+        val vm = started()
+        val dune = FakeLibrary.rows.first { it.video.id == DUNE }.video
+        vm.updateSettings { it.copy(hiddenFolders = dune.folder) }
+        waitUntil("the folder to go") { DUNE !in vm.continueIds() }
+        vm.openVideo(DUNE)
+        waitUntil("its page") { vm.state.value.videoDetails?.id == DUNE }
+        vm.updateSettings { it.copy(hiddenFolders = "") }
+        waitUntil("the folder to come back") { DUNE in vm.continueIds() }
+    }
+
+    @Test
+    fun openOnStartsOnThatTab() {
+        graph.settings.update { it.copy(startTab = "AUDIO") }
+        try {
+            assertEquals(Route.Audio, MainViewModel(app, SavedStateHandle()).state.value.route)
+        } finally {
+            graph.settings.update { it.copy(startTab = "VIDEO") }
+        }
+    }
+
+    @Test
+    fun thePagesAreThereAfterAndroidClosedTheApp() {
+        val handle = SavedStateHandle()
+        val vm = started(handle)
+        vm.openLibrary(LibraryFilter.SHOWS)
+        vm.openShow(SEVERANCE_KEY)
+        waitUntil("the show") { vm.state.value.route == Route.ShowDetails(SEVERANCE_KEY) }
+        val saved: Bundle = handle.savedStateProvider().saveState()
+
+        val again = MainViewModel(app, SavedStateHandle.createHandle(saved, null))
+        assertEquals("in the first frame", Route.ShowDetails(SEVERANCE_KEY), again.state.value.route)
+        assertEquals(Route.Library, again.state.value.previousRoute)
+        assertFalse("and not before it can be drawn", again.state.value.libraryLoaded)
+        waitUntil("the show again") { again.state.value.showDetails?.key == SEVERANCE_KEY }
+        again.back()
+        waitUntil("the library") { again.state.value.route == Route.Library }
+        assertEquals(LibraryFilter.SHOWS, again.state.value.library.filter)
+    }
+
+    @Test
+    fun everyPageIsSavedAndReadBackButHiddenVideos() {
+        val pages = listOf(
+            Route.Home, Route.Library, Route.Browse, Route.Settings, Route.Audio, Route.Search, Route.ContinueWatching, Route.UpNext,
+            Route.History, Route.Upcoming, Route.LibraryHealth, Route.VideoDetails(7), Route.ShowDetails("tv:95396"),
+            Route.ShowDetails("name:a:b"), Route.BrowseDir(3, ""), Route.BrowseDir(3, "Movies/A: B"), Route.Playlist(4),
+            Route.SettingsPage("LIBRARY"), Route.Person("Ms: Casey"), Route.Channels("https://x.test:8080/list.m3u?a=b"),
+        )
+        assertEquals(pages, SavedPages.decode(SavedPages.encode(pages)))
+        assertEquals(listOf(Route.Home, Route.Settings), SavedPages.decode(SavedPages.encode(listOf(Route.Home, Route.Settings, Route.HiddenVideos))))
+        assertEquals(listOf(Route.Home), SavedPages.decode(listOf("home", "from-a-newer-version", "audio")))
+        assertEquals(null, SavedPages.decode(listOf("audio")))
+        assertEquals(null, SavedPages.decode(null))
+    }
+}

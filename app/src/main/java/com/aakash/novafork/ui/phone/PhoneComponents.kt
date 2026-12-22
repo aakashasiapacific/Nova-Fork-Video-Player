@@ -114,6 +114,7 @@ import com.aakash.novafork.ui.common.WatchedBadge
 import com.aakash.novafork.ui.common.WatchedMark
 import com.aakash.novafork.ui.common.fadeLastLine
 import com.aakash.novafork.ui.common.iosScrollIndicator
+import com.aakash.novafork.ui.common.listPadding
 import com.aakash.novafork.ui.common.metaLine
 import com.aakash.novafork.ui.common.pressDim
 import com.aakash.novafork.ui.common.pressScale
@@ -865,7 +866,7 @@ internal fun PhoneLibraryGrid(
         columns = libraryColumns(dims.gridMinCell),
         modifier = modifier.fillMaxSize().pinchColumns(state).iosScrollIndicator(state),
         state = state,
-        contentPadding = PaddingValues(start = dims.gutter, end = dims.gutter, top = Spacing.sm, bottom = EndOfListGap + LocalBottomBarSpace.current),
+        contentPadding = listPadding(start = dims.gutter, end = dims.gutter, top = Spacing.sm),
         horizontalArrangement = Arrangement.spacedBy(dims.rowSpacing),
         verticalArrangement = Arrangement.spacedBy(Spacing.md),
     ) {
@@ -1013,7 +1014,7 @@ internal fun PhoneSearchPosterGrid(
         columns = GridCells.Fixed(SearchWallColumns),
         modifier = modifier.fillMaxSize().iosScrollIndicator(state),
         state = state,
-        contentPadding = PaddingValues(start = dims.gutter, end = dims.gutter, top = 0.dp, bottom = EndOfListGap + LocalBottomBarSpace.current),
+        contentPadding = listPadding(start = dims.gutter, end = dims.gutter, top = 0.dp),
         horizontalArrangement = Arrangement.spacedBy(SearchWallGap),
         verticalArrangement = Arrangement.spacedBy(SearchWallGap),
     ) {

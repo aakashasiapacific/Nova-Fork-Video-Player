@@ -3,9 +3,11 @@ package com.aakash.novafork.ui
 import android.app.Application
 import android.content.ContentResolver
 import android.net.Uri
+import android.os.Bundle
 import android.text.format.DateFormat
 import android.util.Log
 import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import com.aakash.novafork.BuildConfig
 import com.aakash.novafork.CrashReporter
@@ -30,6 +32,7 @@ import com.aakash.novafork.data.Settings
 import com.aakash.novafork.data.SmbCredentials
 import com.aakash.novafork.data.StoragePermissions
 import com.aakash.novafork.data.TmdbSearchResult
+import com.aakash.novafork.data.setAllWatched
 import com.aakash.novafork.data.backup.AutoBackup
 import com.aakash.novafork.data.backup.BackupFormatException
 import com.aakash.novafork.data.backup.BackupManager
@@ -51,6 +54,7 @@ import com.aakash.novafork.ui.common.FolderBookmarks
 import com.aakash.novafork.ui.model.AppActions
 import com.aakash.novafork.ui.model.AppUiState
 import com.aakash.novafork.ui.model.BackupUi
+import com.aakash.novafork.ui.model.BrowseUi
 import com.aakash.novafork.ui.model.VideoCardUi
 import com.aakash.novafork.ui.model.HomeUi
 import com.aakash.novafork.ui.model.UpcomingUi
@@ -80,12 +84,10 @@ import com.aakash.novafork.ui.model.SettingsUi
 import com.aakash.novafork.ui.model.ShowDetailsUi
 import com.aakash.novafork.ui.model.SmbForm
 import com.aakash.novafork.ui.model.SourceUi
-import com.aakash.novafork.ui.model.SpaceUsage
 import com.aakash.novafork.ui.model.StoredFile
 import com.aakash.novafork.ui.model.TopDestination
 import com.aakash.novafork.ui.model.UpnpServerUi
 import com.aakash.novafork.ui.model.VideoDetailsUi
-import com.aakash.novafork.ui.model.WatchStats
 import com.aakash.novafork.ui.model.spaceByFolder
 import com.aakash.novafork.ui.model.watchStats
 import com.aakash.novafork.ui.model.withRecentSearch
@@ -108,8 +110,12 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
@@ -135,7 +141,7 @@ data class QueueStart(val videoIds: List<Long>, val startIndex: Int, val shuffle
  * every [AppActions] that needs no Activity. MainActivity adds the rest (player, pickers,
  * permission prompts) on top.
  */
-class MainViewModel(app: Application) : AndroidViewModel(app), AppActions {
+class MainViewModel(app: Application, private val savedState: SavedStateHandle) : AndroidViewModel(app), AppActions {
     private val graph = NovaApp.graph(app)
     private val library = graph.library
     private val settingsStore = graph.settings
@@ -183,6 +189,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app), AppActions {
         hiddenPrefs.getStringSet(KEY_HIDDEN_VIDEOS, null).orEmpty().mapNotNull { it.toLongOrNull() }.toSet(),
     )
 
+    /** What [keepPages] saved before Android closed the app behind another one; null on a fresh start. */
+    private val savedPages: Bundle? = savedState.get<Any>(KEY_PAGES) as? Bundle
+
     private val local = MutableStateFlow(
         LocalState(
             permission = currentPermission(),
@@ -192,43 +201,91 @@ class MainViewModel(app: Application) : AndroidViewModel(app), AppActions {
             historyHidden = readHistoryHidden(),
             homeHidden = homePrefs.getStringSet(HOME_HIDDEN_KEY, null).orEmpty().toSet(),
             homePinned = homePrefs.getString(HOME_PINNED_KEY, null),
-            // Preferences › Appearance › Open On: the tab the app starts on.
-            backStack = when (settingsStore.settings.value.startTab) {
+            // The page it was on when Android closed it, else Preferences › Appearance › Open On.
+            backStack = SavedPages.decode(savedPages?.getStringArrayList(KEY_STACK)) ?: when (settingsStore.settings.value.startTab) {
                 "AUDIO" -> listOf(Route.Home, Route.Audio)
                 "SEARCH" -> listOf(Route.Home, Route.Search)
                 else -> listOf(Route.Home)
             },
+            filter = savedPages?.getString(KEY_FILTER)?.let { name -> LibraryFilter.entries.firstOrNull { it.name == name } } ?: LibraryFilter.ALL,
+            sort = savedPages?.getString(KEY_SORT)?.let { name -> LibrarySort.entries.firstOrNull { it.name == name } } ?: LibrarySort.RECENT,
+            query = savedPages?.getString(KEY_QUERY).orEmpty(),
         ),
     )
 
-    /** Every folder with videos and how many (hidden folders too), for Preferences › Hidden Folders. */
-    @Volatile
-    private var allVideoFolders: List<Pair<String, Int>> = emptyList()
+    /** When a source last finished scanning. */
+    private val lastScanAt: Flow<Long?> = library.observeSources()
+        .map { all -> all.mapNotNull { it.lastScanAt }.maxOrNull() }
+        .distinctUntilChanged()
 
-    private val libraryIndex = combine(
-        library.observeVideos(),
-        library.observeSources(),
+    /** Whether the library is on screen: from the start until MainActivity stops, and again once it is back. */
+    private val onScreen = MutableStateFlow(true)
+
+    /** MainActivity started or stopped (the player, another app or the launcher covers it). */
+    fun onShown(on: Boolean) {
+        onScreen.value = on
+    }
+
+    /**
+     * The library's videos, followed while the library is on screen. While the player is in front
+     * nothing is: it saves its position every ten seconds, and each save would build every screen
+     * again behind it. Coming back reads the videos at once. Leaving the app altogether reads them
+     * one last time, so the Home page kept for the next start is up to date.
+     */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val videosOnScreen: Flow<List<VideoWithMeta>> = combine(onScreen, graph.startedActivities) { on, started -> on to (started > 0) }
+        .distinctUntilChanged { old, new -> old.first == new.first && (new.first || old.second == new.second) }
+        .transformLatest { (on, inPlayer) ->
+            when {
+                on -> emitAll(library.observeVideos().paced())
+                inPlayer -> Unit
+                else -> {
+                    // The player's last save lands a moment after its screen is gone.
+                    delay(LEFT_SETTLE_MS)
+                    emit(library.observeVideos().first())
+                }
+            }
+        }
+        .distinctUntilChanged(::sameLibrary)
+
+    private val libraryIndex = indexOf(videosOnScreen)
+
+    private fun indexOf(videos: Flow<List<VideoWithMeta>>): Flow<LibraryIndex> = combine(
+        videos,
+        // A finished scan writes its time even when it found nothing new; that alone changes no screen.
+        library.observeSources().map { all -> all.map { it.copy(lastScanAt = null) } }.distinctUntilChanged(),
         settingsStore.settings.map { it.preferLocalArtwork to it.hiddenFolders }.distinctUntilChanged(),
         graph.database.metadataDao().observeArtworkChoices(),
         combine(hiddenVideoIds, graph.titleOverrides.titles) { hidden, titles -> hidden to titles },
     ) { videos, sources, (preferLocal, hiddenFolders), choices, (hidden, titles) ->
-        allVideoFolders = videos.groupingBy { it.video.folder }.eachCount().toList().sortedBy { it.first.lowercase() }
-        // Hidden Folders: their videos stay out of the library's screens (Browse still lists them).
+        // Hidden Folders: their videos stay out of the library's screens (Browse and playlists still list them).
         val folders = hiddenFolders.split('\n').filter { it.isNotBlank() }.toSet()
-        val shown = if (folders.isEmpty()) videos else videos.filter { it.video.folder !in folders }
-        LibraryIndex.build(withArtworkChoices(shown, choices), sources, preferLocal, hidden, titles)
+        LibraryIndex.build(withArtworkChoices(videos, choices), sources, preferLocal, hidden, titles, folders)
     }
 
-    // Only touched from the state combine below, which never runs concurrently with itself.
+    // Only touched from buildScreens below, which never runs concurrently with itself.
     private val libraryMemo = Memo<Triple<LibraryIndex, LibraryFilter, LibrarySort>, LibraryUi> { (index, filter, sort) ->
         UiMappers.library(index, filter, sort)
     }
-    /** Preferences' Storage and Watch Stats, sums over the whole library; worked out only on a settings page. */
-    private val statsMemo = Memo<Pair<LibraryIndex, MusicLibraryData>, Pair<SpaceUsage, WatchStats>> { (index, music) ->
+
+    /** Every source and playlist of Preferences › Browse. */
+    private val browseMemo = Memo<Triple<LibraryIndex, ScanState, List<PlaylistWithCount>>, BrowseUi> { (index, scan, lists) ->
+        UiMappers.browse(index, scan, lists)
+    }
+
+    /** The library Preferences' numbers were last worked out for, and those numbers ([statsOf]). */
+    private var statsFor: Pair<LibraryIndex, MusicLibraryData>? = null
+    private var stats = SettingsUi()
+
+    /**
+     * Preferences' Storage, Watch Stats, "Duplicates use …" and folders: sums over the whole
+     * library, so they are worked out only on a settings page, after the page has opened.
+     */
+    private fun statsOf(index: LibraryIndex, music: MusicLibraryData): SettingsUi {
         val names = index.sources.associate { it.id to it.name }
-        val files = index.allVideos.map { StoredFile(it.video.sourceId, it.video.folder, it.video.sizeBytes) } +
+        val files = index.countedVideos.map { StoredFile(it.video.sourceId, it.video.folder, it.video.sizeBytes) } +
             music.songs.map { StoredFile(it.sourceId, it.folder, it.sizeBytes) }
-        val records = index.allVideos.map {
+        val records = index.countedVideos.map {
             PlayRecord(
                 isMovie = it.kind == MediaKind.MOVIE,
                 isEpisode = it.kind == MediaKind.EPISODE,
@@ -241,16 +298,23 @@ class MainViewModel(app: Application) : AndroidViewModel(app), AppActions {
                 lastPlayedAt = it.video.lastPlayedAt,
             )
         }
-        spaceByFolder(files, names) to watchStats(records)
+        return SettingsUi(
+            space = spaceByFolder(files, names),
+            watch = watchStats(records),
+            duplicateBytes = UiMappers.duplicateBytes(index),
+            // Hidden folders too: this is where they are turned on again.
+            videoFolders = index.allVideos.groupingBy { it.video.folder }.eachCount().toList().sortedBy { it.first.lowercase() },
+        )
     }
-    /** Preferences' "Duplicates use …" note; worked out only on a settings page. */
-    private val duplicateBytesMemo = Memo<LibraryIndex, Long> { index -> UiMappers.duplicateBytes(index) }
     private val searchMemo = Memo<Triple<LibraryIndex, String, MusicLibraryData>, SearchUi> { (index, query, music) ->
         UiMappers.search(index, query, music)
     }
 
     /** The library as last shown, for what a long-press menu saves (an episode saves its show). */
     @Volatile private var latestIndex: LibraryIndex? = null
+
+    /** The library read afresh, for a file written just after coming back from the system's file picker. */
+    private suspend fun currentIndex(): LibraryIndex = indexOf(library.observeVideos()).flowOn(Dispatchers.Default).first()
 
     /**
      * The Watchlist and Favorites in the sort picked for the library: by title, year or rating;
@@ -346,9 +410,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app), AppActions {
             val open = openId?.let { id -> all.firstOrNull { it.id == id } }
             PlaylistsState(all = all, open = open, openVideoIds = if (open != null) playlistVideoIds(open.id) else emptyList())
         }
+        .distinctUntilChanged()
 
-    val state: StateFlow<AppUiState> = combine(
-        libraryIndex,
+    /** The newest of everything the screens are made of. */
+    private val inputs: Flow<Inputs> = combine(
+        combine(libraryIndex, lastScanAt) { index, scannedAt -> index to scannedAt },
         library.scanState,
         settingsStore.settings,
         local,
@@ -356,23 +422,114 @@ class MainViewModel(app: Application) : AndroidViewModel(app), AppActions {
         combine(playlists, musicLibrary, watchlist, videoFavorites, graph.titleExtras.changes) { lists, music, saved, starred, _ ->
             Saved(lists, music, saved, starred)
         },
-    ) { index, scan, settings, user, extra ->
-        assemble(index, scan, settings, user, extra.lists, extra.music, extra.watchlist, extra.favorites)
-    }
-        .flowOn(Dispatchers.Default)
-        // Seeded with the real settings so the first frame already has the right theme and layout,
-        // and with the last Home page, so the app opens on something at once (see HomeSnapshot).
-        .stateIn(viewModelScope, SharingStarted.Eagerly, initialState())
+    ) { (index, scannedAt), scan, settings, user, extra -> Inputs(index, scannedAt, scan, settings, user, extra) }
+
+    // Seeded with the real settings so the first frame already has the right theme and layout,
+    // and with the last Home page, so the app opens on something at once (see HomeSnapshot).
+    private val screens = MutableStateFlow(initialState())
+    val state: StateFlow<AppUiState> = screens.asStateFlow()
 
     private fun initialState(): AppUiState {
-        val settings = SettingsUi(settings = settingsStore.settings.value)
+        val user = local.value
         val cached = HomeSnapshot.read(getApplication<Application>().filesDir)
-        return if (cached != null) {
-            AppUiState(libraryLoaded = true, home = cached, settings = settings)
-        } else {
-            AppUiState(settings = settings)
+        // Any other page waits for the library (the launch screen stays up until then).
+        val ready = cached != null && when (user.backStack.last()) {
+            Route.Home, Route.Audio, Route.ContinueWatching, Route.UpNext -> true
+            else -> false
+        }
+        return AppUiState(
+            libraryLoaded = ready,
+            home = cached ?: HomeUi(),
+            search = SearchUi(query = user.query),
+            settings = SettingsUi(settings = settingsStore.settings.value),
+        ).withStack(user.backStack)
+    }
+
+    /** Has Android save the open pages with the rest of the app, for when it closes it to free memory. */
+    private fun keepPages() {
+        savedState.setSavedStateProvider(KEY_PAGES) {
+            val user = local.value
+            Bundle().apply {
+                putStringArrayList(KEY_STACK, SavedPages.encode(user.backStack))
+                putString(KEY_FILTER, user.filter.name)
+                putString(KEY_SORT, user.sort.name)
+                putString(KEY_QUERY, user.query)
+            }
+        }
+        // A channel list is read from its address, not from the library.
+        (local.value.backStack.lastOrNull { it is Route.Channels } as? Route.Channels)?.let { loadChannels(it.url) }
+    }
+
+    /** Builds [state] from [inputs], one at a time and always from the newest, for as long as the view model lives. */
+    private suspend fun buildScreens() {
+        combine(inputs, onScreen) { input, on -> input to on }
+            .conflate()
+            .collect { (input, on) ->
+                // Behind the player only a changed library is worth it; the rest is caught up on coming back.
+                if (!on && input.index === latestIndex) return@collect
+                val screen = assemble(input)
+                publish(input.user, screen)
+                val route = screen.route
+                val key = input.index to input.extra.music
+                if ((route == Route.Settings || route is Route.SettingsPage) && statsFor != key) {
+                    // The page is open by now; its sums follow.
+                    stats = statsOf(input.index, input.extra.music)
+                    statsFor = key
+                    publish(input.user, screen.copy(settings = withStats(screen.settings)))
+                }
+            }
+    }
+
+    private fun withStats(settings: SettingsUi): SettingsUi = settings.copy(
+        space = stats.space,
+        watch = stats.watch,
+        duplicateBytes = stats.duplicateBytes,
+        videoFolders = stats.videoFolders,
+    )
+
+    /**
+     * Shows [screen], built for [user], unless the user has gone to another page since: that page
+     * may be showing already ([showRoute]), and a screen built for it is on its way.
+     */
+    private fun publish(user: LocalState, screen: AppUiState) {
+        screens.update { current -> if (local.value.backStack == user.backStack) screen else current }
+    }
+
+    /** Changes the back stack and shows the page now on top at once, if what it draws is there already. */
+    private fun changeRoute(change: (LocalState) -> LocalState) {
+        local.update(change)
+        showRoute()
+    }
+
+    private fun showRoute() {
+        screens.update { current ->
+            val user = local.value
+            if (isReady(user, current)) current.withStack(user.backStack) else current
         }
     }
+
+    /**
+     * Whether the page on top of [user]'s back stack can be drawn from [current] as it is: the
+     * tabs and the pages behind Home's rows are kept up to date all the time. The others are built
+     * for their route first (a moment later), rather than flashing empty.
+     */
+    private fun isReady(user: LocalState, current: AppUiState): Boolean = when (val route = user.backStack.last()) {
+        Route.Home, Route.Audio, Route.ContinueWatching, Route.UpNext -> true
+        Route.Settings, is Route.SettingsPage, Route.Search, Route.Browse -> latestIndex != null
+        Route.Library -> latestIndex != null && current.library.filter == user.filter && current.library.sort == user.sort &&
+            // A tablet's preview beside the list.
+            (user.previewKey == null || user.previewKey == current.videoDetails?.let { "v:${it.id}" } || user.previewKey == current.showDetails?.let { "s:${it.key}" })
+        is Route.VideoDetails -> current.videoDetails?.id == route.videoId
+        is Route.ShowDetails -> current.showDetails?.key == route.showKey
+        else -> false
+    }
+
+    private fun AppUiState.withStack(stack: List<Route>): AppUiState = copy(
+        route = stack.last(),
+        canGoBack = stack.size > 1,
+        stackDepth = stack.size,
+        previousRoute = stack.getOrNull(stack.size - 2),
+    )
 
     private val queueStarts = Channel<QueueStart>(Channel.BUFFERED)
 
@@ -413,6 +570,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app), AppActions {
     private var restoreCandidate: NovaBackup? = null
 
     init {
+        keepPages()
+        viewModelScope.launch(Dispatchers.Default) { buildScreens() }
         launchSafely("Couldn't scan the library") { library.refreshAll() }
         // Weekly automatic backup: on start, if the last one is a week old, write one quietly.
         graph.appScope.launch {
@@ -428,7 +587,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app), AppActions {
         viewModelScope.launch {
             // Keep the latest Home on disk for the next start (a few seconds after it settles).
             state.map { it.home }.distinctUntilChanged().collectLatest { home ->
-                delay(HOME_SNAPSHOT_DELAY_MS)
+                // Not read yet: this is the page kept from last time.
+                if (latestIndex == null) return@collectLatest
+                // Left the app: nothing more to wait for, and it may not run much longer.
+                if (onScreen.value) delay(HOME_SNAPSHOT_DELAY_MS)
                 withContext(Dispatchers.IO) { HomeSnapshot.write(getApplication<Application>().filesDir, home) }
             }
         }
@@ -471,16 +633,25 @@ class MainViewModel(app: Application) : AndroidViewModel(app), AppActions {
         }
     }
 
-    private fun assemble(
-        index: LibraryIndex,
-        scan: ScanState,
-        settings: Settings,
-        user: LocalState,
-        lists: PlaylistsState,
-        music: MusicLibraryData,
-        saved: List<String>,
-        starred: List<String>,
-    ): AppUiState {
+    /** What [assemble] works from. */
+    private class Inputs(
+        val index: LibraryIndex,
+        val lastScanAt: Long?,
+        val scan: ScanState,
+        val settings: Settings,
+        val user: LocalState,
+        val extra: Saved,
+    )
+
+    private fun assemble(input: Inputs): AppUiState {
+        val index = input.index
+        val scan = input.scan
+        val settings = input.settings
+        val user = input.user
+        val lists = input.extra.lists
+        val music = input.extra.music
+        val saved = input.extra.watchlist
+        val starred = input.extra.favorites
         latestIndex = index
         val route = user.backStack.lastOrNull() ?: Route.Home
         val previewKey = user.previewKey
@@ -489,8 +660,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app), AppActions {
             ?: previewKey?.takeIf { it.startsWith("v:") }?.removePrefix("v:")?.toLongOrNull()
         val showKey = (route as? Route.ShowDetails)?.showKey
             ?: previewKey?.takeIf { it.startsWith("s:") }?.removePrefix("s:")
-        val browse = UiMappers.browse(index, scan, lists.all)
-        val stats = if (route == Route.Settings || route is Route.SettingsPage) statsMemo[index to music] else null
+        // How many files a scan has found so far is not shown here: only that it runs, and where.
+        val browse = browseMemo[Triple(index, ScanState(running = scan.running, sourceName = scan.sourceName), lists.all)]
         val openPlaylist = lists.open
         val baseHome = UiMappers.withHomePicks(index, index.home, user.homeHidden, user.homePinned)
         val home = if (saved.isEmpty() && starred.isEmpty()) {
@@ -507,10 +678,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app), AppActions {
         }
         return AppUiState(
             libraryLoaded = true,
-            route = route,
-            canGoBack = user.backStack.size > 1,
-            stackDepth = user.backStack.size,
-            previousRoute = user.backStack.getOrNull(user.backStack.size - 2),
             home = home.copy(
                 continueWatching = withSeenNewDots(index, route, home.continueWatching),
                 libraryCounts = LibraryCounts(
@@ -545,20 +712,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app), AppActions {
                 sources = browse.sources,
                 allFilesAccess = user.allFilesAccess,
                 canRequestAllFilesAccess = StoragePermissions.canRequestAllFilesAccess,
-                space = stats?.first ?: SpaceUsage(),
-                watch = stats?.second ?: WatchStats(),
-                duplicateBytes = if (stats != null) duplicateBytesMemo[index] else 0L,
-                videoCount = index.allVideos.size,
+                videoCount = index.countedVideos.size,
                 songCount = music.songs.size,
-                lastScanAt = index.sources.mapNotNull { it.lastScanAt }.maxOrNull(),
-                videoFolders = if (stats != null) allVideoFolders else emptyList(),
-            ),
+                lastScanAt = input.lastScanAt,
+            ).let(::withStats),
             scan = UiMappers.scan(scan),
             permission = user.permission.copy(deviceScanning = settings.scanDeviceStorage),
             dialog = user.dialog,
             message = user.message,
             crashReport = user.crashReport,
-        )
+        ).withStack(user.backStack)
     }
 
     /** A movie's page with its cached age rating; asks TMDB for it when it isn't cached. */
@@ -693,13 +856,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app), AppActions {
     }
 
     override fun navigate(route: Route) {
-        local.update { state ->
+        changeRoute { state ->
             if (state.backStack.lastOrNull() == route) state else state.copy(backStack = state.backStack + route)
         }
     }
 
     override fun back() {
-        local.update { state ->
+        changeRoute { state ->
             if (state.backStack.size > 1) state.copy(backStack = state.backStack.dropLast(1)) else state
         }
     }
@@ -713,7 +876,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app), AppActions {
         }
         // Other tabs sit on top of Home, so system back from a tab's root returns Home first.
         val stack = if (root == Route.Home) listOf(Route.Home) else listOf(Route.Home, root)
-        local.update { it.copy(backStack = stack) }
+        changeRoute { it.copy(backStack = stack) }
+    }
+
+    /** The filter with the page: opened one after the other, the library showed its last filter for a moment. */
+    override fun openLibrary(filter: LibraryFilter) = changeRoute { state ->
+        state.copy(filter = filter, backStack = if (state.backStack.last() == Route.Library) state.backStack else state.backStack + Route.Library)
     }
 
     override fun preview(item: LibraryItemUi) {
@@ -808,8 +976,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app), AppActions {
 
     /** Opens an IPTV list's page and reads its channels. */
     fun openChannelList(url: String) {
-        local.update { it.copy(channels = ChannelsUi(url)) }
+        loadChannels(url)
         navigate(Route.Channels(url))
+    }
+
+    private fun loadChannels(url: String) {
+        local.update { it.copy(channels = ChannelsUi(url)) }
         viewModelScope.launch {
             val result = try {
                 val list = withContext(Dispatchers.IO) { com.aakash.novafork.data.IptvPlaylist.load(url) }
@@ -990,6 +1162,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app), AppActions {
 
     override fun setWatched(videoId: Long, watched: Boolean) {
         launchSafely("Couldn't update the video") { library.setWatched(videoId, watched) }
+    }
+
+    override fun setWatched(videoIds: List<Long>, watched: Boolean) {
+        launchSafely("Couldn't update the videos") { library.setAllWatched(graph.database, videoIds, watched) }
     }
 
     /** Called by MainActivity once the picked folder's permission is persisted. */
@@ -1891,10 +2067,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app), AppActions {
      */
     /** Preferences › Library › Export Library: every title as a CSV row (the files are untouched). */
     fun writeLibraryCsv(uri: Uri) {
-        val index = latestIndex ?: return
         val resolver = getApplication<Application>().contentResolver
         launchSafely("Couldn't save the library list") {
-            val rows = index.allVideos.sortedWith(compareBy({ it.kind.name }, { (it.showTitle ?: it.title).lowercase() }, { it.video.season ?: 0 }, { it.video.episode ?: 0 }))
+            val index = currentIndex()
+            val rows = index.countedVideos.sortedWith(compareBy({ it.kind.name }, { (it.showTitle ?: it.title).lowercase() }, { it.video.season ?: 0 }, { it.video.episode ?: 0 }))
             val text = buildString {
                 appendLine("Kind,Title,Year,Show,Season,Episode,Length (min),Watched,Source,File")
                 for (item in rows) {
@@ -1923,10 +2099,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app), AppActions {
     }
 
     fun writeHistoryCsv(uri: Uri) {
-        val index = latestIndex ?: return
         val resolver = getApplication<Application>().contentResolver
         launchSafely("Couldn't save the history") {
-            val rows = index.allVideos
+            val index = currentIndex()
+            val rows = index.countedVideos
                 .filter { it.video.lastPlayedAt != null || it.video.playCount > 0 }
                 .sortedByDescending { it.video.lastPlayedAt ?: 0L }
             val text = buildString {
@@ -2162,10 +2338,19 @@ class MainViewModel(app: Application) : AndroidViewModel(app), AppActions {
         /** Lyrics search: the first read waits for start-up, later ones for a burst of changes. */
         const val LYRICS_FIRST_INDEX_MS = 4_000L
         const val HOME_SNAPSHOT_DELAY_MS = 3_000L
+
+        /** After the app was left, how long until the library is read one last time. */
+        const val LEFT_SETTLE_MS = 1_000L
         const val MUSIC_LOAD_DELAY_MS = 2_000L
         const val SEEN_DOTS_PREFS = "seen_new_dots"
         const val SEEN_DOTS_KEY = "ids"
         const val LYRICS_REINDEX_MS = 1_000L
+
+        const val KEY_PAGES = "nova_pages"
+        const val KEY_STACK = "stack"
+        const val KEY_FILTER = "filter"
+        const val KEY_SORT = "sort"
+        const val KEY_QUERY = "query"
 
         const val KEY_RECENT_SEARCHES = "recent"
         const val KEY_HIDDEN_VIDEOS = "videos"

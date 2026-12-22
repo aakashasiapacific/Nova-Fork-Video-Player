@@ -134,6 +134,7 @@ import com.aakash.novafork.ui.audio.miniContentAlpha
 import com.aakash.novafork.ui.audio.rememberCoverAccent
 import com.aakash.novafork.ui.audio.rememberMusicPosition
 import com.aakash.novafork.ui.audio.rememberMusicShell
+import com.aakash.novafork.ui.common.LocalPageSettled
 import com.aakash.novafork.ui.common.Motion
 import com.aakash.novafork.ui.common.EndOfListGap
 import com.aakash.novafork.ui.common.Hairline
@@ -405,7 +406,13 @@ fun PhoneApp(state: AppUiState, actions: AppActions, modifier: Modifier = Modifi
                                 // when pulled down from its top, shrinking back toward its poster.
                                 val pull = remember { mutableFloatStateOf(0f) }
                                 val readPull = remember { { pull.floatValue } }
-                                CompositionLocalProvider(LocalPagePull provides readPull) {
+                                val settled = remember(route) {
+                                    {
+                                        backSwipe.from == null && latestState.route == route &&
+                                            routeState.currentState == route && routeState.targetState == route
+                                    }
+                                }
+                                CompositionLocalProvider(LocalPagePull provides readPull, LocalPageSettled provides settled) {
                                     Box(
                                         Modifier
                                             .fillMaxSize()

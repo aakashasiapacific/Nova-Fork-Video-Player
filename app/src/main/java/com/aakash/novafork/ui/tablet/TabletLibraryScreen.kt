@@ -90,7 +90,9 @@ internal fun TabletLibraryScreen(
     val dims = LocalNovaDimens.current
     val library = state.library
     // All videos sorted by Recently added: every video newest first, one gapless grid.
-    val items = if (library.timeline.isNotEmpty()) library.timeline.map { LibraryItemUi.Video(it) } else library.items
+    val items = remember(library.timeline, library.items) {
+        if (library.timeline.isNotEmpty()) library.timeline.map { LibraryItemUi.Video(it) } else library.items
+    }
     val previewKey = state.previewKey
     val listDetail = layout.isExpanded
     // Select Videos: tick several, then act on them all; another filter starts over.

@@ -108,7 +108,7 @@ class DeviceScannerTest {
         val library = UiMappers.library(index, LibraryFilter.VIDEOS, LibrarySort.RECENT)
         assertEquals(4, library.items.size)
         assertTrue(library.items.all { it is LibraryItemUi.Video })
-        assertEquals(4, index.home.videos.size)
+        assertEquals(4, index.otherVideos.size)
         // The movie waits for TMDB with a placeholder poster; it is listed all the same.
         val movie = index.videos.single { it.video.fileName == "Inception (2010).mkv" }
         assertEquals(VideoKind.MOVIE, movie.video.kind)

@@ -47,6 +47,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -79,7 +80,8 @@ import com.aakash.novafork.ui.common.Hairline
 import com.aakash.novafork.ui.common.IosColors
 import com.aakash.novafork.ui.common.IosIconButton
 import com.aakash.novafork.ui.common.IosTextButton
-import com.aakash.novafork.ui.common.LocalBottomBarSpace
+import com.aakash.novafork.ui.common.LocalKeyboardSpace
+import com.aakash.novafork.ui.common.LocalPageSettled
 import com.aakash.novafork.ui.common.LocalSearchQuery
 import com.aakash.novafork.ui.common.NovaChip
 import com.aakash.novafork.ui.common.NovaIcon
@@ -88,6 +90,7 @@ import com.aakash.novafork.ui.common.PosterArt
 import com.aakash.novafork.ui.common.SwipeToDelete
 import com.aakash.novafork.ui.common.collapsingHeader
 import com.aakash.novafork.ui.common.largeTitle
+import com.aakash.novafork.ui.common.listPadding
 import com.aakash.novafork.ui.common.musicSearchResults
 import com.aakash.novafork.ui.common.rememberCollapsingTitle
 import com.aakash.novafork.ui.common.searchHighlighted
@@ -102,6 +105,7 @@ import com.aakash.novafork.ui.model.TopDestination
 import com.aakash.novafork.ui.theme.NovaColors
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import kotlinx.coroutines.flow.first
 
 @Composable
 fun PhoneSearchScreen(
@@ -131,7 +135,9 @@ fun PhoneSearchScreen(
             .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             .putExtra(RecognizerIntent.EXTRA_PROMPT, "Search")
     }
-    val voice: (() -> Unit)? = if (speechIntent.resolveActivity(context.packageManager) != null) {
+    // Asked of the system once a visit: it is a call to another process.
+    val hasSpeech = remember(context) { speechIntent.resolveActivity(context.packageManager) != null }
+    val voice: (() -> Unit)? = if (hasSpeech) {
         { speech.launch(speechIntent) }
     } else {
         null
@@ -159,16 +165,19 @@ fun PhoneSearchScreen(
         fieldTuck.offset = 0f
         focusRequester.requestFocus()
     }
+    val settled = LocalPageSettled.current
     LaunchedEffect(focusRequester) {
+        // Only once the page has arrived: a half swipe toward Search that springs back leaves the
+        // keyboard alone, and the page is in place before it slides up.
+        snapshotFlow { settled() }.first { it }
         // Coming back to existing results should not pop the keyboard over them.
         if (field.text.isEmpty()) focusRequester.requestFocus()
     }
 
     // Apple TV's search (owner): a big title with the field right under it, then the results.
     // They end above the tab bar, or above the keyboard while typing.
-    val barSpace = LocalBottomBarSpace.current
-    val imeBottom = WindowInsets.ime.asPaddingValues().calculateBottomPadding()
-    val listSpace = maxOf(imeBottom, barSpace)
+    val ime = WindowInsets.ime.asPaddingValues()
+    val keyboardSpace = remember(ime) { { ime.calculateBottomPadding() } }
     // Scrolling the results puts the keyboard away, so more of them show (iOS).
     val currentKeyboard by rememberUpdatedState(keyboard)
     val hideOnScroll = remember {
@@ -241,7 +250,7 @@ fun PhoneSearchScreen(
             val shown = remember(search.results, filter) { search.results.filter(filter::accepts) }
             val showMusic = filter == SearchFilter.ALL || filter == SearchFilter.SONGS
             // Results show what was typed in bold.
-            CompositionLocalProvider(LocalBottomBarSpace provides listSpace, LocalSearchQuery provides field.text) {
+            CompositionLocalProvider(LocalKeyboardSpace provides keyboardSpace, LocalSearchQuery provides field.text) {
                 when {
                     field.text.isBlank() && (search.recent.isNotEmpty() || search.browse.isNotEmpty()) -> {
                         val pick: (String) -> Unit = { picked ->
@@ -275,7 +284,6 @@ fun PhoneSearchScreen(
                                         recent = search.recent,
                                         onPick = pick,
                                         onClear = actions::clearRecentSearches,
-                                        bottomSpace = listSpace,
                                         onForget = actions::forgetSearch,
                                     )
                                 }
@@ -287,14 +295,14 @@ fun PhoneSearchScreen(
                     }
                     field.text.isBlank() -> Column(Modifier.fillMaxSize()) {
                         BrowseTiles(actions, Modifier.padding(start = dims.gutter, end = dims.gutter, top = 4.dp, bottom = 8.dp))
-                        CenteredScrollable(Modifier.weight(1f).padding(bottom = listSpace)) {
+                        CenteredScrollable(Modifier.weight(1f).padding(aboveKeyboard())) {
                             PhoneEmptyLine("Search movies, shows, videos and music")
                         }
                     }
-                    search.isEmpty && query.isNotEmpty() -> CenteredScrollable(Modifier.padding(bottom = listSpace)) {
+                    search.isEmpty && query.isNotEmpty() -> CenteredScrollable(Modifier.padding(aboveKeyboard())) {
                         PhoneEmptyLine("No results for “$query”")
                     }
-                    shown.isEmpty() && !(showMusic && search.hasMusic) -> CenteredScrollable(Modifier.padding(bottom = listSpace)) {
+                    shown.isEmpty() && !(showMusic && search.hasMusic) -> CenteredScrollable(Modifier.padding(aboveKeyboard())) {
                         PhoneEmptyLine("No ${filter.label.lowercase()} match “$query”")
                     }
                     else -> {
@@ -324,18 +332,19 @@ fun PhoneSearchScreen(
         }
         CollapsedTitleBar(state = searchTitle.state, title = "Search")
         // Putting the keyboard away (its arrow, or back) ends typing, so the cursor goes too.
-        val keyboardUp = imeBottom > 0.dp
-        var keyboardWasUp by remember { mutableStateOf(false) }
-        LaunchedEffect(keyboardUp) {
-            if (keyboardUp) {
-                keyboardWasUp = true
-            } else if (keyboardWasUp) {
-                keyboardWasUp = false
-                focusManager.clearFocus()
+        LaunchedEffect(keyboardSpace) {
+            var wasUp = false
+            snapshotFlow { keyboardSpace() > 0.dp }.collect { up ->
+                if (wasUp && !up) focusManager.clearFocus()
+                wasUp = up
             }
         }
     }
 }
+
+/** Room at the foot for the bars, or the keyboard while typing. */
+@Composable
+private fun aboveKeyboard(): PaddingValues = listPadding(start = 0.dp, end = 0.dp, top = 0.dp, gap = 0.dp)
 
 /**
  * The search field's place shrinks by how far [tuck] has collapsed, the field sliding up under the
@@ -545,13 +554,18 @@ internal fun RecentSearches(
     recent: List<String>,
     onPick: (String) -> Unit,
     onClear: () -> Unit,
-    bottomSpace: Dp,
+    /** Room at the foot of the list; null: clear of the bars and the keyboard. */
+    bottomSpace: Dp? = null,
     onForget: (String) -> Unit = {},
 ) {
     val dims = LocalNovaDimens.current
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = dims.gutter, end = dims.gutter, top = 8.dp, bottom = bottomSpace),
+        contentPadding = if (bottomSpace == null) {
+            listPadding(start = dims.gutter, end = dims.gutter, top = 8.dp, gap = 0.dp)
+        } else {
+            PaddingValues(start = dims.gutter, end = dims.gutter, top = 8.dp, bottom = bottomSpace)
+        },
     ) {
         item(key = "recent") { RecentSearchesBlock(recent, onPick, onClear, onForget) }
     }

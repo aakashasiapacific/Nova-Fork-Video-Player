@@ -19,24 +19,21 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import android.content.Context
-import androidx.compose.ui.layout.onSizeChanged
-import coil.annotation.ExperimentalCoilApi
 import coil.compose.AsyncImage
-import coil.imageLoader
 import coil.request.ImageRequest
+import coil.transform.Transformation
 import coil.transition.TransitionTarget
 import coil.transition.Transition
 import coil.transition.CrossfadeTransition
@@ -63,8 +60,10 @@ fun ArtImage(
     alignment: Alignment = Alignment.Center,
     /** Grab [frameSource]'s frame at this time instead of 10% in. */
     frameAtMs: Long? = null,
-    /** TMDB posters: load the smallest poster size that still fills the card (smoother grids). */
+    /** TMDB posters: load the smallest poster size that still fills the card (see [RightSizePosters]). */
     rightSizePosters: Boolean = false,
+    /** Changes the picture as it is loaded (a blur); kept with it in memory. */
+    transformation: Transformation? = null,
     placeholder: @Composable () -> Unit,
 ) {
     val context = LocalContext.current
@@ -76,29 +75,27 @@ fun ArtImage(
     var systemFailed by remember(current) { mutableStateOf(false) }
     val useSystem = current != null && current == frameSource && frameAtMs == null && !systemFailed &&
         SystemThumbnail.supports(current)
-    var widthPx by remember { mutableIntStateOf(0) }
-    Box(if (rightSizePosters) modifier.onSizeChanged { widthPx = it.width } else modifier) {
+    Box(modifier) {
         // While a picture is on its way: a plain dark tile (Apple TV), not the titled stand-in,
         // which only shows once there is no picture to come.
         if (current == null) placeholder() else Box(Modifier.fillMaxSize().background(LoadingTile))
         // The light sweep only for a picture that is slow to come; one from the cache never flashes it.
         if (loading) Box(Modifier.fillMaxSize().shimmer(delayMs = SHIMMER_DELAY_MS))
-        // A resizable poster waits one layout pass for its width (grids measure ahead while scrolling).
-        val sized = when {
-            current == null -> null
-            !rightSizePosters || current == frameSource -> current
-            widthPx == 0 -> null
-            else -> remember(current, rightSizedPoster(current, widthPx)) { cachedOrSized(context, current, widthPx) }
-        }
-        if (sized != null) {
-            val model = remember(sized, useSystem) {
+        if (current != null) {
+            val model = remember(current, useSystem, transformation) {
                 ImageRequest.Builder(context)
-                    .data(if (useSystem) SystemThumbnail(sized) else sized)
+                    .data(if (useSystem) SystemThumbnail(current) else current)
                     // Fades in only when it came over the network: from the cache it is simply there.
                     .transitionFactory(NetworkCrossfade)
                     .apply {
+                        if (rightSizePosters) rightSized()
+                        if (transformation != null) transformations(transformation)
                         if (current == frameSource && !useSystem) {
                             if (frameAtMs != null) videoFrameMillis(frameAtMs) else videoFramePercent(0.1)
+                            val frame = "$current@${frameAtMs ?: "10%"}"
+                            savedFrame(frame)
+                            // The same picture in memory whether it came from the video or was kept from before.
+                            if (transformation == null) memoryCacheKey("frame:$frame")
                         }
                     }
                     .build()
@@ -136,11 +133,15 @@ fun PosterArt(
         // No poster exists (a download, a camera clip): the whole landscape frame sits in the middle of
         // the tile over a soft blur of itself, so no text or face is cut off by a tall crop.
         Box(modifier.clipToBounds()) {
+            val density = LocalDensity.current
+            val blur = remember(density) { SoftBlur(with(density) { FrameBlur.toPx() } * RADIUS_TO_SIGMA + 0.5f) }
             ArtImage(
                 candidates = candidates,
                 contentDescription = null,
-                modifier = Modifier.fillMaxSize().blur(FrameBlur).alpha(FrameBlurAlpha),
+                modifier = Modifier.fillMaxSize().alpha(FrameBlurAlpha),
+                contentScale = ContentScale.FillBounds,
                 frameSource = artwork.frameSource,
+                transformation = blur,
             ) {}
             ArtImage(
                 candidates = candidates,
@@ -168,6 +169,9 @@ fun PosterArt(
 private val FrameBlur = 28.dp
 private const val FrameBlurAlpha = 0.55f
 
+/** How Android turns a blur's radius into a Gaussian's sigma. */
+private const val RADIUS_TO_SIGMA = 0.57735f
+
 /** TMDB poster widths, smallest first (all are real TMDB poster sizes). */
 private val POSTER_WIDTHS = intArrayOf(185, 342, 500)
 private const val TMDB_POSTER_MARKER = "/t/p/w500/"
@@ -181,19 +185,6 @@ internal fun rightSizedPoster(url: String, widthPx: Int): String {
     if (at < 0 || widthPx <= 0) return url
     val width = POSTER_WIDTHS.firstOrNull { it >= widthPx } ?: return url
     return url.replaceRange(at, at + TMDB_POSTER_MARKER.length, "/t/p/w$width/")
-}
-
-/** The right-sized poster, unless the full one is already on disk (so offline art never goes missing). */
-@OptIn(ExperimentalCoilApi::class)
-private fun cachedOrSized(context: Context, url: String, widthPx: Int): String {
-    val sized = rightSizedPoster(url, widthPx)
-    if (sized == url) return url
-    val cached = try {
-        context.imageLoader.diskCache?.openSnapshot(url)?.use { true } ?: false
-    } catch (e: Exception) {
-        false
-    }
-    return if (cached) url else sized
 }
 
 /** 16:9 art for episode/continue-watching cards: still, backdrop, a frame of the video, placeholder. */

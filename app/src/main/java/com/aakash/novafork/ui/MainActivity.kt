@@ -424,9 +424,15 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
+        viewModel.onShown(true)
         // Every return to the app looks for new videos again, silently, as at launch.
         if (started) viewModel.onAppReturned()
         started = true
+    }
+
+    override fun onStop() {
+        super.onStop()
+        viewModel.onShown(false)
     }
 
     override fun onResume() {
