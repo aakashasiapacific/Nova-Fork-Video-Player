@@ -61,7 +61,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -132,7 +131,8 @@ import com.aakash.novafork.ui.model.ScanUi
 import com.aakash.novafork.ui.model.ShowCardUi
 import com.aakash.novafork.ui.model.VideoCardUi
 import com.aakash.novafork.ui.theme.NovaColors
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** Scrolled less than this, the hero counts as on screen. */
 private const val HERO_VISIBLE_SCROLL_PX = 600
@@ -214,14 +214,20 @@ private fun HomeFeed(home: HomeUi, scan: ScanUi, permission: PermissionUi, actio
     val keyboard = WindowInsets.isImeVisible
     val canRest = rest != null && previewEnabled && hasHero && atTop && resumed && !rest.blocked &&
         !clipWithSound && !keyboard && (sheets?.open ?: 0) == 0
-    var touches by remember { mutableIntStateOf(0) }
-    LaunchedEffect(canRest, touches) {
+    // Touches are counted here rather than in state: every finger movement would rebuild Home.
+    val touches = remember { Channel<Unit>(Channel.CONFLATED) }
+    LaunchedEffect(canRest) {
         if (!canRest) {
             rest?.resting = false
             return@LaunchedEffect
         }
-        delay(REST_AFTER_MS)
-        rest?.resting = true
+        while (true) {
+            // Each touch starts the wait again; after a rest, the first one does.
+            if (withTimeoutOrNull(REST_AFTER_MS) { touches.receive() } == null) {
+                rest?.resting = true
+                touches.receive()
+            }
+        }
     }
     DisposableEffect(rest) { onDispose { rest?.resting = false } }
     val resting = rest?.resting == true
@@ -234,7 +240,7 @@ private fun HomeFeed(home: HomeUi, scan: ScanUi, permission: PermissionUi, actio
                 awaitPointerEventScope {
                     while (true) {
                         awaitPointerEvent(PointerEventPass.Initial)
-                        touches++
+                        touches.trySend(Unit)
                         rest?.resting = false
                     }
                 }
