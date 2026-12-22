@@ -1,13 +1,10 @@
 package com.aakash.novafork.download
 
 import com.aakash.novafork.sources.RemoteRead
+import com.aakash.novafork.sources.abortable
 import java.io.IOException
 import java.io.OutputStream
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.awaitCancellation
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.launch
 import kotlin.coroutines.coroutineContext
 
 /** The unfinished copy on the phone. */
@@ -60,44 +57,25 @@ internal class ResumableCopy(
         checkRoom: (Long) -> Unit,
         onStart: suspend (Known) -> Unit,
         onProgress: suspend (Long, Long) -> Unit,
-    ) = coroutineScope {
-        // A read waits for the network, not for a cancel: cut it off then.
-        val watch = launch(Dispatchers.IO) {
-            try {
-                awaitCancellation()
-            } finally {
-                read.abort()
+    ) = read.abortable {
+        val total = read.total.coerceAtLeast(0L)
+        if (total > 0) checkRoom(total - read.start)
+        onStart(Known(total, read.validator))
+        var copied = read.start
+        writing { file.append(copied) }.use { out ->
+            val buffer = ByteArray(BUFFER_BYTES)
+            while (true) {
+                coroutineContext.ensureActive()
+                val count = read.stream.read(buffer)
+                if (count < 0) break
+                writing { out.write(buffer, 0, count) }
+                copied += count
+                onProgress(copied, total)
             }
         }
-        try {
-            val total = read.total.coerceAtLeast(0L)
-            if (total > 0) checkRoom(total - read.start)
-            onStart(Known(total, read.validator))
-            var copied = read.start
-            writing { file.append(copied) }.use { out ->
-                val buffer = ByteArray(BUFFER_BYTES)
-                while (true) {
-                    coroutineContext.ensureActive()
-                    val count = try {
-                        read.stream.read(buffer)
-                    } catch (e: IOException) {
-                        // Cancelled, rather than broken.
-                        coroutineContext.ensureActive()
-                        throw e
-                    }
-                    if (count < 0) break
-                    writing { out.write(buffer, 0, count) }
-                    copied += count
-                    onProgress(copied, total)
-                }
-            }
-            coroutineContext.ensureActive()
-            // A connection that broke can look like the end.
-            if (total > 0 && copied < total) throw IOException("The connection was lost")
-        } finally {
-            read.close()
-            watch.cancel()
-        }
+        coroutineContext.ensureActive()
+        // A connection that broke can look like the end.
+        if (total > 0 && copied < total) throw IOException("The connection was lost")
     }
 
     private inline fun <T> writing(block: () -> T): T = try {

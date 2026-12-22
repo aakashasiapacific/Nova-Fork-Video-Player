@@ -10,12 +10,17 @@ import java.io.IOException
 import java.io.InputStream
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.Call
 import okhttp3.Credentials
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import kotlin.coroutines.coroutineContext
 
 /**
  * Part of a network video, being read. [start] is the byte the [stream] really begins at: 0 when
@@ -41,6 +46,29 @@ internal class RemoteRead(
         } catch (e: IOException) {
             // Being dropped anyway.
         }
+    }
+}
+
+/**
+ * Reads with [block] and closes. A read waits for the network, not for a cancel: it is cut off then.
+ */
+internal suspend fun <T> RemoteRead.abortable(block: suspend (RemoteRead) -> T): T = coroutineScope {
+    val watch = launch(Dispatchers.IO) {
+        try {
+            awaitCancellation()
+        } finally {
+            abort()
+        }
+    }
+    try {
+        block(this@abortable)
+    } catch (e: IOException) {
+        // Cancelled, rather than broken.
+        coroutineContext.ensureActive()
+        throw e
+    } finally {
+        close()
+        watch.cancel()
     }
 }
 

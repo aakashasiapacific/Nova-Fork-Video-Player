@@ -11,6 +11,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
@@ -26,6 +27,7 @@ import com.aakash.novafork.ui.model.AppUiState
 import com.aakash.novafork.ui.settings.DownloadRows
 import com.aakash.novafork.ui.settings.DownloadedVideo
 import com.aakash.novafork.ui.settings.SettingsCard
+import com.aakash.novafork.ui.settings.SourceSpeedTest
 import com.aakash.novafork.ui.theme.NovaTheme
 import com.github.takahirom.roborazzi.captureScreenRoboImage
 import java.io.File
@@ -70,6 +72,10 @@ class NetworkPicksScreensTest {
                 compose.waitForIdle()
                 Thread.sleep(30)
             }
+        }
+        repeat(6) {
+            compose.mainClock.advanceTimeBy(300)
+            compose.waitForIdle()
         }
         captureScreenRoboImage(File("build/screens/net_$name.png").path)
     }
@@ -129,5 +135,35 @@ class NetworkPicksScreensTest {
                 onRemove = {},
             )
         }
+    }
+
+    @Test
+    fun speedTest() = piece("speed_test") {
+        val graph = NovaApp.graph(ApplicationProvider.getApplicationContext())
+        val scope = androidx.compose.runtime.rememberCoroutineScope()
+        androidx.compose.foundation.layout.Column {
+            SettingsCard {
+                for ((name, test) in listOf(
+                    "Living Room NAS" to SourceSpeedTest(graph, 1, scope).apply { mbps = 84.0 },
+                    "Jellyfin" to SourceSpeedTest(graph, 2, scope).apply { mbps = 41.0; running = true },
+                    "Old NAS" to SourceSpeedTest(graph, 3, scope).apply { error = "old-nas didn't answer" },
+                )) {
+                    com.aakash.novafork.ui.settings.RowSurface(RoundedCornerShape(20.dp)) {
+                        com.aakash.novafork.ui.settings.RowIcon(R.drawable.ic_lan)
+                        com.aakash.novafork.ui.settings.RowTitle(name)
+                    }
+                    com.aakash.novafork.ui.settings.SpeedTestLine(test)
+                    com.aakash.novafork.ui.settings.RowSeparator()
+                }
+            }
+        }
+    }
+
+    @Test
+    fun sourceMenu() {
+        page("sources_page", FakeScreens.settingsSection("LIBRARY"))
+        compose.onNodeWithContentDescription("Options for NAS · Media").performClick()
+        after("source_menu")
+        compose.onNodeWithText("Speed Test").assertExists()
     }
 }

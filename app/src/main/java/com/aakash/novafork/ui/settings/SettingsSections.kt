@@ -258,6 +258,22 @@ private fun AllFilesAccessRow(shape: Shape, granted: Boolean, canRequest: Boolea
 /** A source in one line: its name, then how many videos (or that it scans, or what went wrong). */
 @Composable
 private fun SourceRow(shape: Shape, source: SourceUi, onEdit: (() -> Unit)?, onRemove: () -> Unit, onScan: (() -> Unit)? = null) {
+    val speedTest = rememberSourceSpeedTest(source)
+    Column {
+        SourceRowLine(shape, source, onEdit, onRemove, onScan, speedTest)
+        speedTest?.let { SpeedTestLine(it) }
+    }
+}
+
+@Composable
+private fun SourceRowLine(
+    shape: Shape,
+    source: SourceUi,
+    onEdit: (() -> Unit)?,
+    onRemove: () -> Unit,
+    onScan: (() -> Unit)?,
+    speedTest: SourceSpeedTest?,
+) {
     RowSurface(shape = shape, onClick = onEdit) {
         RowIcon(sourceTypeIcon(source.type))
         RowTitle(source.name, Modifier.weight(1f))
@@ -307,6 +323,16 @@ private fun SourceRow(shape: Shape, source: SourceUi, onEdit: (() -> Unit)?, onR
                         onClick = {
                             menuOpen = false
                             onScan()
+                        },
+                    )
+                }
+                if (speedTest != null && !speedTest.running) {
+                    NovaMenuItem(
+                        text = { Text("Speed Test") },
+                        leadingIcon = { NovaIcon(R.drawable.ic_speed, contentDescription = null) },
+                        onClick = {
+                            menuOpen = false
+                            speedTest.start()
                         },
                     )
                 }
