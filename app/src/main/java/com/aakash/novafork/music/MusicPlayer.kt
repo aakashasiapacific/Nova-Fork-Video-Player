@@ -302,7 +302,15 @@ class MusicPlayer(
     }
 
     fun play() {
-        if (!hasContent || _state.value.nowPlaying == null) return
+        if (!hasContent) return
+        if (loading) {
+            // Paused while the song was loading, and now played after all: it starts once loaded.
+            holdNextStart = false
+            _state.update { it.copy(playRequested = true) }
+            MusicService.start(appContext)
+            return
+        }
+        if (_state.value.nowPlaying == null) return
         _state.update { it.copy(playRequested = true, restored = false) }
         // The service may have stopped while paused (Android ends idle ones); this brings back
         // its notification and media session.
@@ -321,6 +329,8 @@ class MusicPlayer(
 
     fun pause() {
         pausedByFocusLoss = false
+        // A song that failed is no longer skipped, and one still loading waits (see startCurrent).
+        skipJob?.cancel()
         _state.update { it.copy(playRequested = false) }
         silence()
         saveResume()
@@ -338,8 +348,12 @@ class MusicPlayer(
     }
 
     fun togglePlay() {
-        if (_state.value.isPlaying) pause() else play()
+        val state = _state.value
+        if (state.isPlaying || (loading && state.playRequested)) pause() else play()
     }
+
+    /** The current song is being opened; nothing of it plays yet. */
+    private val loading: Boolean get() = loadJob?.isActive == true
 
     private var sleepJob: Job? = null
 
@@ -528,6 +542,9 @@ class MusicPlayer(
         ended = false
         durationSaved = false
         autoplayJob = null
+        // A new song always starts playing (next/previous while paused too), unless it is paused
+        // while it loads.
+        _state.update { it.copy(playRequested = true) }
         loadJob = scope.launch {
             val song = try {
                 music.song(songId)
@@ -551,8 +568,6 @@ class MusicPlayer(
                 it.copy(
                     nowPlaying = nowPlaying(song),
                     isPlaying = false,
-                    // A new song always starts playing (next/previous while paused too).
-                    playRequested = true,
                     isBuffering = true,
                     restored = false,
                     positionMs = pendingSeekMs,
@@ -595,9 +610,9 @@ class MusicPlayer(
             descriptor.closeQuietly()
             descriptor = opened.descriptor
             pausedByFocusLoss = false
-            if (holdNextStart) {
+            if (holdNextStart || !_state.value.playRequested) {
                 holdNextStart = false
-                _state.update { it.copy(playRequested = false) }
+                _state.update { it.copy(playRequested = false, isBuffering = false) }
             } else {
                 audio.requestFocus()
                 audio.registerNoisyReceiver()
@@ -644,6 +659,8 @@ class MusicPlayer(
         when (event.type) {
             MediaPlayer.Event.Playing -> {
                 _state.update { it.copy(isPlaying = true, isBuffering = false, error = null) }
+                // Paused after it was asked to play but before it did.
+                if (!_state.value.playRequested) silence()
                 // A restored song picks up where it was left.
                 if (pendingSeekMs > 0L) {
                     mediaPlayer?.setTime(pendingSeekMs)
@@ -830,7 +847,8 @@ class MusicPlayer(
             ).withQueue()
         }
         val next = queue.nextPosition(wrap = _state.value.repeat == RepeatMode.ALL)
-        if (next == null) {
+        // Paused while it loaded: it says why, and nothing starts by itself.
+        if (next == null || !_state.value.playRequested) {
             _state.update { it.copy(playRequested = false) }
             return
         }
