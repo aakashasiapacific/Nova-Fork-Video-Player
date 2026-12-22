@@ -120,7 +120,7 @@ internal class MetadataEnricher(
         if (!tmdb.isEnabled) return
         val pass = Pass(generation.get())
         val orphanKeys = videoDao.orphanMetadataKeys()
-        // Rows from before schema version 5 get their textless poster and credits once.
+        // Rows from before a schema version that added details get those once.
         val detailKeys = metadataDao.keysWithoutDetails() - orphanKeys.toSet()
         val candidates = videoDao.needingMatch(retryBefore = pass.now - MATCH_RETRY_AFTER_MS)
         if (orphanKeys.isEmpty() && detailKeys.isEmpty() && candidates.isEmpty()) return
@@ -215,7 +215,7 @@ internal class MetadataEnricher(
         suspend fun refreshDetails(key: String) {
             ensureCurrent()
             val tmdbId = LibraryKeys.tmdbId(key) ?: return
-            tmdbStep(onNotFound = { metadataDao.markDetailsChecked(key) }) {
+            tmdbStep(onNotFound = { metadataDao.markDetailsChecked(key, now) }) {
                 val row = if (key.startsWith("movie:")) tmdb.movie(tmdbId).toMetadata(now) else tmdb.tv(tmdbId).toMetadata(now)
                 ensureCurrent()
                 metadataDao.upsert(row)

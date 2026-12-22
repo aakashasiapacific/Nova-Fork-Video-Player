@@ -479,13 +479,13 @@ interface MetadataDao {
     @Query("DELETE FROM metadata WHERE `key` NOT IN (SELECT metadataKey FROM videos WHERE metadataKey IS NOT NULL)")
     suspend fun deleteUnreferenced()
 
-    /** TMDB rows saved before version 6, without textless poster, credits and logo yet. */
-    @Query("SELECT `key` FROM metadata WHERE castNames IS NULL AND `key` NOT LIKE 'server:%'")
+    /** TMDB rows without credits yet, and those an upgrade marked to be fetched once more ([NovaDatabase], updatedAt 0). */
+    @Query("SELECT `key` FROM metadata WHERE (castNames IS NULL OR updatedAt = 0) AND `key` NOT LIKE 'server:%'")
     suspend fun keysWithoutDetails(): List<String>
 
-    /** TMDB no longer has the title: don't ask again for its details. */
-    @Query("UPDATE metadata SET castNames = '' WHERE `key` = :key AND castNames IS NULL")
-    suspend fun markDetailsChecked(key: String)
+    /** TMDB no longer has the title: don't ask again for its details, and keep those there are. */
+    @Query("UPDATE metadata SET castNames = COALESCE(castNames, ''), updatedAt = :checkedAt WHERE `key` = :key")
+    suspend fun markDetailsChecked(key: String, checkedAt: Long)
 
     /** Its videos point at a missing row then, which the next metadata pass fetches again, episodes included. */
     @Query("DELETE FROM metadata WHERE `key` = :key")
