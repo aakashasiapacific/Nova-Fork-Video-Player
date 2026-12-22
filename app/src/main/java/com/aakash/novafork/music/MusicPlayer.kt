@@ -21,6 +21,7 @@ import com.aakash.novafork.player.AudioEffects
 import com.aakash.novafork.player.OpenedMedia
 import com.aakash.novafork.player.PlayQueue
 import com.aakash.novafork.player.PlaybackAudio
+import com.aakash.novafork.player.SilentRuns
 import com.aakash.novafork.player.VlcEngine
 import com.aakash.novafork.player.closeQuietly
 import com.aakash.novafork.ui.model.RepeatMode
@@ -144,6 +145,8 @@ class MusicPlayer(
     /** Sound Check's tag reader, and the volume (percent) the playing song's tag sets; 100 when off or untagged. */
     private val soundCheck = SoundCheck(appContext)
     private var songVolume = FULL_VOLUME
+
+    private val silentRuns = SilentRuns()
 
     /** The current song played to its end; play() opens it again. */
     private var ended = false
@@ -640,6 +643,7 @@ class MusicPlayer(
         lyricsJob?.cancel()
         skipJob?.cancel()
         ended = false
+        silentRuns.onStart()
         durationSaved = false
         autoplayJob = null
         // A new song always starts playing (next/previous while paused too), unless it is paused
@@ -778,6 +782,7 @@ class MusicPlayer(
             }
             MediaPlayer.Event.TimeChanged -> {
                 val position = event.timeChanged.coerceAtLeast(0L)
+                if (position > 0L) silentRuns.onPlayed()
                 _state.update { it.copy(positionMs = position) }
                 if (System.currentTimeMillis() - lastSavedAt > SAVE_EVERY_MS) saveResume()
                 rememberLongAudio(position)
@@ -841,6 +846,10 @@ class MusicPlayer(
                 return
             }
             // Asleep at the queue's end: neither Autoplay nor Repeat One carries on.
+            endQueue()
+            return
+        }
+        if (silentRuns.giveUp(queue.size)) {
             endQueue()
             return
         }
@@ -951,7 +960,7 @@ class MusicPlayer(
         }
         val next = queue.nextPosition(wrap = _state.value.repeat == RepeatMode.ALL)
         // Paused while it loaded: it says why, and nothing starts by itself.
-        if (next == null || !_state.value.playRequested) {
+        if (next == null || !_state.value.playRequested || silentRuns.giveUp(queue.size)) {
             _state.update { it.copy(playRequested = false) }
             return
         }
@@ -1082,6 +1091,8 @@ class MusicPlayer(
         next.player.volume = songVolume
         next.player.setEventListener(eventListener)
         queue.moveTo(next.position)
+        // Heard already while it faded in.
+        silentRuns.onPlayed()
         lyricsJob?.cancel()
         skipJob?.cancel()
         ended = false
