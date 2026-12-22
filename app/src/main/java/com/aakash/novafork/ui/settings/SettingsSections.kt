@@ -62,6 +62,7 @@ import com.aakash.novafork.ui.model.LibraryFilter
 import com.aakash.novafork.ui.model.Route
 import com.aakash.novafork.ui.model.SettingsUi
 import com.aakash.novafork.ui.model.SourceUi
+import com.aakash.novafork.ui.phone.forgetPinchedColumns
 import com.aakash.novafork.ui.theme.IosPalette
 import com.aakash.novafork.ui.theme.NovaColors
 
@@ -882,7 +883,10 @@ private fun appearanceGroups(settings: Settings, actions: AppActions): List<Sett
                 "Posters per row",
                 PosterColumns.entries.map { Option(it, it.label) },
                 settings.posterColumns,
-            ) { columns -> actions.updateSettings { it.copy(posterColumns = columns) } },
+            ) { columns ->
+                forgetPinchedColumns()
+                actions.updateSettings { it.copy(posterColumns = columns) }
+            },
         ),
         footer = "Automatic fits posters to the screen; pinching a grid still resizes it.",
     ),

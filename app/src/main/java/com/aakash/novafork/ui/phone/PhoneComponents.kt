@@ -1083,6 +1083,11 @@ private const val PinnedMonthScale = 0.88f
  */
 private var pinchedCell by mutableStateOf<Dp?>(null)
 
+/** Posters per row was just picked in Preferences: it replaces an earlier pinch. */
+internal fun forgetPinchedColumns() {
+    pinchedCell = null
+}
+
 /**
  * Pinching a poster grid, as in Photos: spreading two fingers makes the posters bigger (one less
  * per row), pinching them together smaller (one more), one step per pinch and with a tick; the
