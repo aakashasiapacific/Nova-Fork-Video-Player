@@ -41,6 +41,7 @@ Status words: **Confirmed** means he said it works on his phone. **Fixed (untest
 | 22 Dec | A download whose unfinished file was deleted from another app ended with "Downloaded" and no video | Android writes on to a deleted file without an error; finishing it now checks that it is still there (`MediaStorePartial.publish`) | Fixed (untested): not confirmed on his phone |
 | 22 Dec | Downloads crawled or stalled with the screen off | The download service held no wake or Wi-Fi lock, and a foreground service alone lets the phone sleep. It now holds both while something downloads | Fixed (untested): not confirmed on his phone |
 | 22 Dec | Turning on Wi-Fi Only while a download ran over mobile data didn't stop it | The rule was only asked when a file was opened; now once a second as well | Fixed (untested): not confirmed on his phone |
+| 22 Dec | Pause or Cancel did nothing for up to a minute while a download was waiting for a server that didn't answer, and held up the next one; a connection could stay open behind it | The wait for the first answer couldn't be cancelled, and an answer that came after the cancel was never closed (`RemoteFiles`) | Fixed (untested): not confirmed on his phone |
 
 **Earlier fixes, 16 Oct to 26 Oct** (from the full read):
 

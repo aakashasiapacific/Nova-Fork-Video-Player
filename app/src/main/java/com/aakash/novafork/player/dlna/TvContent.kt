@@ -9,6 +9,7 @@ import com.aakash.novafork.sources.LocalVideoServer
 import com.aakash.novafork.sources.RemoteFiles
 import com.aakash.novafork.sources.RemoteRead
 import com.aakash.novafork.sources.RemoteRefusedException
+import com.aakash.novafork.sources.openOnIo
 import java.io.File
 import java.io.IOException
 import java.util.Locale
@@ -53,7 +54,7 @@ internal class TvContent(
             val open: suspend (Long, String?) -> RemoteRead = when {
                 source != null && RemoteFiles.canRead(source.type) -> { from, validator -> graph.remoteFiles.open(source, uri, from, validator) }
                 source == null && uri.startsWith("http", ignoreCase = true) -> { from, validator ->
-                    withContext(Dispatchers.IO) { RemoteFiles.openUrl(graph.http, uri, emptyList(), from, validator) }
+                    openOnIo { RemoteFiles.openUrl(graph.http, uri, emptyList(), from, validator) }
                 }
                 else -> throw NotForTvException("Videos from FTP, SFTP and NFS can't be sent to a TV")
             }
