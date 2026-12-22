@@ -192,8 +192,10 @@ private fun libraryGroups(state: SettingsUi, actions: AppActions): List<Settings
                 choiceRow("scan-every", R.drawable.ic_refresh, "Scan in the background", ScanSchedules, state.settings.scanEveryHours) { hours ->
                     actions.updateSettings { it.copy(scanEveryHours = hours) }
                 },
-                switchRow("new-episode-alerts", R.drawable.ic_tv, "New episode note", state.settings.newEpisodeAlerts) { on ->
-                    actions.updateSettings { it.copy(newEpisodeAlerts = on) }
+                SettingsRow("new-episode-alerts", NEW_EPISODE_NOTE, R.drawable.ic_tv) { shape ->
+                    NewEpisodeNoteRow(shape, on = state.settings.newEpisodeAlerts) { on ->
+                        actions.updateSettings { it.copy(newEpisodeAlerts = on) }
+                    }
                 },
             ),
             footer = "Background scans run on any network when the battery isn't low. The note is quiet (no sound) and " +
