@@ -59,6 +59,22 @@ class WatchedImportTest {
         assertTrue(WatchedMatcher.match(watched, films).videoIds.isEmpty())
     }
 
+    /** "Frieren - 12.mkv", not placed in a season: Trakt's season one counts the same, and "number_abs" does for later ones. */
+    @Test
+    fun animeNumberedThroughIsFoundWhenNothingElseFits() {
+        fun file(id: Long, number: Int, season: Int? = null) = LibraryTitle(id, true, "show", listOf("Frieren"), null, season = season, episode = number)
+        fun seen(vararg episodes: String) = read("history.json", episodes.joinToString(",", "[", "]") {
+            """{"watched_at":"x","episode":{$it},"show":{"title":"Frieren","year":2023}}"""
+        })
+        val files = listOf(file(1, 12), file(2, 30))
+        assertEquals(setOf(1L, 2L), WatchedMatcher.match(seen(""""season":1,"number":12""", """"season":2,"number":2,"number_abs":30"""), files).videoIds)
+        assertTrue("season 2's twelfth is not the twelfth", WatchedMatcher.match(seen(""""season":2,"number":12"""), files).videoIds.isEmpty())
+        assertTrue("a special", WatchedMatcher.match(seen(""""season":0,"number":12"""), files).videoIds.isEmpty())
+        assertTrue("two files numbered 12", WatchedMatcher.match(seen(""""season":1,"number":12"""), files + file(3, 12)).videoIds.isEmpty())
+        assertEquals("the one in season 1 is meant", setOf(4L), WatchedMatcher.match(seen(""""season":1,"number":12"""), files + file(4, 12, season = 1)).videoIds)
+        assertTrue("files that count by season", WatchedMatcher.match(seen(""""season":1,"number":12"""), files + file(5, 3, season = 2)).videoIds.isEmpty())
+    }
+
     @Test
     fun aReviewWithLineBreaksIsOneRow() {
         val csv = "Date,Name,Year,Letterboxd URI,Rating,Rewatch,Review\n2024-01-02,Heat,1995,x,5,,\"Line one\nLine, two\"\n2024-01-03,Alien,1979,x,5,,"

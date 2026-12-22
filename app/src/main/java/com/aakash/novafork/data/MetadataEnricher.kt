@@ -212,14 +212,18 @@ internal class MetadataEnricher(
             }
         }
 
-        /** Fetches a stored movie's or show's details again (not its episodes): textless poster and credits. */
+        /** Fetches a stored movie's or show's details again: what an upgrade added, or the language a backup brought. */
         suspend fun refreshDetails(key: String) {
             ensureCurrent()
             val tmdbId = LibraryKeys.tmdbId(key) ?: return
             tmdbStep(onNotFound = { metadataDao.markDetailsChecked(key, now) }) {
                 val language = noteDao.language(key)
-                val row = if (key.startsWith("movie:")) tmdb.movie(tmdbId).toMetadata(now) else tmdb.tv(tmdbId).toMetadata(now)
+                val isMovie = key.startsWith("movie:")
+                val row = if (isMovie) tmdb.movie(tmdbId).toMetadata(now) else tmdb.tv(tmdbId).toMetadata(now)
                 ensureCurrent()
+                // A show with a language of its own came from a backup: its episodes are named in it too.
+                // They go first, so a pass that breaks off here starts this show again.
+                if (!isMovie && language != null) refreshEpisodes(key, tmdbId)
                 storeIn(language, row)
             }
         }
@@ -250,20 +254,24 @@ internal class MetadataEnricher(
                     val show = tmdb.tv(tmdbId)
                     ensureCurrent()
                     if (!storeIn(language, show.toMetadata(now))) return@tmdbStep
-                    for (video in videoDao.byMetadataKey(key)) {
-                        val season = video.season ?: continue
-                        val number = video.episode ?: continue
-                        val episode = episode(tmdbId, season, number) ?: continue
-                        ensureCurrent()
-                        videoDao.setEpisodeDetails(
-                            id = video.id,
-                            episodeTitle = episode.name.nonBlank(),
-                            episodeOverview = episode.overview.nonBlank(),
-                            episodeStillPath = episode.stillPath.nonBlank(),
-                            episodeAirDate = episode.airDate.nonBlank(),
-                        )
-                    }
+                    refreshEpisodes(key, tmdbId)
                 }
+            }
+        }
+
+        private suspend fun refreshEpisodes(key: String, tvId: Int) {
+            for (video in videoDao.byMetadataKey(key)) {
+                val season = video.season ?: continue
+                val number = video.episode ?: continue
+                val episode = episode(tvId, season, number) ?: continue
+                ensureCurrent()
+                videoDao.setEpisodeDetails(
+                    id = video.id,
+                    episodeTitle = episode.name.nonBlank(),
+                    episodeOverview = episode.overview.nonBlank(),
+                    episodeStillPath = episode.stillPath.nonBlank(),
+                    episodeAirDate = episode.airDate.nonBlank(),
+                )
             }
         }
 

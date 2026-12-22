@@ -123,6 +123,7 @@ import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
@@ -134,6 +135,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 private const val TAG = "MainViewModel"
 
@@ -257,17 +259,23 @@ class MainViewModel(app: Application, private val savedState: SavedStateHandle) 
 
     private val libraryIndex = indexOf(videosOnScreen)
 
-    private fun indexOf(videos: Flow<List<VideoWithMeta>>): Flow<LibraryIndex> = combine(
-        videos,
-        // A finished scan writes its time even when it found nothing new; that alone changes no screen.
-        library.observeSources().map { all -> all.map { it.copy(lastScanAt = null) } }.distinctUntilChanged(),
-        settingsStore.settings.map { it.preferLocalArtwork to it.hiddenFolders }.distinctUntilChanged(),
-        graph.database.metadataDao().observeArtworkChoices(),
-        combine(hiddenVideoIds, graph.titleOverrides.titles) { hidden, titles -> hidden to titles },
-    ) { videos, sources, (preferLocal, hiddenFolders), choices, (hidden, titles) ->
-        // Hidden Folders: their videos stay out of the library's screens (Browse and playlists still list them).
-        val folders = hiddenFolders.split('\n').filter { it.isNotBlank() }.toSet()
-        LibraryIndex.build(withArtworkChoices(videos, choices), sources, preferLocal, hidden, titles, folders)
+    private fun indexOf(videos: Flow<List<VideoWithMeta>>): Flow<LibraryIndex> = flow {
+        // Built anew only for what a change touched.
+        var last: LibraryIndex? = null
+        emitAll(
+            combine(
+                videos,
+                // A finished scan writes its time even when it found nothing new; that alone changes no screen.
+                library.observeSources().map { all -> all.map { it.copy(lastScanAt = null) } }.distinctUntilChanged(),
+                settingsStore.settings.map { it.preferLocalArtwork to it.hiddenFolders }.distinctUntilChanged(),
+                graph.database.metadataDao().observeArtworkChoices(),
+                combine(hiddenVideoIds, graph.titleOverrides.titles) { hidden, titles -> hidden to titles },
+            ) { videos, sources, (preferLocal, hiddenFolders), choices, (hidden, titles) ->
+                // Hidden Folders: their videos stay out of the library's screens (Browse and playlists still list them).
+                val folders = hiddenFolders.split('\n').filter { it.isNotBlank() }.toSet()
+                LibraryIndex.build(withArtworkChoices(videos, choices), sources, preferLocal, hidden, titles, folders, last).also { last = it }
+            },
+        )
     }
 
     // Only touched from buildScreens below, which never runs concurrently with itself.
@@ -360,22 +368,12 @@ class MainViewModel(app: Application, private val savedState: SavedStateHandle) 
         graph.music.observeVideoFavorites().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     private val favoritesMemo = Memo<Pair<LibraryIndex, List<String>>, List<LibraryItemUi>> { (index, keys) ->
-        if (keys.isEmpty()) {
-            emptyList()
-        } else {
-            val byKey = UiMappers.library(index, LibraryFilter.ALL, LibrarySort.RECENT).items.associateBy { it.key }
-            keys.mapNotNull { byKey[it] }
-        }
+        UiMappers.saved(index, keys)
     }
 
     /** The watchlist row's items, rebuilt when the library or the list changes. */
     private val watchlistMemo = Memo<Pair<LibraryIndex, List<String>>, List<LibraryItemUi>> { (index, keys) ->
-        if (keys.isEmpty()) {
-            emptyList()
-        } else {
-            val byKey = UiMappers.library(index, LibraryFilter.ALL, LibrarySort.RECENT).items.associateBy { it.key }
-            keys.mapNotNull { byKey[it] }
-        }
+        UiMappers.saved(index, keys)
     }
 
     private val duplicatesMemo = Memo<LibraryIndex, List<LibraryItemUi>> { index -> UiMappers.duplicates(index) }
@@ -597,8 +595,8 @@ class MainViewModel(app: Application, private val savedState: SavedStateHandle) 
             state.map { it.home }.distinctUntilChanged().collectLatest { home ->
                 // Not read yet: this is the page kept from last time.
                 if (latestIndex == null) return@collectLatest
-                // Left the app: nothing more to wait for, and it may not run much longer.
-                if (onScreen.value) delay(HOME_SNAPSHOT_DELAY_MS)
+                // Left the app, or leaving it while this waits: it may not run much longer.
+                withTimeoutOrNull(HOME_SNAPSHOT_DELAY_MS) { onScreen.first { !it } }
                 withContext(Dispatchers.IO) { HomeSnapshot.write(getApplication<Application>().filesDir, home) }
             }
         }

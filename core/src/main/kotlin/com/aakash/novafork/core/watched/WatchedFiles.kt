@@ -24,6 +24,8 @@ data class WatchedTitle(
     val imdbId: String? = null,
     val season: Int? = null,
     val episode: Int? = null,
+    /** An episode's number counted through all seasons, as anime files often have it; null when not known. */
+    val absolute: Int? = null,
 )
 
 /** A file that is not a watched list this app can read; [message] says why, for people. */
@@ -219,7 +221,7 @@ object WatchedFiles {
         val title = titleOf(show, isShow = true) ?: return
         val episode = entry["episode"] as? JsonObject
         if (episode != null) {
-            if (entry.saysWatched()) into += title.copy(season = episode.int("season"), episode = episode.int("number"))
+            if (entry.saysWatched()) into += title.copy(season = episode.int("season"), episode = episode.int("number"), absolute = episode.absolute(episode.int("season")))
             return
         }
         val showWatched = entry.saysWatched()
@@ -231,13 +233,17 @@ object WatchedFiles {
                 // Inside a watched show an episode is only listed when it was played, unless it counts none.
                 val plays = watched.int("plays")
                 if (!(watched.saysWatched() || (showWatched && plays == null))) continue
-                into += title.copy(season = seasonObject.int("number"), episode = watched.int("number"))
+                into += title.copy(season = seasonObject.int("number"), episode = watched.int("number"), absolute = watched.absolute(seasonObject.int("number")))
                 any = true
             }
         }
         // Which episodes isn't said: listed as not found rather than guessed.
         if (!any && showWatched) into += title
     }
+
+    /** Trakt's "number_abs" where it has one. The first season counts the same either way. */
+    private fun JsonObject.absolute(season: Int?): Int? =
+        int("number_abs")?.takeIf { it > 0 } ?: int("number").takeIf { season == null || season == 1 }
 
     private fun JsonObject.saysWatched(): Boolean =
         (int("plays") ?: 0) > 0 || text("last_watched_at") != null || text("watched_at") != null

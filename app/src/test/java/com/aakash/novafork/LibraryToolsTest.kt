@@ -216,6 +216,9 @@ class LibraryToolsTest {
         assertEquals("own rating first", listOf("Heat", "Alien"), year.films.map { it.card.title })
         assertEquals("2 episodes", year.shows.single().card.subtitle)
         assertTrue(yearReviews(build(film(1, "Heat", 1995)), emptyMap(), ZoneOffset.UTC).isEmpty())
+        // Opened for a moment, then marked unwatched: nothing to look back on.
+        val glance = build(film(1, "Heat", 1995).played("2023-05-01"), film(2, "Alien", 1979).played("2022-05-01", positionMs = 9_000))
+        assertTrue(yearReviews(glance, emptyMap(), ZoneOffset.UTC).isEmpty())
     }
 
     @Test
