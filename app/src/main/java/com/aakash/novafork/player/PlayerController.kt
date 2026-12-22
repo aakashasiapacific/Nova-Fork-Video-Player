@@ -265,6 +265,9 @@ class PlayerController(
     /** The current video's shape read from its file before playback, for turning the screen early. */
     private var fileShape: VideoSize? = null
 
+    /** Paused with a new surface: the picture is drawn once its track is back on (see [showPausedPicture]). */
+    private var pictureWanted = false
+
     /** Seeks libVLC was asked for and hasn't made yet. */
     private val seekTracker = SeekTracker()
 
@@ -1046,6 +1049,7 @@ class PlayerController(
         playbackStarted = false
         ended = false
         seekTracker.clear()
+        pictureWanted = false
         lengthSteady = true
         pendingSeekMs = null
         rememberedAudio = null
@@ -1125,6 +1129,7 @@ class PlayerController(
         mediaPlayer.attachViews(layout, null, ENABLE_SUBTITLES, USE_TEXTURE_VIEW)
         attachedLayout = layout
         PlayerDiagnostics.record("surface attached")
+        pictureWanted = playbackStarted && !ended && !isCasting && _state.value.error == null && !mediaPlayer.isPlaying
         // The scale lives in the view helper that attachViews just created.
         mediaPlayer.setVideoScale(_state.value.aspect.toScaleType())
         if (playWhenAttached) {
@@ -1875,6 +1880,11 @@ class PlayerController(
             }
             MediaPlayer.Event.ESDeleted, MediaPlayer.Event.ESSelected -> {
                 onTracksChanged(added = false)
+                if (event.type == MediaPlayer.Event.ESSelected && event.esChangedType == IMedia.Track.Type.Video &&
+                    event.esChangedID != DISABLED_TRACK
+                ) {
+                    showPausedPicture()
+                }
                 // A video that starts in the background gets its track turned off as soon as it has one.
                 if (inBackground && event.esChangedType == IMedia.Track.Type.Video) disableVideo()
             }
@@ -2307,6 +2317,20 @@ class PlayerController(
         mediaPlayer.setVideoTrack(target)
         PlayerDiagnostics.record("background: video track on")
         return true
+    }
+
+    /**
+     * The screen came back to a paused video: libVLC turned the picture off with the old surface
+     * and on again with the new one, but a paused input decodes nothing, so it would stay black.
+     * A seek to where it is decodes that frame. Without the track event nothing is done.
+     */
+    private fun showPausedPicture() {
+        if (!pictureWanted) return
+        pictureWanted = false
+        if (inBackground || isCasting || ended || mediaPlayer.isPlaying || !mediaPlayer.isSeekable) return
+        val position = currentPositionMs()
+        PlayerDiagnostics.record("picture: paused on a new surface, drawn again at ${formatPosition(position)}")
+        setTime(position)
     }
 
     private fun onTracksChanged(added: Boolean) {
