@@ -23,6 +23,9 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import coil.imageLoader
 import coil.request.ImageRequest
 import com.aakash.novafork.ui.theme.NovaColors
@@ -108,11 +111,15 @@ internal fun CoverGradient(artUri: String?, modifier: Modifier = Modifier, drift
     val stillMotion = remember(context) {
         android.provider.Settings.Global.getFloat(context.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
     }
-    LaunchedEffect(drifting, stillMotion) {
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(drifting, stillMotion, lifecycle) {
         if (!drifting || stillMotion) return@LaunchedEffect
-        while (true) {
-            delay(GLOW_STEP_MS)
-            phase = (phase + GLOW_STEP_MS.toFloat() / GLOW_ROUND_MS) % 1f
+        // Only while the app is on screen: a delay, unlike a frame, comes round with the screen off too.
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                delay(GLOW_STEP_MS)
+                phase = (phase + GLOW_STEP_MS.toFloat() / GLOW_ROUND_MS) % 1f
+            }
         }
     }
     Box(
