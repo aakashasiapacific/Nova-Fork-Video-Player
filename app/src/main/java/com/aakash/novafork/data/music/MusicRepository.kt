@@ -101,7 +101,7 @@ class MusicRepository(
 
     /** The songs the library shows right now, once (Autoplay chooses from them). */
     suspend fun shownSongs(): List<SongEntity> = leftOutFolders.first().let { leftOut ->
-        longEnough(songDao.observeShown().first(), minSongMs.first()).filterNot { MusicPicks.isLeftOut(it, leftOut) }
+        longEnough(songDao.observeShown().first(), minSongMs.first()).filterNot { MusicPicks.isLeftOut(it, leftOut) }.map(names::apply)
     }
 
     /** [songs] without the ones under Shortest Song's [minMs]. */
@@ -291,7 +291,7 @@ class MusicRepository(
     /** The songs of [ids] that still exist, in the order given. */
     suspend fun songs(ids: List<Long>): List<SongEntity> {
         val byId = ids.filterNot(WebAudio::isWeb).distinct().chunked(SQL_CHUNK).flatMap { songDao.byIds(it) }.associateBy { it.id }
-        return ids.mapNotNull { if (WebAudio.isWeb(it)) web?.song(it) else byId[it] }
+        return ids.mapNotNull { if (WebAudio.isWeb(it)) web?.song(it) else byId[it]?.let(names::apply) }
     }
 
     suspend fun markPlayed(songId: Long) {
@@ -353,7 +353,7 @@ class MusicRepository(
 
     fun observePlaylists(): Flow<List<MusicPlaylistRow>> = playlistSongDao.observePlaylists()
 
-    suspend fun playlistSongs(playlistId: Long): List<SongEntity> = playlistSongDao.shownSongs(playlistId)
+    suspend fun playlistSongs(playlistId: Long): List<SongEntity> = playlistSongDao.shownSongs(playlistId).map(names::apply)
 
     /** A new, empty playlist; its id. */
     suspend fun createPlaylist(name: String): Long {
