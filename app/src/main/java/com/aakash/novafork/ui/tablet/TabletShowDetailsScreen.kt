@@ -63,6 +63,7 @@ import com.aakash.novafork.ui.common.NovaMenuItem
 import com.aakash.novafork.ui.common.EpisodeView
 import com.aakash.novafork.ui.common.RatingPill
 import com.aakash.novafork.ui.common.VideoMenuBox
+import com.aakash.novafork.ui.common.WatchedRing
 import com.aakash.novafork.ui.common.metaLine
 import com.aakash.novafork.ui.model.AppActions
 import com.aakash.novafork.ui.model.EpisodeUi
@@ -219,6 +220,7 @@ private fun SeasonListRow(season: SeasonUi, selected: Boolean, onClick: () -> Un
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        WatchedRing(season, Modifier.padding(start = 12.dp))
     }
 }
 
@@ -530,6 +532,7 @@ private fun SeasonSelector(
                     seasons.forEach { season ->
                         NovaMenuItem(
                             text = { Text("${season.title} · ${season.episodes.size}") },
+                            trailingIcon = { WatchedRing(season) },
                             checked = season.number == current.number,
                             onClick = {
                                 open = false

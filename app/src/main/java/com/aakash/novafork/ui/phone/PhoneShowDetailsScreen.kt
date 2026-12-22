@@ -21,6 +21,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Arrangement
+import com.aakash.novafork.ui.common.WatchedRing
 import com.aakash.novafork.ui.model.SeasonUi
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -232,6 +233,7 @@ fun PhoneShowDetailsScreen(
                                     seasons.forEach { s ->
                                         NovaMenuItem(
                                             text = { Text("${s.title} · ${s.episodes.size}") },
+                                        trailingIcon = { WatchedRing(s) },
                                             checked = s.number == season?.number,
                                             onClick = {
                                                 seasonMenu = false
