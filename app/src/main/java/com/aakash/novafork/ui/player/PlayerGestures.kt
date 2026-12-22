@@ -55,6 +55,7 @@ internal fun PlayerGestureLayer(
 ) {
     // Gesture coroutines outlive recompositions (state changes every 250 ms); read the latest through these.
     val currentState by rememberUpdatedState(state)
+    val currentPosition by rememberUpdatedState(LocalPlayerPosition.current)
     val currentActions by rememberUpdatedState(actions)
     val currentOnTap by rememberUpdatedState(onTap)
     val currentOnDoubleTap by rememberUpdatedState(onDoubleTap)
@@ -95,6 +96,7 @@ internal fun PlayerGestureLayer(
                 if (!locked) {
                     detectPlayerDrags(
                         state = { currentState },
+                        position = { currentPosition() },
                         actions = { currentActions },
                         onPullDown = { currentOnPullDown(it) },
                         onPullDownEnd = { velocity, height -> currentOnPullDownEnd(velocity, height) },
@@ -163,6 +165,7 @@ private fun tapZone(x: Float, width: Float, side: Float): TapZone = when {
 
 private suspend fun PointerInputScope.detectPlayerDrags(
     state: () -> PlayerUiState,
+    position: () -> Long,
     actions: () -> PlayerActions,
     onPullDown: (Float) -> Unit,
     onPullDownEnd: (velocity: Float, height: Float) -> Unit,
@@ -183,7 +186,7 @@ private suspend fun PointerInputScope.detectPlayerDrags(
 
         val moved = start.position - down.position
         if (abs(moved.x) > abs(moved.y)) {
-            scrub(start, overSlop.x, state(), actions)
+            scrub(start, overSlop.x, state(), position(), actions)
         } else if (moved.y > 0f) {
             // Down: the video follows the finger, to close the player.
             val tracker = VelocityTracker()
@@ -206,6 +209,7 @@ private suspend fun AwaitPointerEventScope.scrub(
     start: PointerInputChange,
     initialDx: Float,
     state: PlayerUiState,
+    startMs: Long,
     actions: () -> PlayerActions,
 ) {
     val duration = state.durationMs
@@ -213,7 +217,6 @@ private suspend fun AwaitPointerEventScope.scrub(
         drag(start.id) { it.consume() }
         return
     }
-    val startMs = state.positionMs
     val msPerPx = min(duration, MAX_SCRUB_SPAN_MS).toFloat() / size.width.coerceAtLeast(1)
     var dx = initialDx
     fun target(): Long = (startMs + dx * msPerPx).toLong().coerceIn(0L, duration)

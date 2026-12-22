@@ -81,6 +81,7 @@ internal fun PlayerSeekBar(
     /** Portrait (Samsung): both times on a line above the bar, at its two ends. */
     stacked: Boolean = false,
 ) {
+    val positionMs = LocalPlayerPosition.current()
     val duration = state.durationMs
     // No length yet: a live stream once it plays, but only a video still opening (or failed) before that.
     val unknown = duration <= 0L
@@ -114,11 +115,11 @@ internal fun PlayerSeekBar(
     val dragging = dragFraction
     val pending = pendingSeekMs
     val shownMs = when {
-        unknown -> state.positionMs
+        unknown -> positionMs
         dragging != null -> (dragging * duration).toLong()
         else -> (state.feedback as? GestureFeedback.Seek)?.targetMs
-            ?: pending?.takeIf { abs(it - state.positionMs) > 1_000 }
-            ?: state.positionMs
+            ?: pending?.takeIf { abs(it - positionMs) > 1_000 }
+            ?: positionMs
     }.coerceAtLeast(0L)
     val fraction = if (unknown) 0f else (shownMs.toFloat() / duration).coerceIn(0f, 1f)
 

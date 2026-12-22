@@ -77,8 +77,10 @@ internal fun SleepTimerButton(sleep: SleepTimerUi?, onSet: (Int) -> Unit, button
     var open by remember { mutableStateOf(false) }
     val host = LocalPlayerAudioHost.current
     DisposableEffect(open, host) {
-        if (open) host?.let { it.holds += 1 }
-        onDispose { if (open) host?.let { it.holds -= 1 } }
+        // What this effect added is what it takes back: [open] has already changed when it is disposed.
+        val held = if (open) host else null
+        held?.let { it.holds += 1 }
+        onDispose { held?.let { it.holds -= 1 } }
     }
     Box(contentAlignment = Alignment.Center) {
         PlayerIconButton(

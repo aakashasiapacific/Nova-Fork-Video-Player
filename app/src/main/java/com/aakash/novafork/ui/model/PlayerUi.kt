@@ -133,6 +133,10 @@ data class PlayerUiState(
     val isBuffering: Boolean = false,
     /** A network video's source ("Living Room NAS"), named under the buffering ring. */
     val sourceName: String? = null,
+    /**
+     * Where a picture of the player that isn't running is (tests, the music session). PlayerController
+     * keeps the running position in its own flow, so a tick redraws the times and nothing else.
+     */
     val positionMs: Long = 0,
     val durationMs: Long = 0,
     val seekable: Boolean = true,
@@ -160,8 +164,6 @@ data class PlayerUiState(
      * volume key; null while it is hidden. The system's volume panel stays away in the player.
      */
     val volumeHud: Float? = null,
-    /** Shown for a few seconds after auto-resume: "Resumed at 12:34" with a Start over button. */
-    val resumedFromMs: Long? = null,
     val upNext: UpNextUi? = null,
     val hasPrevious: Boolean = false,
     val hasNext: Boolean = false,
@@ -220,6 +222,9 @@ interface PlayerActions {
     /** Samsung's Capture: the frame on screen saved as a picture. */
     fun captureFrame() {}
 
+    /** The Cast sheet opened or closed: devices are looked for only while it is open. */
+    fun setCastSheetOpen(open: Boolean) {}
+
     fun togglePlay()
     fun play()
     fun pause()
@@ -254,8 +259,6 @@ interface PlayerActions {
     fun rotate()
     fun enterPictureInPicture()
 
-    fun startOver()
-    fun dismissResumeBanner()
     fun playNext()
     fun playPrevious()
     fun cancelUpNext()
@@ -344,8 +347,6 @@ open class NoOpPlayerActions : PlayerActions {
     override fun toggleLock() {}
     override fun rotate() {}
     override fun enterPictureInPicture() {}
-    override fun startOver() {}
-    override fun dismissResumeBanner() {}
     override fun playNext() {}
     override fun playPrevious() {}
     override fun cancelUpNext() {}

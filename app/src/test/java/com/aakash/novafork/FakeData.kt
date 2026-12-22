@@ -854,13 +854,6 @@ object FakePlayer {
         ),
     )
 
-    /** Just reopened: playback resumed where it stopped last time. */
-    fun resumed(): PlayerUiState = paused().copy(
-        isPlaying = true,
-        positionMs = DUNE_POSITION + 2_000L,
-        resumedFromMs = DUNE_POSITION,
-    )
-
     /** The credits of Severance S2E3, with the next episode counting down. */
     fun upNext(): PlayerUiState {
         val next = requireNotNull(FakeLibrary.index().videosById[FakeLibrary.SEVERANCE_S2E4]) { "Missing next episode" }

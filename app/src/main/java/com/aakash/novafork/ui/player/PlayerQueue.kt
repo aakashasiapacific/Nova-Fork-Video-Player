@@ -26,6 +26,7 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
@@ -202,6 +203,10 @@ private fun QueueRow(position: Int, item: QueueItemUi, playing: Boolean, onClick
 /** Cast devices found on the network; the one in use is checked, with "Play on this device" to stop. */
 @Composable
 private fun CastOptions(state: PlayerUiState, actions: PlayerActions, onDismiss: () -> Unit) {
+    DisposableEffect(actions) {
+        actions.setCastSheetOpen(true)
+        onDispose { actions.setCastSheetOpen(false) }
+    }
     val castingTo = state.castingTo
     Column(
         Modifier

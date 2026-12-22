@@ -68,6 +68,7 @@ class PlaybackService : Service() {
     private lateinit var session: PlaybackSession
     private lateinit var notificationManager: NotificationManager
     private lateinit var artworkLoader: PlaybackArtwork
+    private lateinit var locks: PlaybackLocks
 
     /** The player screen is visible (started), whether or not in picture-in-picture. */
     private var playerVisible = false
@@ -124,6 +125,7 @@ class PlaybackService : Service() {
         controller = PlayerController(this, graph, scope, onFinished = ::onPlaybackFinished)
         notificationManager = checkNotNull(getSystemService(NotificationManager::class.java))
         artworkLoader = PlaybackArtwork(this, graph.imageLoader)
+        locks = PlaybackLocks(this)
         createChannel()
         // A notification a previous process left behind (paused in the background, then killed).
         notificationManager.cancel(NOTIFICATION_ID)
@@ -131,6 +133,8 @@ class PlaybackService : Service() {
         // Plain Main, not immediate: a state change inside a controller call is handled after
         // that call, never in the middle of it.
         scope.launch(Dispatchers.Main) { controller.state.collect { sync() } }
+        // The media controls run their own clock; a jump of the position (a seek, a stall) is sent on.
+        scope.launch(Dispatchers.Main) { controller.position.collect { sync() } }
         scope.launch(Dispatchers.Main) { controller.playRequested.collect { sync() } }
         scope.launch(Dispatchers.Main) { controller.artwork.collect { loadArtwork(it) } }
     }
@@ -186,6 +190,7 @@ class PlaybackService : Service() {
         artworkJob?.cancel()
         controller.release()
         scope.cancel()
+        locks.release()
         session.release()
         if (foreground) stopForeground(STOP_FOREGROUND_REMOVE)
         foreground = false
@@ -263,8 +268,17 @@ class PlaybackService : Service() {
         // A cast stays in the foreground while paused too: the device waits on this process.
         val castWaiting = controller.isCasting && state.error == null
         val wantsForeground = background && (playRequested || castWaiting)
+        locks.update(
+            awake = hasContent && PlaybackRules.keepsAwake(
+                playRequested = playRequested,
+                failed = state.error != null,
+                casting = controller.isCasting,
+                background = controller.inBackground,
+            ),
+            network = controller.usesNetwork,
+        )
         session.update(
-            state = state,
+            state = state.copy(positionMs = controller.position.value),
             title = titleOf(state),
             hasContent = hasContent,
             playRequested = playRequested,

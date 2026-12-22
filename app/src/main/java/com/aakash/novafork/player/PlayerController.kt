@@ -141,7 +141,14 @@ class PlayerController(
     private class PendingTrack(val path: String, val before: Set<Int>)
 
     /** What the user chose in a session that is reopened in software, handed to the new one. */
-    private class CarriedChoices(val audioTrack: Int?, val subtitleTrack: Int?, val subtitleDelayMs: Long)
+    private class CarriedChoices(
+        val audioTrack: Int?,
+        val subtitleTrack: Int?,
+        val subtitleDelayMs: Long,
+        /** Subtitle files picked by hand: nothing on the device says they belong to the video. */
+        val pickedSubtitles: List<File>,
+        val pickedOn: File?,
+    )
 
     private val appContext: Context = context.applicationContext
     // Videos draw subtitles in the person's style (size, box, height): an instance made with it.
@@ -183,6 +190,11 @@ class PlayerController(
 
     private val _state = MutableStateFlow(PlayerUiState())
     val state: StateFlow<PlayerUiState> = _state.asStateFlow()
+
+    private val _position = MutableStateFlow(0L)
+
+    /** Where playback is, ms, four times a second while it plays. Apart from [state], which only changes when more than the time does. */
+    val position: StateFlow<Long> = _position.asStateFlow()
 
     private val _videoSize = MutableStateFlow<VideoSize?>(null)
 
@@ -249,7 +261,6 @@ class PlayerController(
     private var playbackStarted = false
     private var ended = false
     private var pendingSeekMs: Long? = null
-    private var resumeBannerPending = false
     private var userRotated = false
 
     /** Frames for the scrub bubble: the open retriever, for which uri, and the latest request. */
@@ -260,6 +271,18 @@ class PlayerController(
 
     /** The current video's shape read from its file before playback, for turning the screen early. */
     private var fileShape: VideoSize? = null
+
+    /** Paused with a new surface: the picture is drawn once its track is back on (see [showPausedPicture]). */
+    private var pictureWanted = false
+
+    /** Seeks libVLC was asked for and hasn't made yet. */
+    private val seekTracker = SeekTracker()
+
+    /** The length libVLC reports has not moved since it was first known (see [PlaybackRules.endedEarly]). */
+    private var lengthSteady = true
+
+    /** The network video that last ended well before its end, and where. */
+    private var earlyEnd: Pair<String, Long>? = null
 
     /** False from open() until the new media is set: the player still holds the previous one. */
     private var mediaReady = false
@@ -290,6 +313,10 @@ class PlayerController(
      * files' tracks from this order.
      */
     private val addedSubtitleFiles = ArrayList<String>()
+
+    /** The subtitle files the user picked for this session, and the one of them that is on. */
+    private val pickedSubtitles = ArrayList<File>()
+    private var pickedOn: File? = null
 
     /** The subtitle tracks the video had before the first file was added; null until then. */
     private var tracksBeforeFiles: Set<Int>? = null
@@ -343,7 +370,6 @@ class PlayerController(
     private var subtitleDownloadJob: Job? = null
     private var autoSubtitleJob: Job? = null
     private var upNextJob: Job? = null
-    private var resumeBannerJob: Job? = null
     private var feedbackJob: Job? = null
     private var pictureWatchJob: Job? = null
 
@@ -362,10 +388,15 @@ class PlayerController(
         object : PlaybackAudio.Listener {
             override fun onFocusLost(transient: Boolean) {
                 PlayerDiagnostics.record(if (transient) "audio focus lost for a while" else "audio focus lost")
-                if (released || !mediaPlayer.isPlaying) return
+                if (released || !hasContent) return
+                val playing = mediaPlayer.isPlaying
+                // Loading, or counting down to the next video, is as good as playing: what
+                // starts later must not play over the call.
+                val starting = _playRequested.value && (!playbackStarted || ended)
+                if (!playing && !starting && !pausedByFocusLoss) return
                 pausedByFocusLoss = transient
                 if (!transient) _playRequested.value = false
-                mediaPlayer.pause()
+                if (playing) mediaPlayer.pause() else if (!transient) dropStart()
             }
 
             override fun onFocusRegained() {
@@ -373,7 +404,12 @@ class PlayerController(
                 if (released || !pausedByFocusLoss) return
                 pausedByFocusLoss = false
                 _playRequested.value = true
-                mediaPlayer.play()
+                when {
+                    // Still loading (it starts by itself), or ended with the next one counting down.
+                    !mediaReady || ended -> Unit
+                    playbackStarted -> mediaPlayer.play()
+                    else -> requestStart()
+                }
             }
 
             override fun onDuck(ducked: Boolean) {
@@ -453,7 +489,7 @@ class PlayerController(
     }
 
     /** Current position for the activity's saved state. */
-    val positionMs: Long get() = if (released) _state.value.positionMs else currentPositionMs()
+    val positionMs: Long get() = if (released) _position.value else currentPositionMs()
 
     /** The library video playing (or opening), if it is one. */
     val currentVideoId: Long? get() = nowPlaying?.videoId ?: lastRequest?.videoId
@@ -473,6 +509,9 @@ class PlayerController(
     val canPlayInBackground: Boolean
         get() = inBackground || (isCasting && hasContent && !released) || (continuesInBackground && wantsToPlay)
 
+    /** What plays comes over the network, or goes to a TV over it. */
+    val usesNetwork: Boolean get() = isCasting || nowPlaying?.kind?.isLocal != true
+
     /** Playback goes to a cast device ([PlayerUiState.castingTo]) rather than this screen. */
     val isCasting: Boolean get() = castTarget != null
 
@@ -484,11 +523,11 @@ class PlayerController(
     }
 
     /** Plays [request]'s videos one after the other; [startPositionMs] continues the first one exactly there. */
-    fun openQueue(request: QueueRequest, startPositionMs: Long? = null) {
+    fun openQueue(request: QueueRequest, startPositionMs: Long? = null, notedAtMs: Long? = null) {
         if (released) return
         setQueue(request.videoIds, request.startIndex, request.shuffle)
         val videoId = queue.currentId ?: return
-        openSession(PlayRequest(videoId = videoId, startPositionMs = startPositionMs), carry = null)
+        openSession(PlayRequest(videoId = videoId, startPositionMs = startPositionMs, notedAtMs = notedAtMs), carry = null)
         if (queue.size > 1) loadQueueItems()
     }
 
@@ -508,6 +547,9 @@ class PlayerController(
         (_videoSize.value ?: fileShape)?.let { applyOrientation(it) }
     }
 
+    /** Whether [host] is the screen in charge: a new player screen takes over before the old one has stopped. */
+    fun isHost(host: Host): Boolean = this.host === host
+
     fun detachHost(host: Host) {
         if (this.host !== host) return
         this.host = null
@@ -516,7 +558,7 @@ class PlayerController(
 
     /**
      * The player screen became visible or stopped being visible. Cast devices are looked for
-     * only while it is, or while a cast runs.
+     * only while it is and its Cast sheet is open, or while a cast runs.
      */
     fun onScreenVisibilityChanged(visible: Boolean) {
         screenVisible = visible
@@ -542,7 +584,7 @@ class PlayerController(
         val startHeldBack = playWhenAttached || playOnResume
         playWhenAttached = false
         playOnResume = false
-        if (startHeldBack && mediaReady) startPlayback()
+        if (startHeldBack && mediaReady) requestStart()
         return true
     }
 
@@ -576,7 +618,6 @@ class PlayerController(
         subtitleDownloadJob?.cancel()
         autoSubtitleJob?.cancel()
         upNextJob?.cancel()
-        resumeBannerJob?.cancel()
         feedbackJob?.cancel()
         pictureWatchJob?.cancel()
         queueJob?.cancel()
@@ -610,8 +651,10 @@ class PlayerController(
                 queue = emptyList(),
                 queueIndex = 0,
                 feedback = null,
+                sleepTimer = null,
             )
         }
+        sleepAtEnd = false
         if (hadContent) PlayerDiagnostics.record("playback stopped")
         host?.finishPlayback()
     }
@@ -623,6 +666,7 @@ class PlayerController(
     private fun openSession(request: PlayRequest, carry: CarriedChoices?) {
         if (released) return
         saveProgress()
+        pauseAfterReopen = false
         openJob?.cancel()
         subtitleJob?.cancel()
         // Belong to the previous video. A download the user picked still finishes and is kept
@@ -630,7 +674,6 @@ class PlayerController(
         subtitleSearchJob?.cancel()
         autoSubtitleJob?.cancel()
         upNextJob?.cancel()
-        resumeBannerJob?.cancel()
         pictureWatchJob?.cancel()
         if (mediaPlayer.hasMedia()) {
             mediaPlayer.stop()
@@ -638,7 +681,8 @@ class PlayerController(
         }
         descriptor.closeQuietly()
         descriptor = null
-        audio.unregisterNoisyReceiver()
+        // Unplugged while it loads: it must not start on the speaker.
+        if (isCasting) audio.unregisterNoisyReceiver() else audio.registerNoisyReceiver()
         lastRequest = request
         nowPlaying = null
         mediaReady = false
@@ -647,6 +691,10 @@ class PlayerController(
         session++
         resetSession()
         carried = carry
+        if (carry != null) {
+            pickedSubtitles += carry.pickedSubtitles
+            pickedOn = carry.pickedOn
+        }
         val subtitleDelayMs = carry?.subtitleDelayMs ?: 0L
         _state.update { old -> freshState(old, title = request.title.orEmpty()).copy(subtitleDelayMs = subtitleDelayMs) }
         publishQueue()
@@ -770,7 +818,10 @@ class PlayerController(
         openSession(PlayRequest(videoId = videoId), carry = null)
     }
 
-    private suspend fun load(request: PlayRequest) {
+    private suspend fun load(asked: PlayRequest) {
+        val request = if (asked.notedAtMs != null) caughtUp(asked, asked.notedAtMs) else asked
+        // A retry must not look again: by then this session's own saves are the newest.
+        lastRequest = request
         val settings = graph.settings.settings.value
         val entry = findEntry(request)
         val uri = entry?.video?.uri ?: request.uri
@@ -825,11 +876,16 @@ class PlayerController(
         val carry = carried
         rememberedAudio = carry?.audioTrack ?: video?.audioTrackId
         rememberedSubtitle = carry?.subtitleTrack ?: video?.subtitleTrackId
+        val showBefore = currentShowKey
         currentShowKey = video?.showKey
         // A show's own audio language (owner: remembered per show) before the general preference.
         audioLanguage = showPreferences.audioLanguage(currentShowKey) ?: TrackLanguages.aliases(settings.preferredAudioLanguage)
-        // And the speed last chosen for it, unless a reopen carries one over.
-        if (carry == null) showPreferences.rate(currentShowKey)?.let { rate -> _state.update { it.copy(rate = rate) } }
+        // And the speed last chosen for it, unless a reopen carries one over. A show's own speed
+        // stays with that show: the film or show after it starts at normal speed.
+        if (carry == null) {
+            val rate = showPreferences.rate(currentShowKey) ?: if (currentShowKey == showBefore) _state.value.rate else 1f
+            _state.update { it.copy(rate = rate) }
+        }
         // Likewise the subtitle language (or none) last chosen for the show.
         showSubtitlesOff = showPreferences.subtitlesOff(currentShowKey)
         // A show's own choice, then its source's language (Preferences › Library), then the general one.
@@ -838,15 +894,15 @@ class PlayerController(
             ?: TrackLanguages.aliases(sourceLanguage ?: settings.preferredSubtitleLanguage)
         audioChoicePending = rememberedAudio != null || audioLanguage.isNotEmpty()
         val resumeAt = if (
-            video != null && settings.resumePlayback && !request.startOver && !video.watched &&
-            video.positionMs > 0L
+            // A watched video too: finishing it, or marking it watched, puts its position back to 0,
+            // so one with a position was being watched again (or left before its end).
+            video != null && settings.resumePlayback && !request.startOver && video.positionMs > 0L
         ) {
             video.positionMs
         } else {
             null
         }
         pendingSeekMs = request.startPositionMs ?: resumeAt
-        resumeBannerPending = request.startPositionMs == null && resumeAt != null
 
         startSubtitleSearch(current, settings)
 
@@ -883,6 +939,38 @@ class PlayerController(
         }
         startMedia(opened)
         loadNeighbours(entry)
+    }
+
+    /**
+     * [asked] was noted by a screen whose process is gone since. When the library saved something
+     * newer (the video, or the next ones, played on in the background), that is where to go on.
+     */
+    private suspend fun caughtUp(asked: PlayRequest, notedAtMs: Long): PlayRequest {
+        val request = asked.copy(notedAtMs = null)
+        val videoId = findEntry(request)?.video?.id ?: return request
+        val newer = try {
+            val videos = graph.library.observeVideos().first()
+            val queued = if (usesQueue) queue.playOrder.toHashSet() else null
+            withContext(Dispatchers.Default) {
+                val showKey = videos.firstOrNull { it.video.id == videoId }?.video?.showKey
+                val saved = videos.map { it.video }
+                    .filter { it.id == videoId || if (queued != null) it.id in queued else showKey != null && it.showKey == showKey }
+                    .map { PlaybackRules.Saved(it.id, it.positionMs, it.lastPlayedAt) }
+                PlaybackRules.playedSince(notedAtMs, videoId, saved)
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "Couldn't look for newer progress", e)
+            null
+        } ?: return request
+        PlayerDiagnostics.record("open: the library's position is newer than the screen's")
+        val position = newer.positionMs.takeIf { it > 0L }
+        if (newer.videoId == videoId) return request.copy(startPositionMs = position)
+        if (usesQueue) queue.moveTo(queue.playOrder.indexOf(newer.videoId)) else setQueue(listOf(newer.videoId), 0, queue.shuffled)
+        publishQueue()
+        updateNavigation()
+        return PlayRequest(videoId = newer.videoId, startPositionMs = position)
     }
 
     private suspend fun findEntry(request: PlayRequest): VideoWithMeta? {
@@ -978,6 +1066,8 @@ class PlayerController(
      */
     private fun requestStart() {
         when {
+            // Paused, or a call came in, while it loaded.
+            !_playRequested.value || pausedByFocusLoss -> holdStart()
             isHidden -> {
                 playOnResume = true
                 PlayerDiagnostics.record("start: waiting for the screen to come back")
@@ -989,6 +1079,22 @@ class PlayerController(
             }
             else -> startPlayback()
         }
+    }
+
+    /** Loaded, but not wanted right now: it waits as a paused video does, until play (or the end of the call). */
+    private fun holdStart() {
+        PlayerDiagnostics.record("start: held back, paused while it was loading")
+        pendingSeekMs?.let { _position.value = it }
+        _state.update { it.copy(isPlaying = false, isBuffering = false) }
+    }
+
+    /** Nothing is wanted to start any more: the headphones no longer matter, and the next video waits for a tap. */
+    private fun dropStart() {
+        audio.unregisterNoisyReceiver()
+        if (!ended || _state.value.finished) return
+        upNextJob?.cancel()
+        val card = _state.value.upNext
+        _state.update { it.copy(upNext = card?.copy(countdownSeconds = null), finished = card == null) }
     }
 
     /**
@@ -1007,8 +1113,10 @@ class PlayerController(
     private fun resetSession() {
         playbackStarted = false
         ended = false
+        seekTracker.clear()
+        pictureWanted = false
+        lengthSteady = true
         pendingSeekMs = null
-        resumeBannerPending = false
         rememberedAudio = null
         rememberedSubtitle = null
         audioChoicePending = false
@@ -1016,6 +1124,8 @@ class PlayerController(
         subtitleSetupDone = false
         pendingSubtitleRestore = null
         addedSubtitleFiles.clear()
+        pickedSubtitles.clear()
+        pickedOn = null
         tracksBeforeFiles = null
         subtitleResults = emptyMap()
         pendingDownloadTrack = null
@@ -1037,6 +1147,7 @@ class PlayerController(
         carried = null
         savedVideoTrack = null
         _videoSize.value = null
+        _position.value = 0L
     }
 
     /** Where chapter pictures come from: the file itself when it is on this device (as for the scrub frames), else none. */
@@ -1067,6 +1178,8 @@ class PlayerController(
         queueIndex = old.queueIndex,
         castDevices = old.castDevices,
         castingTo = old.castingTo,
+        // The timer runs on into the next video, so it shows there too.
+        sleepTimer = old.sleepTimer,
     )
 
     /**
@@ -1085,6 +1198,7 @@ class PlayerController(
         mediaPlayer.attachViews(layout, null, ENABLE_SUBTITLES, USE_TEXTURE_VIEW)
         attachedLayout = layout
         PlayerDiagnostics.record("surface attached")
+        pictureWanted = playbackStarted && !ended && !isCasting && _state.value.error == null && !mediaPlayer.isPlaying
         // The scale lives in the view helper that attachViews just created.
         mediaPlayer.setVideoScale(_state.value.aspect.toScaleType())
         if (playWhenAttached) {
@@ -1139,6 +1253,9 @@ class PlayerController(
         PlayerDiagnostics.record(if (inPictureInPicture) "picture-in-picture on" else "picture-in-picture off")
         if (inPictureInPicture) {
             scrubStartMs = null
+            // feedbackJob would have ended the run of ±10 s taps.
+            seekSeriesStartMs = null
+            seekSeriesTargetMs = null
             feedbackJob?.cancel()
             volumeHudJob?.cancel()
         }
@@ -1180,7 +1297,12 @@ class PlayerController(
             // Another video started while the file was copied: it isn't that video's subtitle.
             if (released || session != pickedFor) return@launch
             val added = file != null && addSubtitleFile(file, select = true)
-            if (added) pendingSubtitleRestore = null
+            if (added && file != null) {
+                pendingSubtitleRestore = null
+                pickedSubtitles.remove(file)
+                pickedSubtitles += file
+                pickedOn = file
+            }
             showLabel(if (added) "Subtitles added" else "Couldn't load that subtitle file")
             resumeAfterPicking()
         }
@@ -1190,9 +1312,13 @@ class PlayerController(
     fun saveProgress() {
         if (released || !playbackStarted || ended || pendingSeekMs != null || _state.value.error != null) return
         val videoId = nowPlaying?.videoId ?: return
-        val position = mediaPlayer.time
+        val clock = mediaPlayer.time
         val duration = mediaPlayer.length.takeIf { it > 0 } ?: _state.value.durationMs
-        if (position < 0 || duration <= 0) return
+        if (clock < 0 || duration <= 0) return
+        val position = seekTracker.position(clock)
+        if (seekTracker.pending) {
+            PlayerDiagnostics.record("save: the seek hasn't landed (clock ${formatPosition(clock)}), saved ${formatPosition(position)}")
+        }
         persistPlayback(videoId, position, duration)
     }
 
@@ -1214,7 +1340,6 @@ class PlayerController(
         subtitleDownloadJob?.cancel()
         autoSubtitleJob?.cancel()
         upNextJob?.cancel()
-        resumeBannerJob?.cancel()
         feedbackJob?.cancel()
         pictureWatchJob?.cancel()
         queueJob?.cancel()
@@ -1244,12 +1369,13 @@ class PlayerController(
     override fun play() {
         if (released || !hasContent) return
         pausedByFocusLoss = false
+        pauseAfterReopen = false
         // Played again after (or while) the sleep timer faded it out: the picture and sound come back.
         if (_state.value.sleepDim > 0f) setSleepTimer(0)
         val request = lastRequest
         if (_state.value.error != null && request != null) {
             // Retry, continuing where it stopped when it had started.
-            val position = _state.value.positionMs.takeIf { playbackStarted && it > 0 }
+            val position = _position.value.takeIf { playbackStarted && it > 0 }
             openSession(request.copy(startPositionMs = position ?: request.startPositionMs), carry = null)
             return
         }
@@ -1266,18 +1392,21 @@ class PlayerController(
             playOnResume = true
             return
         }
-        startPlayback()
+        if (playbackStarted) startPlayback() else requestStart()
     }
 
     override fun pause() {
         if (released) return
         pausedByFocusLoss = false
         _playRequested.value = false
-        if (mediaPlayer.isPlaying) mediaPlayer.pause()
+        // Not playing yet: requestStart() and onPlaying() see that it is no longer wanted.
+        if (mediaPlayer.isPlaying) mediaPlayer.pause() else dropStart()
     }
 
     override fun seekTo(positionMs: Long) {
         if (released || !_state.value.seekable) return
+        seekSeriesStartMs = null
+        seekSeriesTargetMs = null
         seekInternal(clampPosition(positionMs))
     }
 
@@ -1303,6 +1432,8 @@ class PlayerController(
         val feedback = GestureFeedback.Seek(target, target - start, current.durationMs)
         if (commit) {
             scrubStartMs = null
+            seekSeriesStartMs = null
+            seekSeriesTargetMs = null
             frameJob?.cancel()
             _state.update { it.copy(scrubFrame = null) }
             seekInternal(target)
@@ -1405,6 +1536,7 @@ class PlayerController(
         mediaPlayer.setSpuTrack(id)
         pendingSubtitleRestore = null
         rememberedSubtitle = id
+        pickedOn = pickedSubtitles.firstOrNull { trackOfFile(it.absolutePath) == id }
         refreshTracks()
         val name = _state.value.subtitleTracks.firstOrNull { it.id == id }?.name
         showLabel(if (id == DISABLED_TRACK) "Subtitles off" else name ?: "Subtitles on")
@@ -1510,17 +1642,6 @@ class PlayerController(
         if (!released && !isCasting && host != null && host.supportsPictureInPicture) host.enterPictureInPicture()
     }
 
-    override fun startOver() {
-        resumeBannerJob?.cancel()
-        _state.update { it.copy(resumedFromMs = null) }
-        if (!released) seekInternal(0)
-    }
-
-    override fun dismissResumeBanner() {
-        resumeBannerJob?.cancel()
-        _state.update { it.copy(resumedFromMs = null) }
-    }
-
     override fun playNext() {
         if (released || !hasContent) return
         if (usesQueue) {
@@ -1544,7 +1665,10 @@ class PlayerController(
     override fun cancelUpNext() {
         upNextJob?.cancel()
         // Ended, and nothing follows now.
-        if (ended) _playRequested.value = false
+        if (ended) {
+            _playRequested.value = false
+            audio.unregisterNoisyReceiver()
+        }
         _state.update { it.copy(upNext = null) }
     }
 
@@ -1735,14 +1859,10 @@ class PlayerController(
         val current = _state.value
         val resumeAtMs = when {
             !playbackStarted -> null
-            current.error != null -> current.positionMs
+            current.error != null -> _position.value
             else -> currentPositionMs()
         }?.takeIf { it > 0 }
-        val carry = CarriedChoices(
-            audioTrack = rememberedAudio ?: carried?.audioTrack,
-            subtitleTrack = rememberedSubtitle ?: carried?.subtitleTrack,
-            subtitleDelayMs = current.subtitleDelayMs,
-        )
+        val carry = carriedChoices()
         if (hasContent && mediaPlayer.hasMedia()) {
             // Stopped before the switch: setting a renderer on a running input would move it
             // there by itself, just before it is stopped and opened again.
@@ -1782,9 +1902,20 @@ class PlayerController(
         updateCastDiscovery()
     }
 
-    /** Discovery runs while the screen is visible or a cast runs. */
+    /** The Cast sheet is open. */
+    private var castSheetOpen = false
+
+    override fun setCastSheetOpen(open: Boolean) {
+        castSheetOpen = open
+        updateCastDiscovery()
+    }
+
+    /**
+     * Discovery runs while the Cast sheet is open on a visible screen, or a cast runs: it keeps the
+     * Wi-Fi awake, which a whole film's length of it isn't worth.
+     */
     private fun updateCastDiscovery() {
-        if (!released && (screenVisible || isCasting)) castDiscovery.start() else castDiscovery.stop()
+        if (!released && ((screenVisible && castSheetOpen) || isCasting)) castDiscovery.start() else castDiscovery.stop()
     }
 
     private fun onCastDevicesChanged(devices: List<CastDeviceUi>) {
@@ -1817,6 +1948,7 @@ class PlayerController(
             MediaPlayer.Event.TimeChanged -> onTimeChanged(event.timeChanged)
             MediaPlayer.Event.LengthChanged -> {
                 val length = event.lengthChanged.coerceAtLeast(0L)
+                if (!PlaybackRules.lengthHolds(_state.value.durationMs, length)) lengthSteady = false
                 _state.update { it.copy(durationMs = length) }
                 // Some containers only list their chapters once the length is known.
                 if (playbackStarted) refreshChapters()
@@ -1838,6 +1970,11 @@ class PlayerController(
             }
             MediaPlayer.Event.ESDeleted, MediaPlayer.Event.ESSelected -> {
                 onTracksChanged(added = false)
+                if (event.type == MediaPlayer.Event.ESSelected && event.esChangedType == IMedia.Track.Type.Video &&
+                    event.esChangedID != DISABLED_TRACK
+                ) {
+                    showPausedPicture()
+                }
                 // A video that starts in the background gets its track turned off as soon as it has one.
                 if (inBackground && event.esChangedType == IMedia.Track.Type.Video) disableVideo()
             }
@@ -1867,26 +2004,28 @@ class PlayerController(
     private fun onPlaying() {
         // Left while the media was still opening: the setup below runs, then it waits paused.
         val unseen = isHidden
-        _state.update { it.copy(isPlaying = !unseen, error = null) }
-        if (!unseen && !isCasting) {
+        val firstStart = !playbackStarted
+        // Paused (or a call came in) after it was told to start and before it did: the same.
+        // First starts only; later ones are paused directly, and a TV's own remote may resume a cast.
+        val unwanted = firstStart && (!_playRequested.value || pausedByFocusLoss)
+        _state.update { it.copy(isPlaying = !unseen && !unwanted, error = null) }
+        if (!unseen && !unwanted && !isCasting) {
             audio.requestFocus()
             audio.registerNoisyReceiver()
         }
-        val firstStart = !playbackStarted
         playbackStarted = true
         pendingSeekMs?.let { target ->
             pendingSeekMs = null
             if (mediaPlayer.isSeekable) {
-                mediaPlayer.setTime(target)
+                setTime(target)
                 lastPositionUpdate = SystemClock.uptimeMillis()
-                _state.update { it.copy(positionMs = target) }
-                // No "Resumed at … · Start Over" pill (owner: no interruptions); it just plays on.
+                _position.value = target
             }
-            resumeBannerPending = false
         }
         if (firstStart) {
             val rate = _state.value.rate
-            if (rate != 1f) mediaPlayer.setRate(rate)
+            // The player keeps the rate of the video before.
+            if (rate != mediaPlayer.rate) mediaPlayer.setRate(rate)
             // The delay set for these earbuds (or the speaker) before.
             val audioDelayMs = audioDelays.get(audioDelays.currentOutput())
             if (audioDelayMs != 0L) mediaPlayer.setAudioDelay(audioDelayMs * 1_000)
@@ -1900,6 +2039,10 @@ class PlayerController(
             trySetupSubtitles()
         }
         when {
+            unwanted -> {
+                PlayerDiagnostics.record("start: paused again, it was paused while opening")
+                if (mediaPlayer.isPlaying) mediaPlayer.pause()
+            }
             unseen -> {
                 playOnResume = true
                 mediaPlayer.pause()
@@ -1932,7 +2075,8 @@ class PlayerController(
     private fun onPaused() {
         pictureWatchJob?.cancel()
         val position = currentPositionMs()
-        _state.update { it.copy(isPlaying = false, positionMs = position) }
+        _position.value = position
+        _state.update { it.copy(isPlaying = false) }
         audio.unregisterNoisyReceiver()
         saveProgress()
     }
@@ -1945,17 +2089,44 @@ class PlayerController(
 
     private fun onEndReached() {
         pictureWatchJob?.cancel()
+        seekTracker.clear()
+        val duration = _state.value.durationMs.takeIf { it > 0 } ?: mediaPlayer.length.coerceAtLeast(0L)
+        if (endedEarly(duration)) return
         ended = true
         audio.unregisterNoisyReceiver()
-        val duration = _state.value.durationMs.takeIf { it > 0 } ?: mediaPlayer.length.coerceAtLeast(0L)
-        resumeBannerJob?.cancel()
-        _state.update {
-            it.copy(isPlaying = false, isBuffering = false, positionMs = duration, resumedFromMs = null)
-        }
+        _position.value = duration
+        _state.update { it.copy(isPlaying = false, isBuffering = false) }
         val videoId = nowPlaying?.videoId
         // Saving the full length marks it watched.
         if (videoId != null && duration > 0) persistPlayback(videoId, duration, duration)
         continueAfterEnd()
+    }
+
+    /**
+     * The connection broke: libVLC says "end reached" for that too. The video is not watched and
+     * nothing follows; its place is kept, and Try Again goes on from there. True when that is
+     * what happened.
+     */
+    private fun endedEarly(duration: Long): Boolean {
+        val current = nowPlaying ?: return false
+        val reached = _position.value
+        val early = !isCasting && PlaybackRules.endedEarly(
+            network = !current.kind.isLocal,
+            seekable = _state.value.seekable,
+            lengthSteady = lengthSteady,
+            durationMs = duration,
+            positionMs = reached,
+            lastEarlyEndMs = earlyEnd?.takeIf { it.first == current.uri }?.second,
+        )
+        if (!early) return false
+        earlyEnd = current.uri to reached
+        val line = "end reached at ${formatPosition(reached)} of ${formatPosition(duration)}: taken as a lost connection"
+        PlayerDiagnostics.record(line)
+        CrashReporter.log("Player: $line")
+        current.videoId?.let { persistPlayback(it, reached, duration) }
+        showError(errorMessage(current.kind))
+        mediaPlayer.stop()
+        return true
     }
 
     /**
@@ -2015,6 +2186,7 @@ class PlayerController(
                 }
             }
             _playRequested.value = automatic
+            if (automatic && !isCasting) audio.registerNoisyReceiver()
             offerUpNext(next, countdown = if (automatic) UP_NEXT_COUNTDOWN_SECONDS else null)
         }
     }
@@ -2116,11 +2288,7 @@ class PlayerController(
         val position = if (playbackStarted) currentPositionMs().takeIf { it > 0 } else null
         PlayerDiagnostics.record("decoding: $reason with hardware decoding, reopening in software")
         CrashReporter.log("Player: $reason with hardware decoding, switched to software decoding")
-        val carry = CarriedChoices(
-            audioTrack = rememberedAudio,
-            subtitleTrack = rememberedSubtitle,
-            subtitleDelayMs = _state.value.subtitleDelayMs,
-        )
+        val carry = carriedChoices()
         openSession(request.copy(startPositionMs = position ?: request.startPositionMs), carry)
         showFeedback(GestureFeedback.Label("Switched to software decoding"), SOFTWARE_DECODING_LABEL_MS)
         return true
@@ -2170,9 +2338,12 @@ class PlayerController(
 
     private fun onTimeChanged(timeMs: Long) {
         val now = SystemClock.uptimeMillis()
+        if (seekTracker.onTime(timeMs, now)) PlayerDiagnostics.record("seek landed at ${formatPosition(timeMs)}")
+        // Still the old place: the position stays at the target.
+        if (seekTracker.pending) return
         if (now - lastPositionUpdate < POSITION_UPDATE_INTERVAL_MS) return
         lastPositionUpdate = now
-        _state.update { it.copy(positionMs = timeMs) }
+        _position.value = timeMs
     }
 
     private fun onVideoOutput() {
@@ -2233,6 +2404,20 @@ class PlayerController(
         mediaPlayer.setVideoTrack(target)
         PlayerDiagnostics.record("background: video track on")
         return true
+    }
+
+    /**
+     * The screen came back to a paused video: libVLC turned the picture off with the old surface
+     * and on again with the new one, but a paused input decodes nothing, so it would stay black.
+     * A seek to where it is decodes that frame. Without the track event nothing is done.
+     */
+    private fun showPausedPicture() {
+        if (!pictureWanted) return
+        pictureWanted = false
+        if (inBackground || isCasting || ended || mediaPlayer.isPlaying || !mediaPlayer.isSeekable) return
+        val position = currentPositionMs()
+        PlayerDiagnostics.record("picture: paused on a new surface, drawn again at ${formatPosition(position)}")
+        setTime(position)
     }
 
     private fun onTracksChanged(added: Boolean) {
@@ -2360,7 +2545,10 @@ class PlayerController(
         // The setting asks for captions when the media volume is off as the video opens.
         val mutedCaptions = graph.settings.settings.value.captionsWhenMuted &&
             audioManager.getStreamVolume(AudioManager.STREAM_MUSIC) == 0
+        val picked = pickedOn
         when {
+            // Picked by hand before a reopen: on again, whatever else there is.
+            picked != null -> Unit
             remembered == DISABLED_TRACK -> mediaPlayer.setSpuTrack(DISABLED_TRACK)
             remembered != null && embedded.any { it.id == remembered } -> mediaPlayer.setSpuTrack(remembered)
             // Most likely an external file: its track appears once the slave below is loaded.
@@ -2392,6 +2580,10 @@ class PlayerController(
         for (file in external) {
             if (file.absolutePath !in addedSubtitleFiles) addSubtitleFile(file, select = file == selected)
         }
+        // After the video's own files, as they were added before: the tracks keep their numbers.
+        for (file in pickedSubtitles) {
+            if (file.absolutePath !in addedSubtitleFiles) addSubtitleFile(file, select = file == picked)
+        }
         addExternalAudioTracks()
         refreshTracks()
         if (!showSubtitlesOff || remembered != null) {
@@ -2419,11 +2611,13 @@ class PlayerController(
                 ?: return "That subtitle is loaded already: choose it in the subtitle tracks"
             mediaPlayer.setSpuTrack(track)
             pendingSubtitleRestore = null
+            pickedOn = null
             rememberedSubtitle = track
             refreshTracks()
             saveTrackChoice()
             return null
         }
+        pickedOn = null
         val before = realTracks(mediaPlayer.spuTracks).map { it.id }.toSet()
         if (!addSubtitleFile(file, select = true)) return "Couldn't load that subtitle file"
         pendingDownloadTrack = PendingTrack(path, before)
@@ -2726,6 +2920,8 @@ class PlayerController(
             val seconds = remaining
             _state.update { it.copy(upNext = it.upNext?.copy(countdownSeconds = seconds)) }
         }
+        // A call came in meanwhile: the next one waits for it to end.
+        while (pausedByFocusLoss) delay(FOCUS_CHECK_MS)
         playNext()
     }
 
@@ -2761,15 +2957,21 @@ class PlayerController(
         if (!playbackStarted) {
             // Not playing yet: replaces the resume point instead.
             pendingSeekMs = targetMs
-            resumeBannerPending = false
         } else {
-            mediaPlayer.setTime(targetMs)
+            setTime(targetMs)
         }
         lastPositionUpdate = SystemClock.uptimeMillis()
-        _state.update { it.copy(positionMs = targetMs) }
+        _position.value = targetMs
     }
 
-    private fun currentPositionMs(): Long = mediaPlayer.time.takeIf { it >= 0 } ?: _state.value.positionMs
+    private fun setTime(targetMs: Long) {
+        seekTracker.onSeek(targetMs, fromMs = currentPositionMs(), nowMs = SystemClock.uptimeMillis())
+        mediaPlayer.setTime(targetMs)
+    }
+
+    /** Where playback is, or is about to be once a seek lands. */
+    private fun currentPositionMs(): Long =
+        seekTracker.position(mediaPlayer.time.takeIf { it >= 0 } ?: _position.value)
 
     private fun clampPosition(positionMs: Long): Long {
         val duration = _state.value.durationMs
@@ -2795,16 +2997,8 @@ class PlayerController(
 
     private fun showError(message: String) {
         _playRequested.value = false
+        audio.unregisterNoisyReceiver()
         _state.update { it.copy(error = message, isPlaying = false, isBuffering = false) }
-    }
-
-    private fun showResumeBanner(positionMs: Long) {
-        resumeBannerJob?.cancel()
-        _state.update { it.copy(resumedFromMs = positionMs) }
-        resumeBannerJob = scope.launch {
-            delay(RESUME_BANNER_MS)
-            _state.update { it.copy(resumedFromMs = null) }
-        }
     }
 
     override fun toggleNightMode() {
@@ -2852,20 +3046,26 @@ class PlayerController(
         }
     }
 
+    /** What the user chose in this session, for the same video opened again. */
+    private fun carriedChoices() = CarriedChoices(
+        audioTrack = rememberedAudio ?: carried?.audioTrack,
+        subtitleTrack = rememberedSubtitle ?: carried?.subtitleTrack,
+        subtitleDelayMs = _state.value.subtitleDelayMs,
+        pickedSubtitles = pickedSubtitles.toList(),
+        pickedOn = pickedOn,
+    )
+
     private fun reopenForSubtitleSize() {
         val request = lastRequest
         if (released || request == null || !hasContent || !mediaReady || ended || isCasting || !playbackStarted) return
         val current = _state.value
         if (current.error != null) return
-        val carry = CarriedChoices(
-            audioTrack = rememberedAudio ?: carried?.audioTrack,
-            subtitleTrack = rememberedSubtitle ?: carried?.subtitleTrack,
-            subtitleDelayMs = current.subtitleDelayMs,
-        )
+        val carry = carriedChoices()
         val position = currentPositionMs().takeIf { it > 0 } ?: request.startPositionMs
         PlayerDiagnostics.record("subtitles: size changed, reopening at the same position")
-        pauseAfterReopen = !mediaPlayer.isPlaying
+        val paused = !mediaPlayer.isPlaying
         openSession(request.copy(startPositionMs = position), carry)
+        pauseAfterReopen = paused
     }
 
     override fun setSleepTimer(minutes: Int) {
@@ -2994,16 +3194,15 @@ class PlayerController(
 
         const val SAVE_INTERVAL_MS = 10_000L
         const val POSITION_UPDATE_INTERVAL_MS = 250L
-        const val RESUME_MIN_MS = 10_000L
         const val HOLD_RATE = 2f
         const val FRAME_MS = 42L
-        const val RESUME_BANNER_MS = 6_000L
         const val GESTURE_FEEDBACK_MS = 600L
         const val LABEL_MS = 1_200L
 
         /** A sentence to read (a download failed, a subtitle was fetched) stays longer than a label. */
         const val MESSAGE_LABEL_MS = 4_000L
         const val UP_NEXT_COUNTDOWN_SECONDS = 8
+        const val FOCUS_CHECK_MS = 500L
 
         const val MIN_RATE = 0.25f
         const val MAX_RATE = 4f

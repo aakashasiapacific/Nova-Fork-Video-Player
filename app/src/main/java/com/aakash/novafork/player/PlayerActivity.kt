@@ -23,6 +23,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toAndroidRect
 import androidx.compose.ui.layout.boundsInWindow
@@ -131,8 +132,11 @@ class PlayerActivity : ComponentActivity(), PlayerController.Host {
                     val current = controller
                     if (current != null) {
                         val state by current.state.collectAsStateWithLifecycle()
+                        // Handed over unread: only what draws the time is drawn again as it moves.
+                        val position = current.position.collectAsStateWithLifecycle()
                         PlayerScreen(
                             state = state,
+                            position = remember(position) { { position.value } },
                             actions = current,
                             layout = rememberDeviceLayout(settings.layoutMode),
                             copyFrame = { onCopied ->
@@ -208,10 +212,12 @@ class PlayerActivity : ComponentActivity(), PlayerController.Host {
         if (restore != null && controller.hasContent) return
         val position = restore?.getLong(KEY_POSITION, 0L)?.takeIf { it > 0 }
         val restoredVideoId = restore?.getLong(KEY_VIDEO_ID, 0L)?.takeIf { it > 0 }
+        val notedAt = restore?.getLong(KEY_NOTED_AT, 0L)?.takeIf { it > 0 }
         if (intent.action == PlayerIntents.ACTION_SHOW_PLAYER) {
             when {
                 controller.hasContent -> Unit
-                restoredVideoId != null -> controller.open(PlayRequest(videoId = restoredVideoId, startPositionMs = position))
+                restoredVideoId != null ->
+                    controller.open(PlayRequest(videoId = restoredVideoId, startPositionMs = position, notedAtMs = notedAt))
                 // Playback ended while the notification was being tapped.
                 else -> finish()
             }
@@ -219,15 +225,15 @@ class PlayerActivity : ComponentActivity(), PlayerController.Host {
         }
         val queue = QueueRequest.fromIntent(intent)
         if (queue != null) {
-            controller.openQueue(queue.startingAt(restoredVideoId), startPositionMs = position)
+            controller.openQueue(queue.startingAt(restoredVideoId), startPositionMs = position, notedAtMs = notedAt)
             return
         }
         val request = PlayRequest.fromIntent(intent)
         when {
             // The player had moved on (next episode) before the process was gone.
             restoredVideoId != null && request?.videoId != restoredVideoId ->
-                controller.open(PlayRequest(videoId = restoredVideoId, startPositionMs = position))
-            request != null -> controller.open(request.copy(startPositionMs = position))
+                controller.open(PlayRequest(videoId = restoredVideoId, startPositionMs = position, notedAtMs = notedAt))
+            request != null -> controller.open(request.copy(startPositionMs = position, notedAtMs = notedAt))
             !controller.hasContent -> finish()
         }
     }
@@ -290,6 +296,8 @@ class PlayerActivity : ComponentActivity(), PlayerController.Host {
         super.onStop()
         val playback = service ?: return
         val controller = playback.controller
+        // Another video was opened in a new player screen: what plays now is that screen's.
+        if (!controller.isHost(this)) return
         if (isInPictureInPictureMode && isScreenOn()) {
             // The PiP window was dismissed.
             PlayerDiagnostics.record("picture-in-picture window closed")
@@ -339,6 +347,7 @@ class PlayerActivity : ComponentActivity(), PlayerController.Host {
             return
         }
         outState.putLong(KEY_POSITION, current.positionMs)
+        outState.putLong(KEY_NOTED_AT, System.currentTimeMillis())
         current.currentVideoId?.let { outState.putLong(KEY_VIDEO_ID, it) }
     }
 
@@ -551,6 +560,7 @@ class PlayerActivity : ComponentActivity(), PlayerController.Host {
         const val TAG = "PlayerActivity"
         const val KEY_POSITION = "player_position_ms"
         const val KEY_VIDEO_ID = "player_video_id"
+        const val KEY_NOTED_AT = "player_noted_at"
     }
 }
 
