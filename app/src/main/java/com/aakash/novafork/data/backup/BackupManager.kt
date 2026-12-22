@@ -8,14 +8,19 @@ import androidx.room.withTransaction
 import com.aakash.novafork.core.library.LibraryKeys
 import com.aakash.novafork.data.LibraryRepository
 import com.aakash.novafork.data.PrefsSettingsStore
+import com.aakash.novafork.data.TitleOverrides
+import com.aakash.novafork.data.ServerMetadata
 import com.aakash.novafork.data.Settings
 import com.aakash.novafork.data.SettingsStore
+import com.aakash.novafork.data.db.ArtworkChoiceEntity
 import com.aakash.novafork.data.db.MatchState
 import com.aakash.novafork.data.db.NovaDatabase
 import com.aakash.novafork.data.db.SQL_CHUNK
 import com.aakash.novafork.data.db.SourceEntity
 import com.aakash.novafork.data.db.SourceType
 import com.aakash.novafork.data.db.VideoEntity
+import com.aakash.novafork.data.db.VideoFavoriteEntity
+import com.aakash.novafork.data.db.WatchlistEntity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.IOException
@@ -28,7 +33,8 @@ private const val TAG = "BackupManager"
 
 /**
  * Backs up and restores what the user put into the app: settings (the whole settings file),
- * sources, each video's playback state, Identify's manual matches and playlists.
+ * sources, each video's playback state, each song's plays, Identify's manual matches and
+ * playlists of videos and songs.
  *
  * A restore replaces the settings, adds the sources this device doesn't have and applies the
  * rest to the videos it finds (see [VideoMatcher]); entries whose videos are not in the library
@@ -45,6 +51,8 @@ class BackupManager(
     private val appVersion: String,
     reloadSettings: (() -> Settings)? = null,
     private val clock: () -> Long = System::currentTimeMillis,
+    /** "Rename in Library" titles, backed up and restored by their TMDB key. */
+    private val titleOverrides: TitleOverrides? = null,
 ) {
     private val appContext: Context = context.applicationContext
     private val reload: () -> Settings = reloadSettings ?: { PrefsSettingsStore(appContext).settings.value }
@@ -52,6 +60,13 @@ class BackupManager(
     private val sourceDao = database.sourceDao()
     private val videoDao = database.videoDao()
     private val playlistDao = database.playlistDao()
+    private val playlistSongDao = database.playlistSongDao()
+    private val songDao = database.songDao()
+    private val watchlistDao = database.watchlistDao()
+    private val videoFavoriteDao = database.videoFavoriteDao()
+    private val favoriteSongDao = database.favoriteSongDao()
+    private val noteDao = database.titleNoteDao()
+    private val metadataDao = database.metadataDao()
 
     private val settingsPrefs: SharedPreferences
         get() = appContext.getSharedPreferences(SettingsBackup.PREFS_NAME, Context.MODE_PRIVATE)
@@ -71,6 +86,30 @@ class BackupManager(
             val sources = sourceDao.all()
             val sourcesById = sources.associateBy { it.id }
             val withState = videoDao.withUserState()
+            val watchlist = watchlistDao.all().map { it.itemKey to it.addedAt }
+            val starred = videoFavoriteDao.all().map { it.itemKey to it.addedAt }
+            // "v:<id>" keys name this device's video ids; they travel as references to the files.
+            val savedVideos = (watchlist + starred).mapNotNull { (key, _) -> videoIdOf(key) }.distinct().chunked(SQL_CHUNK)
+                .flatMap { videoDao.byIds(it) }
+                .associateBy { it.id }
+            fun saved(key: String, addedAt: Long): BackupSavedItem? = when {
+                key.startsWith(SHOW_PREFIX) -> {
+                    val show = key.removePrefix(SHOW_PREFIX)
+                    val server = serverSourceId(show)?.let(sourcesById::get)
+                    BackupSavedItem(showKey = show, sourceType = server?.type?.name, sourceLocation = server?.location, addedAt = addedAt)
+                }
+                else -> videoIdOf(key)?.let(savedVideos::get)?.let { video ->
+                    BackupSavedItem(video = VideoMatcher.refOf(video, sourcesById[video.sourceId], includeSecrets), addedAt = addedAt)
+                }
+            }
+            val notes = noteDao.all()
+            val notedVideos = notes.mapNotNull { noteVideoId(it.titleKey) }.chunked(SQL_CHUNK)
+                .flatMap { videoDao.byIds(it) }
+                .associateBy { it.id }
+            val songStars = favoriteSongDao.all()
+            val starredSongs = songStars.map { it.songId }.chunked(SQL_CHUNK)
+                .flatMap { songDao.byIds(it) }
+                .associateBy { it.id }
             NovaBackup(
                 appVersion = appVersion,
                 createdAt = clock(),
@@ -94,13 +133,53 @@ class BackupManager(
                     val videos = items.map { it.videoId }.distinct().chunked(SQL_CHUNK)
                         .flatMap { videoDao.byIds(it) }
                         .associateBy { it.id }
+                    val songItems = playlistSongDao.items(playlist.id)
+                    val songs = songItems.map { it.songId }.distinct().chunked(SQL_CHUNK)
+                        .flatMap { songDao.byIds(it) }
+                        .associateBy { it.id }
                     BackupPlaylist(
                         name = playlist.name,
                         createdAt = playlist.createdAt,
                         items = items.mapNotNull { item ->
                             videos[item.videoId]?.let { VideoMatcher.refOf(it, sourcesById[it.sourceId], includeSecrets) }
                         },
+                        songs = songItems.mapNotNull { item ->
+                            songs[item.songId]?.let { SongMatcher.refOf(it, sourcesById[it.sourceId]) }
+                        },
                     )
+                },
+                songs = songDao.withPlays().map { song ->
+                    BackupSongState(
+                        song = SongMatcher.refOf(song, sourcesById[song.sourceId]),
+                        playCount = song.playCount,
+                        lastPlayedAt = song.lastPlayedAt,
+                    )
+                },
+                watchlist = watchlist.mapNotNull { (key, addedAt) -> saved(key, addedAt) },
+                videoFavorites = starred.mapNotNull { (key, addedAt) -> saved(key, addedAt) },
+                titleOverrides = titleOverrides?.titles?.value.orEmpty().filterKeys { it.isPortableTitleKey() },
+                titleNotes = notes.mapNotNull { row ->
+                    val videoId = noteVideoId(row.titleKey)
+                    val video = videoId?.let(notedVideos::get)
+                    if (videoId != null && video == null) return@mapNotNull null
+                    val server = serverSourceId(row.titleKey)?.let(sourcesById::get)
+                    BackupTitleNote(
+                        titleKey = row.titleKey.takeIf { video == null },
+                        video = video?.let { VideoMatcher.refOf(it, sourcesById[it.sourceId], includeSecrets) },
+                        sourceType = server?.type?.name,
+                        sourceLocation = server?.location,
+                        rating = row.rating,
+                        note = row.note,
+                        language = row.language,
+                        updatedAt = row.updatedAt,
+                    )
+                },
+                artwork = metadataDao.artworkChoices().filter { it.metadataKey.isPortableTitleKey() }
+                    .map { BackupArtwork(it.metadataKey, it.posterPath, it.backdropPath) },
+                songFavorites = songStars.mapNotNull { star ->
+                    starredSongs[star.songId]?.let { song ->
+                        BackupSongFavorite(SongMatcher.refOf(song, sourcesById[song.sourceId]), star.addedAt)
+                    }
                 },
             )
         }
@@ -170,8 +249,30 @@ class BackupManager(
      * Folders picked with the system picker come back only where this device still grants access
      * to them: the rest are reported in [RestoreReport.foldersToPick]. The caller scans
      * [RestoreReport.addedSourceIds].
+     *
+     * With [progressOnly] nothing but the videos' playback state (resume points, watched, plays and
+     * the tracks picked) is restored: settings, sources, playlists and all else stay as they are.
      */
-    suspend fun restore(backup: NovaBackup): RestoreReport {
+    suspend fun restore(backup: NovaBackup, progressOnly: Boolean = false): RestoreReport {
+        if (progressOnly) {
+            pending.add(videos = backup.videos, matches = emptyList(), playlistItems = emptyList())
+            val result = pending.apply(library, identify = false)
+            return RestoreReport(
+                settings = 0,
+                sourcesAdded = 0,
+                sourcesExisting = 0,
+                sourcesSkipped = 0,
+                foldersToPick = emptyList(),
+                addedSourceIds = emptyList(),
+                playlistsCreated = 0,
+                applied = result.applied,
+                waiting = result.waiting,
+                matchesFailed = 0,
+            )
+        }
+        titleOverrides?.let { overrides ->
+            backup.titleOverrides.filterKeys { it.isPortableTitleKey() }.forEach { (key, title) -> overrides.set(key, title) }
+        }
         val settingsWritten = withContext(Dispatchers.IO) { SettingsBackup.restore(settingsPrefs, backup.settings) }
         if (settingsWritten > 0) {
             val restored = withContext(Dispatchers.IO) { reload() }
@@ -219,6 +320,8 @@ class BackupManager(
             }
         }
 
+        restoreTitles(backup)
+
         val playlistNames = backup.playlists.map { it.name.trim() }.filter { it.isNotEmpty() }.distinct()
         val known = withContext(Dispatchers.IO) { playlistDao.all().mapTo(HashSet()) { it.name } }
         var playlistsCreated = 0
@@ -234,12 +337,43 @@ class BackupManager(
             }
         }
 
+        // Shows are saved by their library key (a media server's under its source here): they go in at once.
+        // Movies and videos wait in the pending restore like the rest until their files are found.
+        val showsSaved = withContext(Dispatchers.IO) {
+            database.withTransaction {
+                var added = 0
+                for (item in backup.watchlist) {
+                    val show = showKeyHere(item) ?: continue
+                    if (watchlistDao.count(SHOW_PREFIX + show) == 0) added++
+                    watchlistDao.add(WatchlistEntity(SHOW_PREFIX + show, item.addedAt.takeIf { it > 0 } ?: clock()))
+                }
+                val stars = videoFavoriteDao.all().mapTo(HashSet()) { it.itemKey }
+                for (item in backup.videoFavorites) {
+                    val show = showKeyHere(item) ?: continue
+                    if (stars.add(SHOW_PREFIX + show)) {
+                        videoFavoriteDao.add(VideoFavoriteEntity(SHOW_PREFIX + show, item.addedAt.takeIf { it > 0 } ?: clock()))
+                        added++
+                    }
+                }
+                added
+            }
+        }
+
         pending.add(
+            savedVideos = backup.watchlist.mapNotNull { item -> item.video?.let { PendingSavedVideo(WATCHLIST, it, item.addedAt) } } +
+                backup.videoFavorites.mapNotNull { item -> item.video?.let { PendingSavedVideo(FAVORITES, it, item.addedAt) } },
+            songFavorites = backup.songFavorites,
+            titleNotes = backup.titleNotes.filter { it.video != null },
             videos = backup.videos,
             matches = backup.matches,
             playlistItems = backup.playlists.flatMap { playlist ->
                 val name = playlist.name.trim()
                 if (name.isEmpty()) emptyList() else playlist.items.map { PendingPlaylistItem(name, it) }
+            },
+            songs = backup.songs,
+            songPlaylistItems = backup.playlists.flatMap { playlist ->
+                val name = playlist.name.trim()
+                if (name.isEmpty()) emptyList() else playlist.songs.map { PendingSongPlaylistItem(name, it) }
             },
         )
         val result = pending.apply(library, identify = true)
@@ -251,10 +385,48 @@ class BackupManager(
             foldersToPick = foldersToPick,
             addedSourceIds = added,
             playlistsCreated = playlistsCreated,
-            applied = result.applied,
+            applied = result.applied + RestoreCounts(saved = showsSaved),
             waiting = result.waiting,
             matchesFailed = result.matchesFailed,
         )
+    }
+
+    /** Picked artwork, and the ratings, notes and languages of titles known by a key. */
+    private suspend fun restoreTitles(backup: NovaBackup) = withContext(Dispatchers.IO) {
+        var refetch = false
+        database.withTransaction {
+            for (choice in backup.artwork) {
+                if (!choice.titleKey.isPortableTitleKey()) continue
+                metadataDao.setArtworkChoice(ArtworkChoiceEntity(choice.titleKey, choice.posterPath, choice.backdropPath))
+            }
+            for (item in backup.titleNotes) {
+                val key = keyHere(item.titleKey, item.sourceType, item.sourceLocation) ?: continue
+                val old = noteDao.get(key)
+                val note = item.restoredOver(key, old) ?: continue
+                noteDao.upsert(note)
+                if (note.language != old?.language && key.isPortableTitleKey()) {
+                    metadataDao.delete(key)
+                    refetch = true
+                }
+            }
+        }
+        // Those titles' details come again, in their language.
+        if (refetch) library.retryMatching()
+    }
+
+    /**
+     * The key [item]'s show has in this library: a media server's names the source, whose id is
+     * this install's own. Null for a video, and for a server that isn't here.
+     */
+    private suspend fun showKeyHere(item: BackupSavedItem): String? = keyHere(item.showKey, item.sourceType, item.sourceLocation)
+
+    private suspend fun keyHere(savedKey: String?, sourceType: String?, sourceLocation: String?): String? {
+        val key = savedKey?.takeIf { it.isNotBlank() } ?: return null
+        val oldId = serverSourceId(key) ?: return key
+        // Backups from before these were written: nothing better than the key itself.
+        val type = sourceType ?: return key
+        val source = sourceDao.byLocation(type, sourceLocation?.trim() ?: return key) ?: return null
+        return ServerMetadata.KEY_PREFIX + source.id + key.removePrefix(ServerMetadata.KEY_PREFIX + oldId)
     }
 
     /** Applies what waits of earlier restores to the library as it is now, manual matches included. */
@@ -367,3 +539,19 @@ private fun SourceEntity.toBackup(includeSecrets: Boolean): BackupSource? {
         userId = userId.takeIf { includeSecrets },
     )
 }
+
+private const val SHOW_PREFIX = "s:"
+private const val VIDEO_PREFIX = "v:"
+
+/** The video id in a watchlist or favorites key ("v:<id>"); null for a show. */
+private fun videoIdOf(key: String): Long? = key.takeIf { it.startsWith(VIDEO_PREFIX) }?.removePrefix(VIDEO_PREFIX)?.toLongOrNull()
+
+/** The source id in a media server's key ("server:<id>:tv:<item>"); null for any other key. */
+private fun serverSourceId(key: String): Long? =
+    if (ServerMetadata.isServerKey(key)) key.removePrefix(ServerMetadata.KEY_PREFIX).substringBefore(':').toLongOrNull() else null
+
+/** The video id in a note's key ("video:<id>"); null for a title with a key of its own. */
+private fun noteVideoId(key: String): Long? = key.takeIf { it.startsWith("video:") }?.removePrefix("video:")?.toLongOrNull()
+
+/** Title keys that mean the same title on every device: TMDB's ("movie:603", "tv:1396"). */
+private fun String.isPortableTitleKey(): Boolean = startsWith("movie:") || startsWith("tv:")

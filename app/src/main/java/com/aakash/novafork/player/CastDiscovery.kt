@@ -11,6 +11,7 @@ import android.os.Looper
 import android.os.SystemClock
 import android.util.Log
 import com.aakash.novafork.ui.model.CastDeviceUi
+import java.util.concurrent.Executors
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -58,6 +59,10 @@ internal class CastDiscovery(
 
     /** The default network discovery last started on; another one coming up means looking again. */
     private var knownNetwork: Network? = null
+
+    /** Stops discoverers one after another, in the background. */
+    private val closer = Executors.newSingleThreadExecutor { task -> Thread(task, "cast-discovery-close") }
+
     private var released = false
 
     var isRunning = false
@@ -170,8 +175,17 @@ internal class CastDiscovery(
         stale.clear()
         // libVLC's stop() also detaches the listener and releases the discoverer (and with it
         // the discoverer's own references to its items; the ones held here stay valid).
+        // Off the main thread: stop() waits for the module's own thread, which can sleep for up to a
+        // second between two looks at the network.
         for (discoverer in discoverers) {
-            if (!discoverer.isReleased) discoverer.stop()
+            discoverer.setEventListener(null)
+            closer.execute {
+                try {
+                    if (!discoverer.isReleased) discoverer.stop()
+                } catch (e: RuntimeException) {
+                    Log.w(TAG, "Couldn't stop a renderer discoverer", e)
+                }
+            }
         }
         discoverers.clear()
     }

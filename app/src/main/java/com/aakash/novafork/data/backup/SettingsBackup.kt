@@ -4,6 +4,7 @@ import android.content.SharedPreferences
 import com.aakash.novafork.core.jellyfin.ServerSecrets
 import com.aakash.novafork.data.LayoutMode
 import com.aakash.novafork.data.PrefsSettingsStore
+import com.aakash.novafork.data.music.WebAudio
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonPrimitive
@@ -34,8 +35,18 @@ internal object SettingsBackup {
     fun export(prefs: SharedPreferences, includeSecrets: Boolean): List<BackupSetting> =
         prefs.all.entries
             .filter { (key, _) -> includeSecrets || !isSecret(key) }
+            // The font file itself isn't in the backup, so its name would promise what isn't there.
+            .filter { (key, _) -> key != PrefsSettingsStore.KEY_OWN_SUBTITLE_FONT }
             .sortedBy { it.key }
-            .mapNotNull { (key, value) -> entry(key, value) }
+            .mapNotNull { (key, value) -> entry(key, if (includeSecrets) value else withoutSecretLinks(key, value)) }
+
+    /** Stations and podcasts whose own link holds a password or a token stay out, as such streams do. */
+    private fun withoutSecretLinks(key: String, value: Any?): Any? = when {
+        value !is String -> value
+        key == PrefsSettingsStore.KEY_RADIO_STATIONS -> WebAudio.encodeStations(WebAudio.stations(value).filterNot { UriSecrets.hasSecret(it.url) })
+        key == PrefsSettingsStore.KEY_PODCASTS -> WebAudio.encodePodcasts(WebAudio.podcasts(value).filterNot { UriSecrets.hasSecret(it.feedUrl) })
+        else -> value
+    }
 
     private fun entry(key: String, value: Any?): BackupSetting? = when (value) {
         is String -> BackupSetting(key, SettingType.STRING, JsonPrimitive(value))
@@ -92,12 +103,29 @@ internal object SettingsBackup {
     private fun JsonElement.string(): String? = (this as? JsonPrimitive)?.takeIf { it.isString }?.content
 }
 
-/** Secrets in URLs the user typed (saved streams): a password in the user info, a token in the query. */
+/**
+ * Secrets in URLs the user typed (saved streams): a password in the user info, a password, token or
+ * signature in the query, and the login IPTV servers put into the path ("/live/<user>/<password>/1.ts").
+ */
 internal object UriSecrets {
     private val PASSWORD_IN_USER_INFO = Regex("""^([A-Za-z][A-Za-z0-9+.\-]*://)[^/?#@]*:[^/?#@]*@""")
 
+    /** Xtream-style IPTV paths: with a "live", "movie", … folder, or bare on a server with a port of its own. */
+    private val LOGIN_IN_PATH = Regex(
+        """^(https?://[^/?#]+/(?:live|movie|series|timeshift)/)[^/?#]+/[^/?#]+(?=/(?:[^?#]*/)?\d+(?:\.\w{2,4})?(?:$|[?#]))""",
+        RegexOption.IGNORE_CASE,
+    )
+    private val BARE_LOGIN_IN_PATH = Regex(
+        """^(https?://[^/?#]+:\d+/)[^/?#]+/[^/?#]+(?=/\d+(?:\.(?:ts|m3u8))?(?:$|[?#]))""",
+        RegexOption.IGNORE_CASE,
+    )
+
     fun hasSecret(uri: String): Boolean = redact(uri) != uri
 
-    /** [uri] with the user info's password gone (with its user name) and token parameters masked. */
-    fun redact(uri: String): String = ServerSecrets.redact(uri.replace(PASSWORD_IN_USER_INFO, "\$1"))
+    /** [uri] with the user info's password gone (with its user name) and the other secrets masked. */
+    fun redact(uri: String): String = ServerSecrets.redact(
+        uri.replace(PASSWORD_IN_USER_INFO, "\$1")
+            .replace(LOGIN_IN_PATH, "\$1***/***")
+            .replace(BARE_LOGIN_IN_PATH, "\$1***/***"),
+    )
 }

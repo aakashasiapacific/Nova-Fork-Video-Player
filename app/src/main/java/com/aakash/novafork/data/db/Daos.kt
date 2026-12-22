@@ -171,6 +171,18 @@ interface VideoDao {
     @Query("DELETE FROM videos WHERE sourceId = :sourceId")
     suspend fun deleteBySource(sourceId: Long)
 
+    /** The highest video id given out so far among the rows there are; null for an empty library. */
+    @Query("SELECT MAX(id) FROM videos")
+    suspend fun newestId(): Long?
+
+    /** Puts a video under another URI (its file moved, or the server's address changed). */
+    @Query("UPDATE videos SET uri = :uri WHERE id = :id")
+    suspend fun setUri(id: Long, uri: String)
+
+    /** Shown episodes grouped under [showKey]. */
+    @Query("SELECT COUNT(*) FROM videos WHERE showKey = :showKey AND present = 1")
+    suspend fun countPresent(showKey: String): Int
+
     /** Hands videos to another source that also covers them. At most [SQL_CHUNK] ids per call. */
     @Query("UPDATE videos SET sourceId = :sourceId WHERE id IN (:ids)")
     suspend fun moveToSource(ids: List<Long>, sourceId: Long)
@@ -231,7 +243,10 @@ interface VideoDao {
         parsedYear: Int?,
     )
 
-    /** [fileName]: the name the numbering was parsed from; a renamed file is left for the next pass. */
+    /**
+     * [fileName]: the name the numbering was parsed from; a renamed file is left for the next pass.
+     * Returns the rows changed (0 or 1).
+     */
     @Query(
         "UPDATE videos SET metadataKey = :metadataKey, showKey = :metadataKey, season = :season, episode = :episode, " +
             "episodeTitle = :episodeTitle, episodeOverview = :episodeOverview, episodeStillPath = :episodeStillPath, " +
@@ -252,7 +267,7 @@ interface VideoDao {
         fileName: String,
         parsedTitle: String,
         parsedYear: Int?,
-    )
+    ): Int
 
     /** At most [SQL_CHUNK] ids per call. */
     @Query(
@@ -368,7 +383,10 @@ data class FolderEntry(
  */
 @Dao
 interface PlaylistDao {
-    /** Most recently changed first; the cover is the first shown video. */
+    /**
+     * Most recently changed first; the cover is the first shown video. A playlist that only holds
+     * songs is the Audio tab's and left out.
+     */
     @Query(
         "SELECT p.id AS id, p.name AS name, p.updatedAt AS updatedAt, " +
             "(SELECT COUNT(*) FROM playlist_items i JOIN videos v ON v.id = i.videoId " +
@@ -378,7 +396,9 @@ interface PlaylistDao {
             "WHERE i.playlistId = p.id AND v.present = 1 " +
             "AND v.sourceId IN (SELECT s.id FROM sources s WHERE s.enabled = 1) " +
             "ORDER BY i.`position`, i.id LIMIT 1) AS coverVideoId " +
-            "FROM playlists p ORDER BY p.updatedAt DESC, p.id DESC",
+            "FROM playlists p WHERE EXISTS (SELECT 1 FROM playlist_items i WHERE i.playlistId = p.id) " +
+            "OR NOT EXISTS (SELECT 1 FROM playlist_songs ps WHERE ps.playlistId = p.id) " +
+            "ORDER BY p.updatedAt DESC, p.id DESC",
     )
     fun observeWithCounts(): Flow<List<PlaylistWithCount>>
 
@@ -430,6 +450,13 @@ interface PlaylistDao {
     @Query("UPDATE playlist_items SET `position` = :position WHERE id = :id")
     suspend fun setPosition(id: Long, position: Int)
 
+    /** Puts video [to] in the place of [from] in every playlist that doesn't hold it already. */
+    @Query(
+        "UPDATE playlist_items SET videoId = :to WHERE videoId = :from AND playlistId NOT IN " +
+            "(SELECT playlistId FROM playlist_items WHERE videoId = :to)",
+    )
+    suspend fun replaceVideo(from: Long, to: Long)
+
     @Query("DELETE FROM playlist_items WHERE playlistId = :playlistId AND videoId = :videoId")
     suspend fun removeVideo(playlistId: Long, videoId: Long)
 }
@@ -451,6 +478,51 @@ interface MetadataDao {
 
     @Query("DELETE FROM metadata WHERE `key` NOT IN (SELECT metadataKey FROM videos WHERE metadataKey IS NOT NULL)")
     suspend fun deleteUnreferenced()
+
+    /** TMDB rows saved before version 6, without textless poster, credits and logo yet. */
+    @Query("SELECT `key` FROM metadata WHERE castNames IS NULL AND `key` NOT LIKE 'server:%'")
+    suspend fun keysWithoutDetails(): List<String>
+
+    /** TMDB no longer has the title: don't ask again for its details. */
+    @Query("UPDATE metadata SET castNames = '' WHERE `key` = :key AND castNames IS NULL")
+    suspend fun markDetailsChecked(key: String)
+
+    /** Its videos point at a missing row then, which the next metadata pass fetches again, episodes included. */
+    @Query("DELETE FROM metadata WHERE `key` = :key")
+    suspend fun delete(key: String)
+
+    @Query("SELECT * FROM artwork_choices")
+    fun observeArtworkChoices(): Flow<List<ArtworkChoiceEntity>>
+
+    @Query("SELECT * FROM artwork_choices")
+    suspend fun artworkChoices(): List<ArtworkChoiceEntity>
+
+    @Upsert
+    suspend fun setArtworkChoice(choice: ArtworkChoiceEntity)
+
+    @Query("DELETE FROM artwork_choices WHERE metadataKey = :metadataKey")
+    suspend fun clearArtworkChoice(metadataKey: String)
+}
+
+@Dao
+interface TitleNoteDao {
+    @Query("SELECT * FROM title_notes")
+    fun observeAll(): Flow<List<TitleNoteEntity>>
+
+    @Query("SELECT * FROM title_notes")
+    suspend fun all(): List<TitleNoteEntity>
+
+    @Query("SELECT * FROM title_notes WHERE titleKey = :titleKey")
+    suspend fun get(titleKey: String): TitleNoteEntity?
+
+    @Query("SELECT language FROM title_notes WHERE titleKey = :titleKey")
+    suspend fun language(titleKey: String): String?
+
+    @Upsert
+    suspend fun upsert(note: TitleNoteEntity)
+
+    @Query("DELETE FROM title_notes WHERE titleKey = :titleKey")
+    suspend fun delete(titleKey: String)
 }
 
 @Dao

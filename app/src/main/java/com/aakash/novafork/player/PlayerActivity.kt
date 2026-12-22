@@ -8,20 +8,29 @@ import android.content.ServiceConnection
 import android.content.pm.ActivityInfo
 import android.content.res.Configuration
 import android.media.AudioManager
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.IBinder
 import android.os.PowerManager
 import android.util.Log
+import android.view.KeyEvent
+import android.view.View
 import android.view.WindowManager
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.compose.setContent
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.toAndroidRect
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -30,14 +39,19 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import com.aakash.novafork.NovaApp
+import com.aakash.novafork.ui.MainActivity
 import com.aakash.novafork.ui.adaptive.rememberDeviceLayout
+import com.aakash.novafork.ui.common.HapticsSetting
+import com.aakash.novafork.ui.common.LocalGlassTint
 import com.aakash.novafork.ui.player.PlayerScreen
 import com.aakash.novafork.ui.theme.NovaPlayerTheme
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.videolan.libvlc.util.VLCVideoLayout
 
 /**
@@ -49,11 +63,15 @@ import org.videolan.libvlc.util.VLCVideoLayout
 class PlayerActivity : ComponentActivity(), PlayerController.Host {
 
     private var service: PlaybackService? = null
+
+    /** The last volume key down went to the player's indicator; its key up is swallowed too. */
+    private var volumeKeyHandled = false
     private val connected = MutableStateFlow<PlayerController?>(null)
     private val controller: PlayerController? get() = connected.value
     private var bound = false
 
     private lateinit var pip: PipController
+    private lateinit var cableScreen: CableScreen
     private lateinit var subtitlePicker: ActivityResultLauncher<Array<String>>
     private var videoLayout: VLCVideoLayout? = null
 
@@ -89,8 +107,19 @@ class PlayerActivity : ComponentActivity(), PlayerController.Host {
         volumeControlStream = AudioManager.STREAM_MUSIC
         requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
 
+        // The player fades away as it closes (it is pulled down, or back), instead of sliding.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            overrideActivityTransition(OVERRIDE_TRANSITION_CLOSE, 0, android.R.anim.fade_out)
+        }
         pip = PipController(this) { controller?.togglePlay() }
         pip.register()
+        cableScreen = CableScreen(this) { layout ->
+            // The phone's own layout is made again by the player screen once this one is gone.
+            if (layout != null) onVideoLayoutCreated(layout) else videoLayout?.let(::onVideoLayoutReleased)
+        }
+        lifecycleScope.launch {
+            graph.settings.settings.map { it.videoAloneOnTv }.distinctUntilChanged().collect(cableScreen::setWanted)
+        }
         subtitlePicker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
             pickingSubtitle = false
             controller?.onSubtitleFilePicked(uri)
@@ -108,23 +137,40 @@ class PlayerActivity : ComponentActivity(), PlayerController.Host {
         setContent {
             val controller by connected.collectAsStateWithLifecycle()
             val settings by graph.settings.settings.collectAsStateWithLifecycle()
+            // The player's glass is as tinted as Preferences › Appearance › Glass sets the app's.
             NovaPlayerTheme {
-                // Until the service is bound (a moment) the window's black background shows.
-                val current = controller
-                if (current != null) {
-                    val state by current.state.collectAsStateWithLifecycle()
-                    PlayerScreen(
-                        state = state,
-                        actions = current,
-                        layout = rememberDeviceLayout(settings.layoutMode),
-                    ) {
-                        AndroidView(
-                            factory = { context -> VLCVideoLayout(context).also { onVideoLayoutCreated(it) } },
-                            modifier = Modifier.fillMaxSize(),
-                            onRelease = { layout -> onVideoLayoutReleased(layout) },
-                        )
+                CompositionLocalProvider(LocalGlassTint provides settings.glassTint) { HapticsSetting(settings.haptics) {
+                    // Until the service is bound (a moment) the window's black background shows.
+                    val current = controller
+                    if (current != null) {
+                        val state by current.state.collectAsStateWithLifecycle()
+                        // Handed over unread: only what draws the time is drawn again as it moves.
+                        val position = current.position.collectAsStateWithLifecycle()
+                        val secondScreen by cableScreen.name.collectAsStateWithLifecycle()
+                        PlayerScreen(
+                            state = state,
+                            position = remember(position) { { position.value } },
+                            actions = current,
+                            layout = rememberDeviceLayout(settings.layoutMode),
+                            copyFrame = { onCopied ->
+                                val layout = videoLayout
+                                if (layout == null) onCopied(null) else FrameCapture.copy(layout, onCopied)
+                            },
+                            settings = settings,
+                            onControlsHeight = ::liftSubtitles,
+                            secondScreen = secondScreen,
+                        ) {
+                            if (secondScreen == null) AndroidView(
+                                factory = { context -> VLCVideoLayout(context).also { onVideoLayoutCreated(it) } },
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    // For a smooth shrink into the pop-up window (PipController).
+                                    .onGloballyPositioned { pip.videoBounds = it.boundsInWindow().toAndroidRect() },
+                                onRelease = { layout -> onVideoLayoutReleased(layout) },
+                            )
+                        }
                     }
-                }
+                } }
             }
         }
 
@@ -179,12 +225,19 @@ class PlayerActivity : ComponentActivity(), PlayerController.Host {
      */
     private fun handleIntent(controller: PlayerController, intent: Intent, restore: Bundle?) {
         if (restore != null && controller.hasContent) return
+        val subtitle = SubtitleIntents.subtitleOf(this, intent)
+        if (subtitle != null) {
+            openSubtitle(controller, subtitle)
+            return
+        }
         val position = restore?.getLong(KEY_POSITION, 0L)?.takeIf { it > 0 }
         val restoredVideoId = restore?.getLong(KEY_VIDEO_ID, 0L)?.takeIf { it > 0 }
+        val notedAt = restore?.getLong(KEY_NOTED_AT, 0L)?.takeIf { it > 0 }
         if (intent.action == PlayerIntents.ACTION_SHOW_PLAYER) {
             when {
                 controller.hasContent -> Unit
-                restoredVideoId != null -> controller.open(PlayRequest(videoId = restoredVideoId, startPositionMs = position))
+                restoredVideoId != null ->
+                    controller.open(PlayRequest(videoId = restoredVideoId, startPositionMs = position, notedAtMs = notedAt))
                 // Playback ended while the notification was being tapped.
                 else -> finish()
             }
@@ -192,16 +245,26 @@ class PlayerActivity : ComponentActivity(), PlayerController.Host {
         }
         val queue = QueueRequest.fromIntent(intent)
         if (queue != null) {
-            controller.openQueue(queue.startingAt(restoredVideoId), startPositionMs = position)
+            controller.openQueue(queue.startingAt(restoredVideoId), startPositionMs = position, notedAtMs = notedAt)
             return
         }
         val request = PlayRequest.fromIntent(intent)
         when {
             // The player had moved on (next episode) before the process was gone.
             restoredVideoId != null && request?.videoId != restoredVideoId ->
-                controller.open(PlayRequest(videoId = restoredVideoId, startPositionMs = position))
-            request != null -> controller.open(request.copy(startPositionMs = position))
+                controller.open(PlayRequest(videoId = restoredVideoId, startPositionMs = position, notedAtMs = notedAt))
+            request != null -> controller.open(request.copy(startPositionMs = position, notedAtMs = notedAt))
             !controller.hasContent -> finish()
+        }
+    }
+
+    /** A subtitle file opened from another app joins the playing video; with none, the library opens. */
+    private fun openSubtitle(controller: PlayerController, uri: Uri) {
+        if (controller.onSubtitleFileOpened(uri)) return
+        Toast.makeText(this, "Play the video first, then open its subtitle", Toast.LENGTH_LONG).show()
+        if (!controller.hasContent) {
+            startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            finish()
         }
     }
 
@@ -211,6 +274,12 @@ class PlayerActivity : ComponentActivity(), PlayerController.Host {
         // The notification's tap: whatever plays is shown, and the intent that opened it stays
         // the one a re-created screen falls back on.
         if (intent.action == PlayerIntents.ACTION_SHOW_PLAYER) return
+        val playing = controller
+        val subtitle = SubtitleIntents.subtitleOf(this, intent)
+        if (playing != null && subtitle != null) {
+            openSubtitle(playing, subtitle)
+            return
+        }
         setIntent(intent)
         val current = controller
         if (current != null) {
@@ -223,6 +292,7 @@ class PlayerActivity : ComponentActivity(), PlayerController.Host {
 
     override fun onStart() {
         super.onStart()
+        cableScreen.start()
         attachToService()
     }
 
@@ -244,10 +314,27 @@ class PlayerActivity : ComponentActivity(), PlayerController.Host {
         controller.onHostPaused()
     }
 
+    /**
+     * Leaving the app (home, recents) while a video plays: with Settings.pipOnLeave it shrinks into
+     * the pop-up window instead of pausing or playing on as sound. Not while casting, picking a
+     * subtitle file, or when the system has no picture-in-picture.
+     */
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        val current = controller ?: return
+        if (pickingSubtitle || isInPictureInPictureMode || !pip.isSupported) return
+        if (!NovaApp.graph(this).settings.settings.value.pipOnLeave) return
+        if (!current.state.value.isPlaying || current.isCasting || cableScreen.name.value != null) return
+        PlayerDiagnostics.record("picture-in-picture: entered on leaving")
+        pip.enter()
+    }
+
     override fun onStop() {
         super.onStop()
         val playback = service ?: return
         val controller = playback.controller
+        // Another video was opened in a new player screen: what plays now is that screen's.
+        if (!controller.isHost(this)) return
         if (isInPictureInPictureMode && isScreenOn()) {
             // The PiP window was dismissed.
             PlayerDiagnostics.record("picture-in-picture window closed")
@@ -260,6 +347,7 @@ class PlayerActivity : ComponentActivity(), PlayerController.Host {
             controller.onHostPaused()
             controller.detachSurface()
         }
+        cableScreen.stop()
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
@@ -269,6 +357,7 @@ class PlayerActivity : ComponentActivity(), PlayerController.Host {
 
     override fun onDestroy() {
         pip.unregister()
+        cableScreen.stop()
         service?.let { playback ->
             videoLayout?.let { playback.controller.detachSurface(it) }
             playback.controller.detachHost(this)
@@ -297,6 +386,7 @@ class PlayerActivity : ComponentActivity(), PlayerController.Host {
             return
         }
         outState.putLong(KEY_POSITION, current.positionMs)
+        outState.putLong(KEY_NOTED_AT, System.currentTimeMillis())
         current.currentVideoId?.let { outState.putLong(KEY_VIDEO_ID, it) }
     }
 
@@ -305,17 +395,77 @@ class PlayerActivity : ComponentActivity(), PlayerController.Host {
         if (hasFocus) hideSystemBars()
     }
 
-    override fun onUserLeaveHint() {
-        super.onUserLeaveHint()
-        val current = controller ?: return
-        // Android 12+ enters PiP by itself (auto-enter is on while playing without background audio).
-        if (
-            Build.VERSION.SDK_INT < Build.VERSION_CODES.S && !pickingSubtitle &&
-            current.state.value.isPlaying && !current.continuesInBackground && !current.isCasting
-        ) {
-            pip.enter()
+    /**
+     * The volume keys change the media volume with the player's own iOS-style indicator instead
+     * of the system's panel; in picture-in-picture (or before the player is connected) the
+     * system handles them as usual.
+     */
+    override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
+        if (!isInPictureInPictureMode) {
+            if (shortcutsHelp.onKey(keyCode)) return true
+            if (event.unicodeChar == '?'.code || (keyCode == KeyEvent.KEYCODE_SLASH && event.isShiftPressed)) {
+                if (event.repeatCount == 0) shortcutsHelp.toggle()
+                return true
+            }
         }
+        if (isVolumeKey(keyCode) && !isInPictureInPictureMode && controller?.onVolumeKey(keyCode) == true) {
+            volumeKeyHandled = true
+            return true
+        }
+        if (!isInPictureInPictureMode && onPlayerShortcut(keyCode, event)) return true
+        return super.onKeyDown(keyCode, event)
     }
+
+    private val shortcutsHelp by lazy {
+        com.aakash.novafork.ui.common.ShortcutsOverlay(this, "Keyboard shortcuts", com.aakash.novafork.ui.common.ShortcutsOverlay.Player)
+    }
+
+    /**
+     * A keyboard's shortcuts in the player (owner), as YouTube's and VLC's: Space or K plays and
+     * pauses; ← → (or J L) go back and forward 10 s; ↑ ↓ change the volume and M mutes; N and P
+     * play the next and previous; F changes fit or zoom; [ and ] slow down and speed up; 0 to 9
+     * jump to that tenth of the video; , and . step one frame back or on; ? lists them all. A media keyboard's play, next and previous keys work too.
+     */
+    private fun onPlayerShortcut(keyCode: Int, event: KeyEvent): Boolean {
+        val player = controller ?: return false
+        if (event.isCtrlPressed || event.isAltPressed || event.isMetaPressed) return false
+        val state = player.state.value
+        when (keyCode) {
+            KeyEvent.KEYCODE_SPACE, KeyEvent.KEYCODE_K, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE -> {
+                if (event.repeatCount == 0) player.togglePlay()
+            }
+            KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_J -> player.seekBy(-KEY_SEEK_MS)
+            KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_L -> player.seekBy(KEY_SEEK_MS)
+            KeyEvent.KEYCODE_DPAD_UP -> player.onVolumeKey(KeyEvent.KEYCODE_VOLUME_UP)
+            KeyEvent.KEYCODE_DPAD_DOWN -> player.onVolumeKey(KeyEvent.KEYCODE_VOLUME_DOWN)
+            KeyEvent.KEYCODE_M -> if (event.repeatCount == 0) player.onVolumeKey(KeyEvent.KEYCODE_VOLUME_MUTE)
+            KeyEvent.KEYCODE_N, KeyEvent.KEYCODE_MEDIA_NEXT -> if (event.repeatCount == 0 && state.hasNext) player.playNext()
+            KeyEvent.KEYCODE_P, KeyEvent.KEYCODE_MEDIA_PREVIOUS -> if (event.repeatCount == 0) player.playPrevious()
+            KeyEvent.KEYCODE_F -> if (event.repeatCount == 0) player.cycleAspect()
+            KeyEvent.KEYCODE_COMMA -> player.stepFrame(forward = false)
+            KeyEvent.KEYCODE_PERIOD -> player.stepFrame(forward = true)
+            KeyEvent.KEYCODE_LEFT_BRACKET -> player.setRate(state.rate - KEY_RATE_STEP)
+            KeyEvent.KEYCODE_RIGHT_BRACKET -> player.setRate(state.rate + KEY_RATE_STEP)
+            in KeyEvent.KEYCODE_0..KeyEvent.KEYCODE_9 -> {
+                if (state.durationMs > 0L) player.seekTo(state.durationMs * (keyCode - KeyEvent.KEYCODE_0) / 10)
+            }
+            else -> return false
+        }
+        return true
+    }
+
+    override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean {
+        // The release of a key the player took, so the system doesn't act on it (a click sound, its panel).
+        if (isVolumeKey(keyCode) && volumeKeyHandled) {
+            volumeKeyHandled = false
+            return true
+        }
+        return super.onKeyUp(keyCode, event)
+    }
+
+    private fun isVolumeKey(keyCode: Int): Boolean =
+        keyCode == KeyEvent.KEYCODE_VOLUME_UP || keyCode == KeyEvent.KEYCODE_VOLUME_DOWN ||
+            keyCode == KeyEvent.KEYCODE_VOLUME_MUTE
 
     override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: Configuration) {
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
@@ -332,6 +482,20 @@ class PlayerActivity : ComponentActivity(), PlayerController.Host {
 
     override fun enterPictureInPicture() {
         pip.enter()
+    }
+
+    override fun captureFrame(onDone: (Boolean) -> Unit) {
+        val layout = videoLayout ?: return onDone(false)
+        FrameCapture.copy(layout) { bitmap ->
+            if (bitmap == null) {
+                onDone(false)
+            } else {
+                lifecycleScope.launch {
+                    val saved = withContext(Dispatchers.IO) { FrameCapture.save(applicationContext, bitmap, controller?.state?.value?.title) }
+                    onDone(saved)
+                }
+            }
+        }
     }
 
     override fun launchSubtitlePicker(): Boolean {
@@ -397,8 +561,22 @@ class PlayerActivity : ComponentActivity(), PlayerController.Host {
         pip.update(
             playing = playing,
             videoSize = current.videoSize.value,
-            autoEnter = playing && !current.continuesInBackground && !current.isCasting,
+            // Leaving the player pauses (or plays on in the background when that is wanted); it
+            // never turns into a picture-in-picture window by itself: the PiP button does that.
+            autoEnter = false,
         )
+    }
+
+    /**
+     * libVLC draws subtitles on a surface of their own over the picture's: it moves up by as much
+     * of the picture's foot as the player's controls cover ([controls] px from the screen's bottom).
+     */
+    private fun liftSubtitles(controls: Float) {
+        val layout = videoLayout ?: return
+        val subtitles = layout.findViewById<View>(org.videolan.R.id.surface_subtitles) ?: return
+        // On a TV the controls aren't over the picture.
+        val covered = if (cableScreen.name.value != null) 0f else subtitleLift(controls, layoutHeight = layout.height, pictureHeight = subtitles.height)
+        if (subtitles.translationY != -covered) subtitles.translationY = -covered
     }
 
     private fun onVideoLayoutCreated(layout: VLCVideoLayout) {
@@ -433,5 +611,10 @@ class PlayerActivity : ComponentActivity(), PlayerController.Host {
         const val TAG = "PlayerActivity"
         const val KEY_POSITION = "player_position_ms"
         const val KEY_VIDEO_ID = "player_video_id"
+        const val KEY_NOTED_AT = "player_noted_at"
     }
 }
+
+/** A keyboard's ← and →, and the speed [ and ] change by. */
+private const val KEY_SEEK_MS = 10_000L
+private const val KEY_RATE_STEP = 0.25f

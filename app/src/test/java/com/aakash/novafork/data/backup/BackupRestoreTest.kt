@@ -13,13 +13,18 @@ import com.aakash.novafork.data.ScannedVideo
 import com.aakash.novafork.data.Settings
 import com.aakash.novafork.data.SettingsStore
 import com.aakash.novafork.data.ThemeMode
+import com.aakash.novafork.data.TitleNotes
 import com.aakash.novafork.data.TmdbJson
 import com.aakash.novafork.data.TmdbSearchResult
 import com.aakash.novafork.data.awaitUntil
+import com.aakash.novafork.data.db.ArtworkChoiceEntity
 import com.aakash.novafork.data.db.MatchState
 import com.aakash.novafork.data.db.SourceEntity
 import com.aakash.novafork.data.db.SourceType
+import com.aakash.novafork.data.db.TitleNoteEntity
 import com.aakash.novafork.data.db.VideoEntity
+import com.aakash.novafork.data.db.VideoFavoriteEntity
+import com.aakash.novafork.data.db.WatchlistEntity
 import com.aakash.novafork.data.grantVideoAccess
 import com.aakash.novafork.data.inertScope
 import com.aakash.novafork.data.scannedVideo
@@ -176,6 +181,65 @@ class BackupRestoreTest {
         assertNotNull(b.database.metadataDao().get("movie:${TmdbJson.INCEPTION_ID}"))
         assertEquals(RestoreCounts(), restorer.waiting())
         assertFalse(pendingFile.exists())
+    }
+
+    @Test
+    fun ratingsNotesLanguagesAndPickedArtworkComeAlong() = runBlocking<Unit> {
+        val a = fixture()
+        share(a, DUNE, SEVERANCE_1, CLIP)
+        val clip = TitleNotes.videoKey(a.videoAt(CLIP.uri).id)
+        a.titleNotes.save("movie:603", "", rating = 5, note = "Seen at the Regal")
+        a.titleNotes.save(clip, clip, rating = null, note = "Summer 2019")
+        a.titleNotes.save("show:name:severance", "", rating = 3, note = null)
+        a.database.titleNoteDao().upsert(TitleNoteEntity("tv:1396", language = "hi-IN", updatedAt = 9))
+        a.database.metadataDao().setArtworkChoice(ArtworkChoiceEntity("movie:603", null, "/mine.jpg"))
+        val text = exportText(manager(a), includeSecrets = true)
+
+        val b = fixture()
+        val dao = b.database.titleNoteDao()
+        // Rated here later than the backup: this rating stays, the backup's note fills in.
+        dao.upsert(TitleNoteEntity("movie:603", rating = 2, updatedAt = Long.MAX_VALUE))
+        val restorer = manager(b)
+        val report = restorer.restoreText(text)
+        assertEquals(2, dao.get("movie:603")?.rating)
+        assertEquals("Seen at the Regal", dao.get("movie:603")?.note)
+        assertEquals(3, dao.get("show:name:severance")?.rating)
+        assertEquals("hi-IN", dao.language("tv:1396"))
+        assertEquals("/mine.jpg", b.database.metadataDao().artworkChoices().single().backdropPath)
+
+        // A clip has no title of its own: its note waits for the file.
+        assertEquals(1, report.waiting.saved)
+        val source = requireNotNull(b.database.sourceDao().byId(report.addedSourceIds.single()))
+        b.shares.serve(source.location, CLIP)
+        b.repository.scanSource(source.id)
+        assertEquals("Summer 2019", dao.get(TitleNotes.videoKey(b.videoAt(CLIP.uri).id))?.note)
+        assertEquals(RestoreCounts(videos = 0), restorer.waiting())
+    }
+
+    @Test
+    fun watchProgressOnlyLeavesEverythingElseAlone() = runBlocking<Unit> {
+        val a = fixture()
+        val storeA = newDeviceSettings()
+        storeA.update { it.copy(seekStepSeconds = 30) }
+        share(a, DUNE, CLIP)
+        val dune = a.videoAt(DUNE.uri).id
+        a.repository.savePlayback(dune, 600_000L, 9_000_000L)
+        a.titleNotes.save("movie:603", "", rating = 5, note = "Mine")
+        a.repository.addToPlaylist(a.repository.createPlaylist("Road trip"), listOf(dune))
+        val text = exportText(manager(a, storeA), includeSecrets = true)
+
+        val storeB = newDeviceSettings()
+        val b = fixture()
+        val report = manager(b, storeB).let { it.restore(it.read(text.byteInputStream()), progressOnly = true) }
+        assertEquals(0, report.settings)
+        assertEquals(RestoreCounts(videos = 1), report.waiting)
+        assertEquals(Settings().seekStepSeconds, storeB.settings.value.seekStepSeconds)
+        assertTrue(b.database.sourceDao().all().isEmpty())
+        assertTrue(b.repository.observePlaylists().first().isEmpty())
+        assertTrue(b.database.titleNoteDao().all().isEmpty())
+
+        share(b, DUNE, CLIP)
+        assertEquals(600_000L, b.videoAt(DUNE.uri).positionMs)
     }
 
     @Test
@@ -536,6 +600,87 @@ class BackupRestoreTest {
             for (i in off until off + len) b[i] = read().toByte()
             return len
         }
+    }
+
+    @Test
+    fun watchlistAndFavoritesTravelAndWaitForTheirVideos() = runBlocking<Unit> {
+        pendingFile.delete()
+        val a = fixture()
+        share(a, DUNE, CLIP)
+        val duneA = a.videoAt(DUNE.uri).id
+        val clipA = a.videoAt(CLIP.uri).id
+        a.database.watchlistDao().add(WatchlistEntity("v:$duneA", 1_000L))
+        a.database.watchlistDao().add(WatchlistEntity("s:severance", 2_000L))
+        a.database.videoFavoriteDao().add(VideoFavoriteEntity("v:$clipA", 3_000L))
+        val backup = manager(a).read(exportText(manager(a), includeSecrets = true).byteInputStream())
+        assertEquals(3, backup.summary().saved)
+        assertEquals(setOf("severance"), backup.watchlist.mapNotNull { it.showKey }.toSet())
+
+        // Device B: the share comes back, not scanned yet. The show is saved at once; the
+        // movie and the clip wait for their files.
+        newDeviceSettings()
+        val b = fixture()
+        val restorer = manager(b)
+        val report = restorer.restore(backup)
+        assertEquals(1, report.applied.saved)
+        assertEquals(2, report.waiting.saved)
+        assertEquals(listOf("s:severance"), b.database.watchlistDao().all().map { it.itemKey })
+
+        val nas = requireNotNull(b.database.sourceDao().byId(report.addedSourceIds.single()))
+        b.shares.serve(nas.location, CLIP, DUNE)
+        b.repository.scanSource(nas.id)
+
+        val duneB = b.videoAt(DUNE.uri).id
+        val clipB = b.videoAt(CLIP.uri).id
+        assertEquals(setOf("s:severance", "v:$duneB"), b.database.watchlistDao().all().map { it.itemKey }.toSet())
+        assertEquals(1_000L, b.database.watchlistDao().all().single { it.itemKey == "v:$duneB" }.addedAt)
+        assertEquals(listOf("v:$clipB"), b.database.videoFavoriteDao().all().map { it.itemKey })
+        assertEquals(RestoreCounts(), restorer.waiting())
+
+        // Restoring the same file again adds nothing twice.
+        restorer.restore(backup)
+        assertEquals(2, b.database.watchlistDao().all().size)
+        assertEquals(1, b.database.videoFavoriteDao().all().size)
+    }
+
+    @Test
+    fun aMediaServersShowIsSavedUnderItsSourceHere() = runBlocking<Unit> {
+        fun jelly(location: String) = SourceEntity(type = SourceType.JELLYFIN, name = "Jelly", location = location, username = "bob")
+        val a = fixture()
+        val oldId = a.database.sourceDao().insert(jelly("http://jelly.local:8096"))
+        a.database.videoFavoriteDao().add(VideoFavoriteEntity("s:server:$oldId:tv:abc", 1_000L))
+        a.database.watchlistDao().add(WatchlistEntity("s:server:$oldId:tv:abc", 2_000L))
+        a.database.watchlistDao().add(WatchlistEntity("s:tv:95396", 3_000L))
+        val backup = manager(a).read(exportText(manager(a), includeSecrets = false).byteInputStream())
+
+        newDeviceSettings()
+        val b = fixture()
+        repeat(3) { b.database.sourceDao().insert(jelly("http://other$it:8096")) }
+        manager(b).restore(backup)
+
+        val newId = requireNotNull(b.database.sourceDao().byLocation("JELLYFIN", "http://jelly.local:8096")).id
+        assertNotEquals(oldId, newId)
+        assertEquals(listOf("s:server:$newId:tv:abc"), b.database.videoFavoriteDao().all().map { it.itemKey })
+        assertEquals(setOf("s:server:$newId:tv:abc", "s:tv:95396"), b.database.watchlistDao().all().map { it.itemKey }.toSet())
+    }
+
+    @Test
+    fun loginsInStreamAddressesAreSecrets() = runBlocking<Unit> {
+        val secret = listOf(
+            "http://tv.example/get.php?username=bob&password=hunter9&type=m3u",
+            "http://tv.example/live/bob/hunter9/12.ts",
+            "http://tv.example:8080/bob/hunter9/12",
+            "https://tv.example/movie/bob/hunter9/12.mkv?x=1",
+        )
+        val open = listOf("https://example.com/live/channel/720p/index.m3u8", "https://example.com/2024/12.mp4", "https://example.com/a?channel=pass")
+        val a = fixture()
+        (secret + open).forEach { a.repository.addStream(null, it) }
+        a.repository.savePlayback(a.videoAt(secret.first()).id, 5_000L, 60_000L)
+
+        val plain = exportText(manager(a), includeSecrets = false)
+        assertFalse("hunter9" in plain)
+        assertEquals(open.toSet(), BackupCodec.decode(plain).sources.map { it.location }.toSet())
+        assertEquals(7, BackupCodec.decode(exportText(manager(a), includeSecrets = true)).sources.size)
     }
 
     private companion object {

@@ -1,7 +1,6 @@
 package com.aakash.novafork.ui.tablet
 
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
@@ -27,21 +26,21 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.dp
 import com.aakash.novafork.R
 import com.aakash.novafork.ui.common.BackdropArt
+import com.aakash.novafork.ui.common.IosTextButton
 import com.aakash.novafork.ui.common.LandscapeArt
+import com.aakash.novafork.ui.common.Motion
 import com.aakash.novafork.ui.common.NovaIcon
 import com.aakash.novafork.ui.common.ProgressStrip
 import com.aakash.novafork.ui.common.RatingPill
@@ -84,7 +83,7 @@ internal fun TabletPreviewPane(
         // Keyed by item: details arriving for the same item update in place, a new item fades in.
         AnimatedContent(
             targetState = PaneContent(previewKey, item, video, show),
-            transitionSpec = { fadeIn(tween(durationMillis = 220)) togetherWith fadeOut(tween(durationMillis = 120)) },
+            transitionSpec = { fadeIn(Motion.content()) togetherWith fadeOut(Motion.press()) },
             contentKey = { it.key },
             label = "previewPane",
         ) { content ->
@@ -107,16 +106,15 @@ private fun VideoPreview(details: VideoDetailsUi, paneColor: Color, actions: App
         rating = details.rating,
         paneColor = paneColor,
     ) {
-        PreviewGenres(details.genres)
+        PreviewGenres(details.genres, actions)
         Row(verticalAlignment = Alignment.CenterVertically) {
-            TabletPlayButton(label = details.playLabel, onClick = { actions.play(details.id) })
+            TabletPlayButton(label = details.playLabel, onClick = { actions.play(details.id) }, progress = details.progress)
             Spacer(Modifier.width(8.dp))
-            TextButton(onClick = { actions.openVideo(details.id) }) { Text("Open details") }
+            IosTextButton(onClick = { actions.openVideo(details.id) }) { Text("Open Details") }
         }
-        WatchProgress(progress = details.progress, positionMs = details.positionMs, durationMs = details.durationMs)
         if (details.kind == MediaKind.EPISODE && !details.showTitle.isNullOrBlank()) {
             val showKey = details.showKey
-            TextButton(
+            IosTextButton(
                 onClick = { if (showKey != null) actions.openShow(showKey) },
                 enabled = showKey != null,
             ) {
@@ -142,13 +140,13 @@ private fun ShowPreview(details: ShowDetailsUi, paneColor: Color, actions: AppAc
         rating = details.rating,
         paneColor = paneColor,
     ) {
-        PreviewGenres(details.genres)
+        PreviewGenres(details.genres, actions)
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (playId != null) {
                 TabletPlayButton(label = details.playLabel, onClick = { actions.play(playId) })
                 Spacer(Modifier.width(8.dp))
             }
-            TextButton(onClick = { actions.openShow(details.key) }) { Text("Open details") }
+            IosTextButton(onClick = { actions.openShow(details.key) }) { Text("Open Details") }
         }
         val nextUp = details.nextUp
         if (nextUp != null) NextUpRow(nextUp, onClick = { actions.play(nextUp.videoId) })
@@ -251,13 +249,13 @@ private fun PreviewLayout(
 }
 
 @Composable
-private fun PreviewGenres(genres: List<String>) {
+private fun PreviewGenres(genres: List<String>, actions: AppActions) {
     if (genres.isEmpty()) return
     FlowRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        genres.take(4).forEach { TabletTag(it) }
+        genres.take(4).forEach { TabletTag(it, onClick = { actions.openGenre(it) }) }
     }
 }
 
@@ -267,8 +265,7 @@ private fun PreviewText(tagline: String?, overview: String?) {
         Text(
             text = tagline,
             style = MaterialTheme.typography.titleMedium,
-            fontStyle = FontStyle.Italic,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = MaterialTheme.colorScheme.onSurface,
         )
     }
     if (!overview.isNullOrBlank()) {

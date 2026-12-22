@@ -19,10 +19,7 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -40,10 +37,20 @@ import androidx.compose.ui.unit.dp
 import com.aakash.novafork.R
 import com.aakash.novafork.ui.adaptive.LocalNovaDimens
 import com.aakash.novafork.ui.common.EmptyState
+import com.aakash.novafork.ui.common.IosIconButton
+import com.aakash.novafork.ui.common.NovaChip
 import com.aakash.novafork.ui.common.NovaIcon
+import com.aakash.novafork.ui.common.NovaTextField
+import com.aakash.novafork.ui.common.ShowMenuBox
+import com.aakash.novafork.ui.common.VideoMenuBox
+import com.aakash.novafork.ui.common.musicSearchResults
 import com.aakash.novafork.ui.model.AppActions
 import com.aakash.novafork.ui.model.LibraryItemUi
+import com.aakash.novafork.ui.model.MediaKind
 import com.aakash.novafork.ui.model.SearchUi
+import com.aakash.novafork.ui.phone.RecentSearches
+import com.aakash.novafork.ui.phone.SearchFilter
+import com.aakash.novafork.ui.phone.infoLine
 
 @Composable
 internal fun TabletSearchScreen(
@@ -56,6 +63,8 @@ internal fun TabletSearchScreen(
     // Local text state: echoing every keystroke through the view model would fight the cursor.
     // Seeded from the view model, which outlives rotation, so the two never disagree on return.
     var query by remember { mutableStateOf(search.query) }
+    // Which kind of result the chips under the field show; All again once the field is emptied.
+    var filter by remember(query.isBlank()) { mutableStateOf(SearchFilter.ALL) }
     val focusRequester = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
     LaunchedEffect(Unit) { focusRequester.requestFocus() }
@@ -74,7 +83,7 @@ internal fun TabletSearchScreen(
                 TabletBackButton(onClick = actions::back)
                 Spacer(Modifier.width(16.dp))
             }
-            OutlinedTextField(
+            NovaTextField(
                 value = query,
                 onValueChange = {
                     query = it
@@ -86,11 +95,11 @@ internal fun TabletSearchScreen(
                     .fillMaxWidth()
                     .focusRequester(focusRequester),
                 textStyle = MaterialTheme.typography.titleLarge,
-                placeholder = { Text("Search movies, shows and videos", style = MaterialTheme.typography.titleLarge) },
+                placeholder = { Text("Search videos and music", style = MaterialTheme.typography.titleLarge) },
                 leadingIcon = { NovaIcon(R.drawable.ic_search, contentDescription = null) },
                 trailingIcon = if (query.isNotEmpty()) {
                     {
-                        IconButton(
+                        IosIconButton(
                             onClick = {
                                 query = ""
                                 actions.search("")
@@ -104,25 +113,56 @@ internal fun TabletSearchScreen(
                     null
                 },
                 singleLine = true,
-                shape = RoundedCornerShape(28.dp),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                ),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                keyboardActions = KeyboardActions(onSearch = { keyboard?.hide() }),
+                keyboardActions = KeyboardActions(
+                    onSearch = {
+                        actions.rememberSearch(query)
+                        keyboard?.hide()
+                    },
+                ),
             )
         }
-        val results = search.results
+        if (query.isNotBlank()) {
+            // All, Movies, Shows and Songs, as on the phone.
+            Row(
+                Modifier.padding(start = dims.gutter, end = dims.gutter, bottom = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                SearchFilter.entries.forEach { option ->
+                    NovaChip(selected = filter == option, onClick = { filter = option }, label = { Text(option.label) })
+                }
+            }
+        }
+        val results = remember(search.results, filter) { search.results.filter(filter::accepts) }
+        val showMusic = filter == SearchFilter.ALL || filter == SearchFilter.SONGS
         when {
+            query.isBlank() && search.recent.isNotEmpty() -> RecentSearches(
+                recent = search.recent,
+                onPick = { picked ->
+                    query = picked
+                    actions.search(picked)
+                    actions.rememberSearch(picked)
+                    keyboard?.hide()
+                },
+                onClear = actions::clearRecentSearches,
+                bottomSpace = 24.dp,
+                onForget = actions::forgetSearch,
+            )
             query.isBlank() -> SearchMessage {
                 EmptyState(
                     icon = R.drawable.ic_search,
                     title = "Search your library",
-                    body = "Find movies, shows, episodes and videos by title.",
+                    body = "Find movies, shows, episodes, videos, songs, albums and artists.",
                 )
             }
-            results.isNotEmpty() -> LazyVerticalGrid(
+            !search.isEmpty && results.isEmpty() && !(showMusic && search.hasMusic) -> SearchMessage {
+                EmptyState(
+                    icon = R.drawable.ic_search,
+                    title = "No Matches",
+                    body = "No ${filter.label.lowercase()} match “${query.trim()}”.",
+                )
+            }
+            !search.isEmpty -> LazyVerticalGrid(
                 columns = GridCells.Adaptive(dims.gridMinCell),
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(
@@ -135,24 +175,41 @@ internal fun TabletSearchScreen(
                 verticalArrangement = Arrangement.spacedBy(24.dp),
             ) {
                 items(results, key = { it.key }, contentType = { "poster" }) { item ->
+                    // Press and hold: the title's menu, as in the library.
                     when (item) {
-                        is LibraryItemUi.Video -> TabletVideoPosterCard(
-                            card = item.card,
-                            onOpen = { actions.openVideo(it) },
-                            onPlay = { actions.play(it) },
-                        )
-                        is LibraryItemUi.Show -> TabletShowPosterCard(
-                            card = item.card,
-                            onClick = { actions.openShow(item.card.key) },
-                        )
+                        is LibraryItemUi.Video -> VideoMenuBox(
+                            videoId = item.card.id,
+                            title = item.card.primaryLine(),
+                            actions = actions,
+                            showDetails = item.card.kind == MediaKind.STREAM,
+                            info = item.card.infoLine(),
+                        ) { openMenu ->
+                            // A stream plays on a tap: it has no page worth stopping at.
+                            val stream = item.card.kind == MediaKind.STREAM
+                            TabletLibraryItemCard(
+                                item = item,
+                                onClick = { if (stream) actions.play(item.card.id) else actions.openVideo(item.card.id) },
+                                onLongClick = openMenu,
+                                onLongClickLabel = "More options",
+                            )
+                        }
+                        is LibraryItemUi.Show -> ShowMenuBox(showKey = item.card.key, actions = actions) { openMenu ->
+                            TabletLibraryItemCard(
+                                item = item,
+                                onClick = { actions.openShow(item.card.key) },
+                                onLongClick = openMenu,
+                                onLongClickLabel = "More options",
+                            )
+                        }
                     }
                 }
+                if (showMusic) musicSearchResults(search) { actions.playMusic(it.songIds, it.startIndex) }
             }
             // Only claim "no matches" once the results belong to what is typed.
             search.query.trim() == query.trim() -> SearchMessage {
                 EmptyState(
                     icon = R.drawable.ic_search,
-                    title = "No matches",
+                    title = "No Matches",
                     body = "Nothing in your library matches “${query.trim()}”.",
                 )
             }

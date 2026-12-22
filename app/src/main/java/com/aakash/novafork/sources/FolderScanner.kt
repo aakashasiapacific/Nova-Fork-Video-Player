@@ -101,13 +101,13 @@ class FolderScanner(context: Context) : SourceScanner {
             folder.images = images
             if (videos.isEmpty()) continue
 
-            val imageNames = images.keys.toList()
+            val folderImages = FolderImages(images.keys)
             val parentFolders = generateSequence(folder) { it.parent }.map { it.name }.toList()
             for (video in videos) {
                 val art = LocalArtwork.choose(
                     videoFileName = video.name,
                     folderName = folder.name,
-                    folderImages = imageNames,
+                    folderImages = folderImages,
                     folderVideoCount = videos.size,
                     showFolderImages = { folder.parent?.images?.keys?.toList().orEmpty() },
                 )

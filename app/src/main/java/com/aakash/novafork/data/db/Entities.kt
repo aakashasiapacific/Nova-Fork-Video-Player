@@ -196,6 +196,65 @@ data class MetadataEntity(
     /** Shows only: JSON object season number → poster path (or URL), e.g. {"1":"/a.jpg","2":"/b.jpg"}. */
     val seasonPostersJson: String? = null,
     val updatedAt: Long = 0,
+    /** TMDB's best poster without text (schema version 5), for the tall Home hero; null = none. */
+    val textlessPosterPath: String? = null,
+    /**
+     * Top-billed cast, comma-separated (version 5), for search. Null = not fetched yet (rows from
+     * before version 5 are fetched again); "" = TMDB lists none.
+     */
+    val castNames: String? = null,
+    /** Directors (movies) or creators (shows), comma-separated (version 5), for search. */
+    val directors: String? = null,
+    /**
+     * TMDB's title logo (version 6): the title drawn as transparent artwork, shown over the hero
+     * in place of plain text. Null = none.
+     */
+    val logoPath: String? = null,
+    /**
+     * The TMDB collection a movie belongs to (version 9: "Dune Collection"), so its page can list
+     * the library's other films in it. Null = none (or not fetched yet).
+     */
+    val collectionId: Int? = null,
+    val collectionName: String? = null,
+    /** ISO 639-1 code of the language it was made in ("ko", version 10). Null = unknown. */
+    val originalLanguage: String? = null,
+    /** "tt0133093" (version 10), so a watched list naming titles by IMDb id finds them. */
+    val imdbId: String? = null,
+)
+
+/**
+ * What the user keeps on a movie, show or video (schema version 10): their own rating, a private
+ * note and the language its TMDB details are shown in. Kept apart from [MetadataEntity] and
+ * [VideoEntity], so no refresh, new match or file move loses it. A row with nothing set is deleted.
+ */
+@Entity(tableName = "title_notes")
+data class TitleNoteEntity(
+    /**
+     * [MetadataEntity.key] when the title is matched, else "video:<id>" or "show:<showKey>", as
+     * "Rename in Library" names titles (see com.aakash.novafork.data.TitleNotes).
+     */
+    @PrimaryKey val titleKey: String,
+    /** 1 to 5 stars. */
+    val rating: Int? = null,
+    val note: String? = null,
+    /** "hi-IN"; null = the language in Preferences. TMDB titles only. */
+    val language: String? = null,
+    val updatedAt: Long = 0,
+) {
+    val isEmpty: Boolean get() = rating == null && note.isNullOrBlank() && language.isNullOrBlank()
+}
+
+/**
+ * A poster or backdrop the user picked for a movie or show in "Change artwork" (schema version 5).
+ * Kept apart from [MetadataEntity] so refreshing the metadata never undoes the choice. Paths are
+ * TMDB paths ("/abc.jpg"); null = TMDB's default.
+ */
+@Entity(tableName = "artwork_choices")
+data class ArtworkChoiceEntity(
+    /** [MetadataEntity.key]. */
+    @PrimaryKey val metadataKey: String,
+    val posterPath: String? = null,
+    val backdropPath: String? = null,
 )
 
 /** Remembers TMDB lookups by normalised query so every episode of a show costs one search. */

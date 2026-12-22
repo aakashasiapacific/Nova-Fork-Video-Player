@@ -45,6 +45,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -55,6 +56,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.transform
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -95,6 +97,13 @@ private const val WALK_SCAN_TIMEOUT_MS = 30L * 60 * 1000
 internal fun defaultScanTimeoutMs(type: SourceType): Long =
     if (type == SourceType.DEVICE) DEVICE_SCAN_TIMEOUT_MS else WALK_SCAN_TIMEOUT_MS
 
+/**
+ * A row whose URI was taken by another file and whose own file is not found (hidden), and one on
+ * its way to a new URI within a transaction; the row's id follows, as URIs are unique.
+ */
+private const val GONE_URI = "gone:"
+private const val MOVING_URI = "moving:"
+
 /** Repository state outside the database: the language the stored metadata was fetched in. */
 private const val STATE_PREFS = "library_state"
 private const val KEY_METADATA_LANGUAGE = "metadata_language"
@@ -120,6 +129,7 @@ class LibraryRepositoryImpl(
     private val metadataDao = database.metadataDao()
     private val matchCacheDao = database.matchCacheDao()
     private val playlistDao = database.playlistDao()
+    private val savedItems = SavedItems(database)
 
     private val state = MutableStateFlow(ScanState())
     override val scanState: StateFlow<ScanState> = state.asStateFlow()
@@ -157,6 +167,9 @@ class LibraryRepositoryImpl(
     /** The latest scan of each source since the process started (Library diagnostics). */
     private val scanSummaries = ConcurrentHashMap<Long, ScanSummary>()
 
+    /** URIs whose names were read since the process started (see [readAgain]). Used with [scanMutex] held. */
+    private val readThisRun = HashSet<String>()
+
     /** The source being scanned and the wall-clock time its scan started; null while none is. */
     @Volatile private var runningScan: Pair<String, Long>? = null
 
@@ -186,7 +199,14 @@ class LibraryRepositoryImpl(
         if (progressReporters.isNotEmpty()) scope.launch(Dispatchers.IO) { deliverReports() }
     }
 
-    override fun observeVideos(): Flow<List<VideoWithMeta>> = videoDao.observePresent().distinctUntilChanged()
+    /**
+     * At once, then at most every [OBSERVE_PAUSE_MS]: a scan or a metadata pass writes many times
+     * over, and each new list means building the whole library again.
+     */
+    override fun observeVideos(): Flow<List<VideoWithMeta>> = videoDao.observePresent().distinctUntilChanged().transform {
+        emit(it)
+        delay(OBSERVE_PAUSE_MS)
+    }
 
     override fun observeSources(): Flow<List<SourceEntity>> = sourceDao.observeEnabled()
 
@@ -201,7 +221,22 @@ class LibraryRepositoryImpl(
 
     /** The first call after [markLaunch] (or after this repository was created) is the launch's refresh. */
     override suspend fun refreshAll() {
+        wakeNas()
         refreshAll(force = !takeLaunch())
+    }
+
+    @Volatile private var lastWakeAt = 0L
+
+    /** Wake-on-LAN, when a MAC is set: wakes the NAS and gives it a few seconds, at most once in ten minutes. */
+    private suspend fun wakeNas() {
+        val mac = settings.settings.value.wakeOnLanMac
+        if (mac.isBlank()) return
+        val sent = withContext(Dispatchers.IO) { WakeOnLan.wake(mac) }
+        val now = System.currentTimeMillis()
+        if (sent && now - lastWakeAt > WAKE_REPEAT_MS) {
+            lastWakeAt = now
+            delay(WAKE_WAIT_MS)
+        }
     }
 
     /**
@@ -416,40 +451,61 @@ class LibraryRepositoryImpl(
 
     /**
      * Upserts the files of one scan by URI. Known files keep their id, date added, playback state
-     * and match; files of the source the scan did not see are kept (watch history) but hidden.
-     * Metadata a media server supplied is stored with them (see [ScannedVideo.serverMetadata]).
+     * and match, also under a new URI where [MovedVideos] recognises them; files of the source the
+     * scan did not see are kept (watch history) but hidden. Metadata a media server supplied is
+     * stored with them (see [ScannedVideo.serverMetadata]).
      */
     private suspend fun merge(source: SourceEntity, scanned: List<ScannedVideo>): MergeCounts {
         val now = System.currentTimeMillis()
-        return database.withTransaction {
+        val reread = readAgain(source, scanned)
+        val counts = database.withTransaction {
             // The source may have been removed while its scan was running.
             if (sourceDao.byId(source.id) == null) return@withTransaction MergeCounts(0, 0, 0)
             val existing = videoDao.bySource(source.id).associateBy { it.uri }
+            // What device storage shows already is not listed again from a picked folder.
+            val onDevice = if (source.type == SourceType.FOLDER) deviceFiles() else null
             val seen = HashSet<String>(scanned.size * 2)
             val fresh = ArrayList<ScannedVideo>()
             val inserts = ArrayList<VideoEntity>()
             val updates = ArrayList<VideoEntity>()
+            val copies = LinkedHashMap<VideoEntity, VideoEntity>()
+            /** Rows whose URI now stands for another file, by that URI. */
+            val displaced = HashMap<String, VideoEntity>()
+            var ownedElsewhere = 0
             for (file in scanned) {
-                if (!seen.add(file.uri)) continue
+                if (file.uri in seen) continue
                 val old = existing[file.uri]
+                val twin = onDevice?.twinOf(file.fileName, file.sizeBytes, file.folder)
+                if (twin != null) {
+                    // Not seen: the folder's row, if there is one, is hidden below.
+                    if (old != null && old.present) copies[old] = twin
+                    ownedElsewhere++
+                    continue
+                }
+                seen += file.uri
                 if (old == null) {
                     fresh += file
+                } else if (source.type == SourceType.DEVICE && MovedVideos.isAnotherFile(old, file)) {
+                    displaced[old.uri] = old
+                    fresh += file
                 } else {
-                    val merged = refreshed(old, file, source.id, now)
+                    val merged = refreshed(old, file, source.id, now, reread[file.uri])
                     if (merged != old) updates += merged
                 }
             }
             var takenOver = 0
-            var ownedElsewhere = 0
+            val moved = ArrayList<VideoEntity>()
             if (fresh.isNotEmpty()) {
                 // URIs are unique across sources: a file another source already lists (overlapping
                 // shares) stays with that source, unless that one is off or no longer sees it.
-                val elsewhere = fresh.map { it.uri }.chunked(SQL_CHUNK).flatMap { videoDao.byUris(it) }.associateBy { it.uri }
+                val elsewhere = fresh.map { it.uri }.filter { it !in displaced }.chunked(SQL_CHUNK)
+                    .flatMap { videoDao.byUris(it) }.associateBy { it.uri }
                 val enabledSources = if (elsewhere.isEmpty()) emptySet() else sourceDao.all().filter { it.enabled }.map { it.id }.toSet()
+                val unknown = ArrayList<ScannedVideo>()
                 for (file in fresh) {
                     val other = elsewhere[file.uri]
                     when {
-                        other == null -> inserts += newVideo(source.id, file, now)
+                        other == null -> unknown += file
                         other.sourceId !in enabledSources || !other.present -> {
                             updates += refreshed(other, file, source.id, now).copy(sourceId = source.id)
                             takenOver++
@@ -457,14 +513,119 @@ class LibraryRepositoryImpl(
                         else -> ownedElsewhere++
                     }
                 }
+                // A row that lost its URI to another file can only be found again this way, so it
+                // stays a candidate; any other hidden row comes back with its URI.
+                val lost = existing.values.filter { (it.present && it.uri !in seen) || it.uri in displaced || it.uri.startsWith(GONE_URI) }
+                val known = MovedVideos.match(source.type, unknown, lost)
+                for (file in unknown) {
+                    val old = known[file.uri]
+                    if (old == null) {
+                        inserts += newVideo(source.id, file, now)
+                    } else {
+                        moved += refreshed(old.copy(uri = file.uri), file, source.id, now, reread[file.uri])
+                    }
+                }
             }
-            if (inserts.isNotEmpty()) videoDao.insertAll(inserts)
+            // URIs are unique in the table and may change hands: every one that does is let go of first.
+            val movedIds = moved.mapTo(HashSet()) { it.id }
+            for (video in moved) videoDao.setUri(video.id, MOVING_URI + video.id)
+            val gone = displaced.values.filter { it.id !in movedIds }
+            for (video in gone) videoDao.setUri(video.id, GONE_URI + video.id)
+            updates += moved
             if (updates.isNotEmpty()) videoDao.updateAll(updates)
-            val missing = existing.values.filter { it.present && it.uri !in seen }.map { it.id }
+            if (inserts.isNotEmpty()) videoDao.insertAll(inserts)
+            val missing = (existing.values.filter { it.present && it.uri !in seen && it.id !in movedIds } + gone.filter { it.present }).map { it.id }
+            for ((copy, twin) in copies) handOver(copy, twin.id)
             for (chunk in missing.chunked(SQL_CHUNK)) videoDao.markMissing(chunk)
+            if (source.type == SourceType.DEVICE) hideFolderCopies()
             storeServerMetadata(source.id, scanned, now)
+            val before = existing.values.associateBy { it.id }
+            savedItems.followShows(updates.map { before[it.id]?.showKey to it.showKey })
             MergeCounts(added = inserts.size + takenOver, ownedElsewhere = ownedElsewhere, hidden = missing.size)
         }
+        for (file in scanned) readThisRun += file.uri
+        return counts
+    }
+
+    /**
+     * Videos of [source] nothing was found for yet, read again from their names: a newer version
+     * of the app may read them better. Each once while the app runs, before the merge's transaction,
+     * as a big library takes a moment. Holds those that now read differently, by URI.
+     */
+    private suspend fun readAgain(source: SourceEntity, scanned: List<ScannedVideo>): Map<String, ParsedName> {
+        if (scanned.all { it.uri in readThisRun }) return emptyMap()
+        val waiting = videoDao.bySource(source.id)
+            .filter { (it.matchState == MatchState.UNMATCHED || it.matchState == MatchState.PENDING) && it.uri !in readThisRun }
+            .associateBy { it.uri }
+        if (waiting.isEmpty()) return emptyMap()
+        val result = HashMap<String, ParsedName>()
+        for (file in scanned) {
+            val video = waiting[file.uri]?.takeIf { it.fileName == file.fileName } ?: continue
+            val parsed = parseName(file.fileName, file.parentFolders)
+            if (video.readsDifferently(parsed)) result[file.uri] = parsed
+        }
+        return result
+    }
+
+    // The same file in device storage and in a picked folder
+
+    /** The videos device storage shows, to find the same file in a picked folder; null while it is turned off or can't be read. */
+    private suspend fun deviceFiles(): DeviceFiles? {
+        val device = sourceDao.device()?.takeIf { isScannable(it) } ?: return null
+        return DeviceFiles(videoDao.bySource(device.id).filter { it.present })
+    }
+
+    /** After a device scan: hides the picked folders' videos it lists as well. */
+    private suspend fun hideFolderCopies() {
+        val folders = sourceDao.all().filter { it.type == SourceType.FOLDER }
+        if (folders.isEmpty()) return
+        val onDevice = deviceFiles() ?: return
+        for (folder in folders) {
+            val copies = videoDao.bySource(folder.id).filter { it.present }
+                .mapNotNull { video -> onDevice.twinOf(video.fileName, video.sizeBytes, video.folder)?.let { video to it } }
+            for ((copy, twin) in copies) handOver(copy, twin.id)
+            for (chunk in copies.map { it.first.id }.chunked(SQL_CHUNK)) videoDao.markMissing(chunk)
+        }
+    }
+
+    /** Gives the device's row [twinId] what the user did with the folder's [copy], where it has nothing of its own. */
+    private suspend fun handOver(copy: VideoEntity, twinId: Long) {
+        val twin = videoDao.byId(twinId) ?: return
+        val untouched = twin.positionMs == 0L && !twin.watched && twin.lastPlayedAt == null && twin.playCount == 0
+        var updated = if (untouched) {
+            twin.copy(
+                positionMs = copy.positionMs,
+                watched = copy.watched,
+                lastPlayedAt = copy.lastPlayedAt,
+                playCount = copy.playCount,
+                audioTrackId = twin.audioTrackId ?: copy.audioTrackId,
+                subtitleTrackId = twin.subtitleTrackId ?: copy.subtitleTrackId,
+            )
+        } else {
+            twin
+        }
+        if (copy.matchState == MatchState.MANUAL && twin.matchState != MatchState.MANUAL) {
+            updated = updated.copy(
+                kind = copy.kind,
+                season = copy.season,
+                episode = copy.episode,
+                episodeEnd = copy.episodeEnd,
+                metadataKey = copy.metadataKey,
+                showKey = copy.showKey,
+                episodeTitle = copy.episodeTitle,
+                episodeOverview = copy.episodeOverview,
+                episodeStillPath = copy.episodeStillPath,
+                episodeAirDate = copy.episodeAirDate,
+                matchState = MatchState.MANUAL,
+                matchAttemptAt = copy.matchAttemptAt,
+            )
+        }
+        if (updated != twin) {
+            videoDao.update(updated)
+            savedItems.followShows(listOf(twin.showKey to updated.showKey))
+        }
+        savedItems.move(SavedItems.video(copy.id), SavedItems.video(twinId))
+        playlistDao.replaceVideo(from = copy.id, to = twinId)
     }
 
     /** What [merge] did: videos new to the source, left with another source, and hidden. */
@@ -496,13 +657,19 @@ class LibraryRepositoryImpl(
             localBackdrop = file.localBackdrop,
             localThumb = file.localThumb,
             remoteId = file.remoteId,
+            // Continue from another device: the server's progress for a video new here.
+            positionMs = file.serverPositionMs ?: 0L,
+            watched = file.serverWatched,
         ).withParse(parsed)
         val server = file.serverMetadata?.takeIf { it.isUsable() }
         return if (server != null) video.withServerMetadata(sourceId, server, now) else video
     }
 
-    /** [old] as the scan saw it again, for source [sourceId] (the one scanned). */
-    private fun refreshed(old: VideoEntity, file: ScannedVideo, sourceId: Long, now: Long): VideoEntity {
+    /**
+     * [old] as the scan saw it again, for source [sourceId] (the one scanned). [reread]: how its
+     * name reads now, for a video without a match that was stored with another reading.
+     */
+    private fun refreshed(old: VideoEntity, file: ScannedVideo, sourceId: Long, now: Long, reread: ParsedName? = null): VideoEntity {
         val updated = old.copy(
             fileName = file.fileName,
             folder = file.folder,
@@ -516,7 +683,15 @@ class LibraryRepositoryImpl(
             localThumb = file.localThumb,
             remoteId = file.remoteId ?: old.remoteId,
             present = true,
-        )
+        ).let { video ->
+            // Continue from another device: progress made elsewhere on the server reaches a video
+            // not started here. What was watched on this device is never overwritten.
+            if (old.positionMs == 0L && !old.watched && (file.serverPositionMs != null || file.serverWatched)) {
+                video.copy(positionMs = file.serverPositionMs ?: 0L, watched = file.serverWatched)
+            } else {
+                video
+            }
+        }
         val server = file.serverMetadata?.takeIf { it.isUsable() }
         return when {
             // The user's Identify outranks both the server and the file name.
@@ -526,6 +701,10 @@ class LibraryRepositoryImpl(
             ServerMetadata.isServerKey(old.metadataKey) -> updated.withParse(parseName(file.fileName, file.parentFolders))
             // A renamed file (same MediaStore id) may now be something else entirely.
             file.fileName != old.fileName -> updated.withParse(parseName(file.fileName, file.parentFolders))
+            // Another folder can say more ("05.mkv" moved into "Severance/Season 1") or the same.
+            file.folder != old.folder ->
+                parseName(file.fileName, file.parentFolders).let { if (old.readsDifferently(it)) updated.withParse(it) else updated }
+            reread != null && (old.matchState == MatchState.UNMATCHED || old.matchState == MatchState.PENDING) -> updated.withParse(reread)
             else -> updated
         }
     }
@@ -681,16 +860,19 @@ class LibraryRepositoryImpl(
 
         val existing = id?.let { sourceDao.byId(it) }?.takeIf { it.type == SourceType.SMB }
         val sourceId = if (existing != null) {
-            sourceDao.update(
-                existing.copy(
-                    name = label,
-                    location = location,
-                    username = user,
-                    password = secret,
-                    domain = workgroup,
-                    lastError = null,
-                ),
-            )
+            database.withTransaction {
+                sourceDao.update(
+                    existing.copy(
+                        name = label,
+                        location = location,
+                        username = user,
+                        password = secret,
+                        domain = workgroup,
+                        lastError = null,
+                    ),
+                )
+                relocateVideos(existing, location)
+            }
             existing.id
         } else {
             sourceDao.insert(
@@ -707,6 +889,22 @@ class LibraryRepositoryImpl(
         }
         launchLogged("SMB scan") { scanSource(sourceId) }
         sourceId
+    }
+
+    /** [source] moves to [newLocation]: its videos' URIs follow, so their rows and all that hangs on them stay. */
+    private suspend fun relocateVideos(source: SourceEntity, newLocation: String) {
+        val relocated = MovedVideos.relocation(source.type, source.location, newLocation) ?: return
+        val moves = LinkedHashMap<String, Long>()
+        for (video in videoDao.bySource(source.id).sortedByDescending { it.present }) {
+            val uri = relocated(video.uri)?.takeIf { it != video.uri } ?: continue
+            moves.putIfAbsent(uri, video.id)
+        }
+        // A URI some other row holds stays with it; the scan sorts out what is left.
+        val moving = moves.values.toHashSet()
+        val taken = moves.keys.chunked(SQL_CHUNK).flatMap { videoDao.byUris(it) }.filter { it.id !in moving }.map { it.uri }
+        moves -= taken.toSet()
+        for (id in moves.values) videoDao.setUri(id, MOVING_URI + id)
+        for ((uri, id) in moves) videoDao.setUri(id, uri)
     }
 
     override suspend fun saveNetworkSource(id: Long?, input: NetworkSourceInput): Long {
@@ -738,6 +936,9 @@ class LibraryRepositoryImpl(
                             lastError = null,
                         ),
                     )
+                    // Another server altogether has other videos.
+                    val sameServer = existing.serverId == null || typed.serverId == null || existing.serverId == typed.serverId
+                    if (sameServer) relocateVideos(existing, typed.location)
                     existing.id
                 } else {
                     sourceDao.insert(typed.copy(addedAt = System.currentTimeMillis()))
@@ -929,6 +1130,23 @@ class LibraryRepositoryImpl(
         reportRemote(RemoteReport(videoId, positionMs = 0L, durationMs = null, finished = watched))
     }
 
+    override suspend fun renameVideoFile(videoId: Long, newFileName: String, newUri: String?) {
+        database.withTransaction {
+            val old = videoDao.byId(videoId) ?: return@withTransaction
+            val renamed = old.copy(fileName = newFileName, uri = newUri ?: old.uri)
+            // A manual Identify outranks the file name, as in a rescan (refreshed).
+            val updated = if (old.matchState == MatchState.MANUAL) {
+                renamed
+            } else {
+                renamed.withParse(parseName(newFileName, old.folder.split('/').filter { it.isNotEmpty() }.asReversed()))
+            }
+            videoDao.update(updated)
+            savedItems.followShows(listOf(old.showKey to updated.showKey))
+        }
+        // The new name may match something else; the matcher looks again.
+        enricher.request()
+    }
+
     // Progress on media servers
 
     private class RemoteReport(val videoId: Long, val positionMs: Long, val durationMs: Long?, val finished: Boolean)
@@ -971,7 +1189,9 @@ class LibraryRepositoryImpl(
     override suspend fun nextEpisode(videoId: Long): VideoWithMeta? = withContext(Dispatchers.IO) {
         val current = videoDao.byId(videoId) ?: return@withContext null
         val showKey = current.showKey
-        if (current.kind != VideoKind.EPISODE || showKey == null) return@withContext null
+        // A movie in parts (CD1, CD2 / Part 1, Part 2) goes on to its next part as an episode would.
+        if (current.kind != VideoKind.EPISODE) return@withContext nextPart(current)
+        if (showKey == null) return@withContext null
         // No season (absolute numbering not placed yet) is listed as season 1, as in the UI.
         val season = current.season ?: 1
         val lastEpisode = current.episodeEnd ?: current.episode ?: return@withContext null
@@ -990,6 +1210,17 @@ class LibraryRepositoryImpl(
                     { it.video.fileName.lowercase() },
                 ),
             )
+    }
+
+    /** The next part of a multi-part movie: same title match, same folder, part number one higher. */
+    private suspend fun nextPart(current: VideoEntity): VideoWithMeta? {
+        val part = MovieParts.partOf(current.fileName) ?: return null
+        val key = current.metadataKey ?: return null
+        val folder = current.uri.substringBeforeLast('/')
+        val next = videoDao.byMetadataKey(key).firstOrNull { other ->
+            other.id != current.id && other.uri.substringBeforeLast('/') == folder && MovieParts.partOf(other.fileName) == part + 1
+        } ?: return null
+        return videoDao.withMeta(next.id)
     }
 
     // TMDB
@@ -1037,6 +1268,10 @@ class LibraryRepositoryImpl(
                                 matchAttemptAt = now,
                             ),
                         )
+                        savedItems.followTitle(current.metadataKey, metadata.key)
+                        // The only episode of a "show" that turns out to be a film: its star goes along.
+                        val show = current.showKey
+                        if (show != null && videoDao.countPresent(show) == 0) savedItems.move(SavedItems.show(show), SavedItems.video(videoId))
                     }
                 }
                 IdentifyType.TV -> identifyShow(video, result.tmdbId, now)
@@ -1104,6 +1339,9 @@ class LibraryRepositoryImpl(
                     ),
                 )
             }
+            savedItems.followShows(targets.map { it.showKey to metadata.key })
+            if (video.kind != VideoKind.EPISODE) savedItems.followTitle(video.metadataKey, metadata.key)
+            if (video.kind != VideoKind.EPISODE) savedItems.move(SavedItems.video(video.id), SavedItems.show(metadata.key))
             // Files of this show added later (same parsed title) join it by themselves.
             targets.filter { it.kind == VideoKind.EPISODE }
                 .map { LibraryKeys.matchQueryKey("tv", it.parsedTitle, it.parsedYear) }
@@ -1127,10 +1365,12 @@ class LibraryRepositoryImpl(
                 // What media servers described is not TMDB's, and no TMDB language change touches it.
                 metadataDao.clearTmdb()
                 matchCacheDao.clear()
+                val showKeys = videoDao.automaticEpisodes().map { it.showKey to LibraryKeys.showKey(null, it.parsedTitle) }
                 videoDao.resetAutomaticMatches()
                 for (title in videoDao.automaticEpisodeTitles()) {
                     videoDao.setShowKeyForTitle(title, LibraryKeys.showKey(null, title))
                 }
+                savedItems.followShows(showKeys)
                 // Absolute numbers were placed into the old match's seasons; start from the file again.
                 for (episode in videoDao.automaticEpisodes()) {
                     val raw = rawNumbers(episode)
@@ -1300,6 +1540,10 @@ class LibraryRepositoryImpl(
                     logFailure("Device storage toggle") {
                         val device = syncDeviceSource(enabled)
                         if (enabled && device != null) scanSource(device.id)
+                        // Its videos are hidden now: the picked folders list the ones they share with it again.
+                        if (!enabled) {
+                            for (source in sourceDao.all()) if (source.type == SourceType.FOLDER) scanSource(source.id)
+                        }
                     }
                 }
         }
@@ -1380,6 +1624,18 @@ private fun VideoEntity.withParse(parsed: ParsedName): VideoEntity {
     )
 }
 
+/** True when [parsed] makes another title, year, kind or episode of this video than it is stored with. */
+private fun VideoEntity.readsDifferently(parsed: ParsedName): Boolean {
+    val kindRead = when (parsed.kind) {
+        ParsedKind.MOVIE -> VideoKind.MOVIE
+        ParsedKind.EPISODE -> VideoKind.EPISODE
+        ParsedKind.UNKNOWN -> VideoKind.VIDEO
+    }
+    if (kindRead != kind || parsed.title != parsedTitle || parsed.year != parsedYear) return true
+    // A match may have placed an absolute number into a season.
+    return parsed.absoluteEpisode == null && (parsed.season != season || parsed.episode != episode)
+}
+
 private class EpisodeNumbers(val season: Int?, val episode: Int?, val episodeEnd: Int?)
 
 /**
@@ -1401,6 +1657,21 @@ private fun rawNumbers(video: VideoEntity): EpisodeNumbers {
     val parsed = parseName(video.fileName, video.folder.split('/').filter { it.isNotEmpty() }.asReversed())
     val absolute = parsed.absoluteEpisode?.takeIf { parsed.kind == ParsedKind.EPISODE } ?: return stored
     return EpisodeNumbers(null, absolute, null)
+}
+
+/** The videos device storage shows, by file name and size (see LibraryRepositoryImpl.deviceFiles). */
+private class DeviceFiles(videos: List<VideoEntity>) {
+    private val byFile = videos.groupBy { MovedVideos.nameAndSize(it.fileName, it.sizeBytes) }
+
+    /**
+     * The device's row of a picked folder's file: the one with its name and size, and where there
+     * are several the one in the same folder. [folder] starts with the picked folder's own name.
+     */
+    fun twinOf(fileName: String, sizeBytes: Long?, folder: String): VideoEntity? {
+        val same = byFile[MovedVideos.nameAndSize(fileName, sizeBytes) ?: return null] ?: return null
+        val below = folder.substringAfter('/', "")
+        return same.singleOrNull() ?: same.singleOrNull { it.folder == folder || it.folder.endsWith("/$folder") || it.folder == below }
+    }
 }
 
 private fun SmbLocation.covers(file: SmbLocation): Boolean =
@@ -1521,3 +1792,10 @@ private fun TmdbTvSummary.toSearchResult() = TmdbSearchResult(
     overview = overview.nonBlank(),
     posterUrl = TmdbClient.posterUrl(posterPath, "w342"),
 )
+
+/** The shortest time between two lists from observeVideos. */
+private const val OBSERVE_PAUSE_MS = 300L
+
+/** Wake-on-LAN is repeated at most this often, and the NAS gets this long to wake. */
+private const val WAKE_REPEAT_MS = 10 * 60_000L
+private const val WAKE_WAIT_MS = 5_000L

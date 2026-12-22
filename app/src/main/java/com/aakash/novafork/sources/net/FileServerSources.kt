@@ -10,6 +10,7 @@ import com.aakash.novafork.data.SourceModule
 import com.aakash.novafork.data.db.SourceType
 import com.aakash.novafork.sources.ArtFile
 import com.aakash.novafork.sources.ArtPlace
+import com.aakash.novafork.sources.FolderImages
 import com.aakash.novafork.sources.LocalArtwork
 import com.aakash.novafork.sources.MAX_FOLDER_DEPTH
 import kotlinx.coroutines.CancellationException
@@ -133,6 +134,7 @@ internal object RemoteFolderWalk {
             folder.images = images
             if (videos.isEmpty()) continue
 
+            val folderImages = FolderImages(images)
             val segments = folder.path.split('/').filter { it.isNotEmpty() }
             val parentFolders = (rootSegments + segments).asReversed()
             val folderName = (rootSegments + segments).lastOrNull()
@@ -141,7 +143,7 @@ internal object RemoteFolderWalk {
                     LocalArtwork.choose(
                         videoFileName = video.name,
                         folderName = folderName,
-                        folderImages = images,
+                        folderImages = folderImages,
                         folderVideoCount = videos.size,
                         showFolderImages = { folder.parent?.images.orEmpty() },
                     )

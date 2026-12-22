@@ -81,6 +81,16 @@ class PlayerScreensTest {
     // Phone, landscape
 
     /** Paused keeps the controls up. */
+    @Test
+    @Config(qualifiers = "w891dp-h411dp-land-420dpi")
+    fun phoneIsTheRemoteForATv() {
+        compose.captureScreen("player_phone_second_screen") {
+            NovaPlayerTheme {
+                PlayerScreen(state = FakePlayer.paused(), actions = remember { NoOpPlayerActions() }, layout = DeviceLayout.PHONE, secondScreen = "LG OLED") {}
+            }
+        }
+    }
+
     @Test fun phonePaused() = capture("paused", FakePlayer.paused(), DeviceLayout.PHONE)
 
     @Test fun phoneSeek() = capture("seek", FakePlayer.seeking(), DeviceLayout.PHONE, settleMs = CONTROLS_HIDDEN_MS)
@@ -90,14 +100,29 @@ class PlayerScreensTest {
 
     @Test fun phoneError() = capture("error", FakePlayer.error(), DeviceLayout.PHONE, frame = episodeFrame)
 
-    /** Just resumed: the banner sits above the controls, which are still up from opening. */
-    @Test fun phoneResume() = capture("resume", FakePlayer.resumed(), DeviceLayout.PHONE)
-
     /** A shuffled queue repeating all: shuffle and repeat lit in the bottom row, the queue sheet closed. */
     @Test fun phoneQueue() = capture("queue", FakePlayer.queued(), DeviceLayout.PHONE, frame = episodeFrame)
 
     /** Playing on a Chromecast: a placeholder names the device where the video would be. */
     @Test fun phoneCasting() = capture("casting", FakePlayer.casting(), DeviceLayout.PHONE)
+
+    /**
+     * Portrait: the actions (queue and shuffle too, with a queue) take two rows under the seek
+     * bar, Capture sits under the title, and nothing is left in a ⋮ menu.
+     */
+    @Test
+    @Config(qualifiers = "w411dp-h891dp-port-420dpi")
+    fun phonePortraitQueue() = capture("portrait_queue", FakePlayer.queued(), DeviceLayout.PHONE, frame = episodeFrame)
+
+    /** Split screen, the top half: the same controls, smaller, with the picture still between them. */
+    @Test
+    @Config(qualifiers = "w411dp-h430dp-port-420dpi")
+    fun phoneHalfTop() = capture("half_top", FakePlayer.queued(), DeviceLayout.PHONE, frame = episodeFrame)
+
+    /** Split screen, side by side. */
+    @Test
+    @Config(qualifiers = "w435dp-h411dp-land-420dpi")
+    fun phoneHalfSide() = capture("half_side", FakePlayer.paused(), DeviceLayout.PHONE)
 
     // Tablet, landscape
 
@@ -117,10 +142,6 @@ class PlayerScreensTest {
     @Test
     @Config(qualifiers = TABLET)
     fun tabletError() = capture("error", FakePlayer.error(), DeviceLayout.TABLET_EXPANDED, frame = episodeFrame)
-
-    @Test
-    @Config(qualifiers = TABLET)
-    fun tabletResume() = capture("resume", FakePlayer.resumed(), DeviceLayout.TABLET_EXPANDED)
 
     @Test
     @Config(qualifiers = TABLET)

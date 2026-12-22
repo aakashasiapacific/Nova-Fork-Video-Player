@@ -4,6 +4,8 @@ import android.Manifest
 import android.app.AppOpsManager
 import android.app.Application
 import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.aakash.novafork.core.tmdb.TmdbClient
@@ -36,6 +38,7 @@ import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertTrue
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.shadows.ShadowEnvironment
+import org.robolectric.shadows.ShadowNetworkCapabilities
 import java.util.Collections
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
@@ -63,6 +66,12 @@ internal class RepositoryFixture(
     val shares = FakeScanner()
     val tmdb = FakeTmdb()
     val settings = FakeSettingsStore(initialSettings)
+
+    init {
+        tmdb.titleLanguage = { key -> database.titleNoteDao().language(key) }
+    }
+
+    val titleNotes = TitleNotes(database, tmdb.client(), inertScope(), defaultLanguage = { settings.settings.value.tmdbLanguage })
     val repository = LibraryRepositoryImpl(
         context = context,
         database = database,
@@ -121,6 +130,23 @@ internal suspend fun awaitUntil(what: String, timeoutMs: Long = AWAIT_TIMEOUT_MS
 
 private const val AWAIT_TIMEOUT_MS = 20_000L
 private const val AWAIT_POLL_MS = 25L
+
+internal fun connectivityManager(): ConnectivityManager =
+    requireNotNull(ApplicationProvider.getApplicationContext<Context>().getSystemService(ConnectivityManager::class.java))
+
+/**
+ * Robolectric's default network has no internet capability, and the metadata pass waits for
+ * a validated one. Returns the capabilities now reported for the active network.
+ */
+internal fun setNetwork(validated: Boolean): NetworkCapabilities {
+    val manager = connectivityManager()
+    val network = requireNotNull(manager.activeNetwork)
+    val capabilities = ShadowNetworkCapabilities.newInstance()
+    shadowOf(capabilities).addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+    if (validated) shadowOf(capabilities).addCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+    shadowOf(manager).setNetworkCapabilities(network, capabilities)
+    return capabilities
+}
 
 /** What granting the video permission does: device storage becomes scannable (Android 13+). */
 internal fun grantVideoAccess() {
@@ -253,7 +279,10 @@ internal class FakeTmdb : Interceptor {
 
     fun requestCount(path: String): Int = requests.count { it == path }
 
-    /** Answers [path] with [json] and HTTP [code] from now on. */
+    /** Set by [RepositoryFixture] to what the app does: the language chosen for one title. */
+    var titleLanguage: suspend (String) -> String? = { null }
+
+    /** Answers [path] ("movie/603", or "movie/603?language=hi-IN" for one language only) with [json] and HTTP [code] from now on. */
     fun route(path: String, json: String, code: Int = 200) {
         routes[path] = Route(code, json)
     }
@@ -262,7 +291,7 @@ internal class FakeTmdb : Interceptor {
         val request = chain.request()
         val path = request.url.encodedPath.removePrefix("/3/")
         log.add(path)
-        val route = routes[path] ?: Route(404, NOT_FOUND)
+        val route = routes["$path?language=${request.url.queryParameter("language")}"] ?: routes[path] ?: Route(404, NOT_FOUND)
         return Response.Builder()
             .request(request)
             .protocol(Protocol.HTTP_1_1)
@@ -283,6 +312,7 @@ internal class FakeTmdb : Interceptor {
         language = { "en-US" },
         retryDelaysMs = emptyList(),
         rateLimitRequests = 0,
+        titleLanguage = { titleLanguage(it) },
     )
 
     private companion object {

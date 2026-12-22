@@ -150,6 +150,21 @@ class LibraryPlaybackTest {
     }
 
     @Test
+    fun aWholeSeasonIsMarkedWatchedAtOnce() = runTest {
+        val ids = scan(S1E1E2, S1E3, S1E4, MOVIE)
+        repo.savePlayback(ids[1], 500_000, 7_200_000)
+
+        repo.setAllWatched(fx.database, ids.take(3), true)
+
+        listOf(S1E1E2, S1E3, S1E4).forEach { assertTrue(fx.videoAt(it.uri).watched) }
+        assertEquals(0L, fx.videoAt(S1E3.uri).positionMs)
+        assertFalse("only the ids given", fx.videoAt(MOVIE.uri).watched)
+
+        repo.setAllWatched(fx.database, ids.take(3), false)
+        assertFalse(fx.videoAt(S1E4.uri).watched)
+    }
+
+    @Test
     fun nextEpisodeFollowsSeasonAndEpisodeOrder() = runTest {
         val ids = scan(S1E1E2, S2E1, S1E3, S1E4, S1E3_HD, OTHER_SHOW, MOVIE)
         val double = ids[0]

@@ -29,12 +29,19 @@ import coil.intercept.Interceptor
 import coil.request.ImageResult
 import coil.request.SuccessResult
 import coil.test.FakeImageLoaderEngine
+import com.aakash.novafork.ui.common.LocalDetailsHeaderStyle
+import com.aakash.novafork.ui.common.LocalLibraryLayout
+import com.aakash.novafork.ui.common.LocalPosterColumns
+import com.aakash.novafork.ui.common.LocalSourceDots
+import com.aakash.novafork.ui.common.LocalSpoilerSafe
 import com.aakash.novafork.ui.adaptive.DeviceLayout
 import com.aakash.novafork.ui.adaptive.LocalDeviceLayout
 import com.aakash.novafork.ui.adaptive.LocalNovaDimens
 import com.aakash.novafork.ui.adaptive.dimensFor
 import com.aakash.novafork.ui.adaptive.rememberDeviceLayout
+import com.aakash.novafork.ui.common.RightSizePosters
 import com.aakash.novafork.ui.dialogs.NovaDialogs
+import com.aakash.novafork.ui.model.AppActions
 import com.aakash.novafork.ui.model.AppUiState
 import com.aakash.novafork.ui.model.NoOpAppActions
 import com.aakash.novafork.ui.phone.PhoneApp
@@ -60,7 +67,10 @@ object FakeImages {
             .build()
         Coil.setImageLoader(
             ImageLoader.Builder(context)
-                .components { add(engine) }
+                .components {
+                    add(RightSizePosters(memory = { null }, disk = { null }))
+                    add(engine)
+                }
                 .build(),
         )
     }
@@ -78,7 +88,9 @@ private class GeneratedArt(private val resources: Resources) : FakeImageLoaderEn
 
     override suspend fun intercept(chain: Interceptor.Chain): ImageResult {
         val url = chain.request.data.toString()
-        val bitmap = synchronized(cache) { cache.getOrPut(url) { ArtPainter.forUrl(url) } }
+        var bitmap = synchronized(cache) { cache.getOrPut(url) { ArtPainter.forUrl(url) } }
+        // As Coil's own engine does with a loaded picture.
+        for (change in chain.request.transformations) bitmap = change.transform(bitmap, chain.size)
         return SuccessResult(BitmapDrawable(resources, bitmap), chain.request, DataSource.MEMORY)
     }
 }
@@ -211,8 +223,7 @@ private object ArtPainter {
  * model behind it. Reports the layout family it picked for the configuration under test.
  */
 @Composable
-fun AppUnderTest(state: AppUiState, onLayout: (DeviceLayout) -> Unit) {
-    val actions = remember { NoOpAppActions() }
+fun AppUnderTest(state: AppUiState, actions: AppActions = remember { NoOpAppActions() }, onLayout: (DeviceLayout) -> Unit) {
     val settings = state.settings.settings
     NovaTheme(settings.themeMode) {
         val layout = rememberDeviceLayout(settings.layoutMode)
@@ -220,6 +231,11 @@ fun AppUnderTest(state: AppUiState, onLayout: (DeviceLayout) -> Unit) {
         CompositionLocalProvider(
             LocalDeviceLayout provides layout,
             LocalNovaDimens provides dimensFor(layout),
+            LocalLibraryLayout provides settings.libraryLayout,
+            LocalPosterColumns provides settings.posterColumns,
+            LocalDetailsHeaderStyle provides settings.detailsHeaderStyle,
+            LocalSpoilerSafe provides settings.spoilerSafe,
+            LocalSourceDots provides settings.sourceDots,
         ) {
             Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                 if (layout.isTablet) {

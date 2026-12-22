@@ -5,6 +5,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.InteractionSource
@@ -38,22 +39,18 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
-import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
-import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -61,12 +58,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -75,13 +74,24 @@ import com.aakash.novafork.core.format.Formats
 import com.aakash.novafork.ui.adaptive.LocalNovaDimens
 import com.aakash.novafork.ui.common.ArtPlaceholder
 import com.aakash.novafork.ui.common.BackdropArt
+import com.aakash.novafork.ui.common.IosButton
+import com.aakash.novafork.ui.common.IosSpinner
 import com.aakash.novafork.ui.common.LandscapeArt
+import com.aakash.novafork.ui.common.LocalPagePull
+import com.aakash.novafork.ui.common.LocalSourceDots
+import com.aakash.novafork.ui.common.LocalSpoilerSafe
+import com.aakash.novafork.ui.common.GlassCircle
 import com.aakash.novafork.ui.common.NovaIcon
+import com.aakash.novafork.ui.common.resumeLine
 import com.aakash.novafork.ui.common.PosterArt
 import com.aakash.novafork.ui.common.ProgressStrip
-import com.aakash.novafork.ui.common.RatingPill
+import com.aakash.novafork.ui.common.SourceDot
 import com.aakash.novafork.ui.common.WatchedBadge
+import com.aakash.novafork.ui.common.WatchedMark
+import com.aakash.novafork.ui.common.rightClick
+import com.aakash.novafork.ui.theme.Spacing
 import com.aakash.novafork.ui.common.bottomScrim
+import com.aakash.novafork.ui.common.iosOverscroll
 import com.aakash.novafork.ui.common.metaLine
 import com.aakash.novafork.ui.common.startScrim
 import com.aakash.novafork.ui.model.Artwork
@@ -90,10 +100,11 @@ import com.aakash.novafork.ui.model.LibraryItemUi
 import com.aakash.novafork.ui.model.MediaKind
 import com.aakash.novafork.ui.model.ShowCardUi
 import com.aakash.novafork.ui.model.VideoCardUi
+import com.aakash.novafork.ui.phone.UhdTag
+import com.aakash.novafork.ui.phone.episodeLengthLabel
 import com.aakash.novafork.ui.theme.NovaColors
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
-import kotlin.math.roundToInt
 
 // ---------------------------------------------------------------------------------------------
 // Insets and small helpers
@@ -148,53 +159,25 @@ internal fun countLabel(count: Int, singular: String, plural: String = singular 
 
 internal fun ShowCardUi.subtitleLine(): String = metaLine(
     year?.toString(),
-    if (seasonCount > 0) countLabel(seasonCount, "season") else countLabel(episodeCount, "episode"),
+    watchedCaption ?: if (seasonCount > 0) countLabel(seasonCount, "season") else countLabel(episodeCount, "episode"),
 )
 
 /**
- * Pull-to-refresh whose spinner shows from the pull until the scan it started is over. Scans that
- * start on their own only show the scan banner, not this spinner.
+ * A tablet page that bounces past its ends as the phone's do; pulling it down past its top looks
+ * for new videos ([onRefresh]), silently, with a tick when letting go will.
  */
 @Composable
+@Suppress("UNUSED_PARAMETER")
 internal fun TabletPullToRefresh(
-    scanning: Boolean,
     onRefresh: () -> Unit,
     modifier: Modifier = Modifier,
     content: @Composable BoxScope.() -> Unit,
 ) {
-    var pulled by remember { mutableStateOf(false) }
-    val currentScanning by rememberUpdatedState(scanning)
-    if (pulled) {
-        LaunchedEffect(Unit) {
-            // Give the scan a moment to start, then keep spinning until it is over.
-            withTimeoutOrNull(PULL_REFRESH_GRACE_MS) { snapshotFlow { currentScanning }.first { it } }
-            snapshotFlow { currentScanning }.first { !it }
-            pulled = false
-        }
-    }
-    val refreshState = rememberPullToRefreshState()
-    PullToRefreshBox(
-        isRefreshing = pulled,
-        onRefresh = {
-            pulled = true
-            onRefresh()
-        },
-        modifier = modifier,
-        state = refreshState,
-        indicator = {
-            PullToRefreshDefaults.Indicator(
-                state = refreshState,
-                isRefreshing = pulled,
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .statusBarsPadding(),
-            )
-        },
-        content = content,
-    )
+    // No rubber bounce or stretching titles on a tablet (owner); the library still refreshes
+    // itself each time the app opens.
+    Box(modifier, content = content)
 }
 
-private const val PULL_REFRESH_GRACE_MS = 900L
 
 // ---------------------------------------------------------------------------------------------
 // Buttons and labels
@@ -202,16 +185,23 @@ private const val PULL_REFRESH_GRACE_MS = 900L
 
 /** Primary "Play / Resume …" button, a little taller than the default for lean-back screens. */
 @Composable
-internal fun TabletPlayButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
-    Button(
+internal fun TabletPlayButton(
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    /** Partly watched: the line along the button's foot, as on the phone. */
+    progress: Float? = null,
+) {
+    IosButton(
         onClick = onClick,
         enabled = enabled,
-        modifier = modifier.height(48.dp),
+        modifier = modifier.height(48.dp).resumeLine(progress),
         contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
     ) {
         NovaIcon(R.drawable.ic_play_arrow, contentDescription = null, modifier = Modifier.size(22.dp))
         Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-        Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(label, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -220,30 +210,25 @@ internal fun TabletPlayButton(label: String, onClick: () -> Unit, modifier: Modi
 internal fun ButtonLabel(@DrawableRes icon: Int, text: String) {
     NovaIcon(icon, contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
     Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-    Text(text, maxLines = 1)
+    Text(text, maxLines = 2)
 }
 
 /** Round back button that stays readable over artwork. */
 @Composable
 internal fun TabletBackButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
-    FilledTonalIconButton(
-        onClick = onClick,
-        modifier = modifier.size(48.dp),
-        colors = IconButtonDefaults.filledTonalIconButtonColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.72f),
-            contentColor = MaterialTheme.colorScheme.onSurface,
-        ),
-    ) {
-        NovaIcon(R.drawable.ic_arrow_back, contentDescription = "Back")
+    // The app's one glass Back circle, as on the phone.
+    GlassCircle(onClick = onClick, description = "Back", size = 44.dp, modifier = modifier) {
+        NovaIcon(R.drawable.ic_arrow_back, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
     }
 }
 
-/** Non-interactive genre tag (genres are labels, not filters). */
+/** A genre on a title page: tapping it opens that genre's titles. */
 @Composable
-internal fun TabletTag(text: String, modifier: Modifier = Modifier) {
+internal fun TabletTag(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val shape = RoundedCornerShape(8.dp)
     Surface(
-        modifier = modifier,
-        shape = RoundedCornerShape(8.dp),
+        modifier = modifier.clip(shape).clickable(onClickLabel = "Show $text", onClick = onClick),
+        shape = shape,
         color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.6f),
         contentColor = MaterialTheme.colorScheme.onSurface,
     ) {
@@ -251,7 +236,7 @@ internal fun TabletTag(text: String, modifier: Modifier = Modifier) {
             text = text,
             style = MaterialTheme.typography.labelLarge,
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-            maxLines = 1,
+            maxLines = 2,
         )
     }
 }
@@ -263,7 +248,7 @@ internal fun ImageLabel(text: String, modifier: Modifier = Modifier, emphasized:
         text = text,
         style = MaterialTheme.typography.labelMedium,
         color = if (emphasized) MaterialTheme.colorScheme.onPrimary else Color.White,
-        maxLines = 1,
+        maxLines = 2,
         modifier = modifier
             .clip(RoundedCornerShape(6.dp))
             .background(if (emphasized) MaterialTheme.colorScheme.primary else Color.Black.copy(alpha = 0.6f))
@@ -275,21 +260,26 @@ internal fun ImageLabel(text: String, modifier: Modifier = Modifier, emphasized:
 @Composable
 internal fun TabletLoading(modifier: Modifier = Modifier) {
     Box(modifier, contentAlignment = Alignment.Center) {
-        CircularProgressIndicator()
+        IosSpinner()
     }
 }
 
-/** The brand mark: amber → coral disc with a play glyph. */
+/** The brand mark: the launcher icon on its iOS-blue rounded square. */
 @Composable
 internal fun BrandMark(modifier: Modifier = Modifier, size: Dp = 40.dp) {
     Box(
         modifier
             .size(size)
-            .clip(CircleShape)
-            .background(Brush.linearGradient(listOf(NovaColors.Amber, NovaColors.Coral))),
+            .clip(RoundedCornerShape(size * 0.24f))
+            .background(NovaColors.IosBlue),
         contentAlignment = Alignment.Center,
     ) {
-        NovaIcon(R.drawable.ic_play_arrow, contentDescription = null, tint = Color.White, modifier = Modifier.size(size * 0.6f))
+        Icon(
+            painterResource(R.drawable.ic_launcher_foreground),
+            contentDescription = null,
+            tint = Color.Unspecified,
+            modifier = Modifier.size(size * 1.5f),
+        )
     }
 }
 
@@ -310,11 +300,13 @@ internal fun TabletPosterCard(
     modifier: Modifier = Modifier,
     onLongClick: (() -> Unit)? = null,
     onLongClickLabel: String? = null,
-    rating: Float? = null,
     progress: Float? = null,
     watched: Boolean = false,
     badge: String? = null,
     selected: Boolean = false,
+    /** The video's source, for the source colour dot (Preferences › Appearance). */
+    sourceId: Long? = null,
+    uhd: Boolean = false,
 ) {
     val dims = LocalNovaDimens.current
     val shape = RoundedCornerShape(dims.cardRadius)
@@ -326,6 +318,7 @@ internal fun TabletPosterCard(
                 scaleX = scale
                 scaleY = scale
             }
+            .rightClick(onLongClick)
             .combinedClickable(
                 interactionSource = interactionSource,
                 indication = null,
@@ -343,18 +336,19 @@ internal fun TabletPosterCard(
                 .indication(interactionSource, LocalIndication.current),
         ) {
             PosterArt(artwork = artwork, title = title, modifier = Modifier.fillMaxSize())
-            RatingPill(rating, onImage = true, modifier = Modifier.align(Alignment.TopStart).padding(8.dp))
             when {
                 watched -> WatchedBadge(Modifier.align(Alignment.TopEnd).padding(8.dp))
                 badge != null -> ImageLabel(badge, Modifier.align(Alignment.TopEnd).padding(8.dp), emphasized = true)
             }
-            ProgressStrip(progress, Modifier.align(Alignment.BottomCenter), height = 4.dp)
+            if (sourceId != null && LocalSourceDots.current) SourceDot(sourceId, Modifier.align(Alignment.TopStart).padding(9.dp))
+            if (uhd) UhdTag(Modifier.align(Alignment.BottomEnd).padding(8.dp))
+            ProgressStrip(progress, Modifier.align(Alignment.BottomCenter))
         }
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(Spacing.sm))
         Text(
             text = title,
             style = MaterialTheme.typography.titleSmall,
-            maxLines = 1,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
         if (!subtitle.isNullOrBlank()) {
@@ -362,59 +356,11 @@ internal fun TabletPosterCard(
                 text = subtitle,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
         }
     }
-}
-
-/** Poster card for a video: tap opens details (streams play), long-press plays (streams open details). */
-@Composable
-internal fun TabletVideoPosterCard(
-    card: VideoCardUi,
-    onOpen: (Long) -> Unit,
-    onPlay: (Long) -> Unit,
-    modifier: Modifier = Modifier,
-    selected: Boolean = false,
-) {
-    val stream = card.kind == MediaKind.STREAM
-    TabletPosterCard(
-        artwork = card.artwork,
-        title = card.primaryLine(),
-        subtitle = card.secondaryLine(),
-        onClick = { if (stream) onPlay(card.id) else onOpen(card.id) },
-        onLongClick = { if (stream) onOpen(card.id) else onPlay(card.id) },
-        onLongClickLabel = if (stream) "Details" else "Play",
-        modifier = modifier,
-        rating = card.rating,
-        progress = card.progress,
-        watched = card.watched,
-        selected = selected,
-    )
-}
-
-@Composable
-internal fun TabletShowPosterCard(
-    card: ShowCardUi,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    onLongClick: (() -> Unit)? = null,
-    selected: Boolean = false,
-) {
-    TabletPosterCard(
-        artwork = card.artwork,
-        title = card.title,
-        subtitle = card.subtitleLine(),
-        onClick = onClick,
-        onLongClick = onLongClick,
-        onLongClickLabel = if (onLongClick != null) "Details" else null,
-        modifier = modifier,
-        rating = card.rating,
-        watched = card.episodeCount > 0 && card.unwatchedCount == 0,
-        badge = if (card.unwatchedCount > 0) "${card.unwatchedCount} new" else null,
-        selected = selected,
-    )
 }
 
 /** Poster card for any library item. */
@@ -436,10 +382,11 @@ internal fun TabletLibraryItemCard(
             onLongClick = onLongClick,
             onLongClickLabel = onLongClickLabel,
             modifier = modifier,
-            rating = item.card.rating,
             progress = item.card.progress,
             watched = item.card.watched,
             selected = selected,
+            sourceId = item.card.sourceId,
+            uhd = item.card.uhd,
         )
         is LibraryItemUi.Show -> TabletPosterCard(
             artwork = item.card.artwork,
@@ -449,7 +396,6 @@ internal fun TabletLibraryItemCard(
             onLongClick = onLongClick,
             onLongClickLabel = onLongClickLabel,
             modifier = modifier,
-            rating = item.card.rating,
             watched = item.card.episodeCount > 0 && item.card.unwatchedCount == 0,
             badge = if (item.card.unwatchedCount > 0) "${item.card.unwatchedCount} new" else null,
             selected = selected,
@@ -480,6 +426,7 @@ internal fun TabletLandscapeCard(
             }
             .aspectRatio(16f / 9f)
             .shadow(4.dp, shape)
+            .rightClick(onLongClick)
             .combinedClickable(
                 interactionSource = interactionSource,
                 indication = LocalIndication.current,
@@ -508,7 +455,7 @@ internal fun TabletLandscapeCard(
                     text = card.primaryLine(),
                     style = MaterialTheme.typography.titleMedium,
                     color = Color.White,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
                 val secondary = metaLine(card.secondaryLine(), card.remainingLabel())
@@ -517,24 +464,23 @@ internal fun TabletLandscapeCard(
                         text = secondary,
                         style = MaterialTheme.typography.bodySmall,
                         color = Color.White.copy(alpha = 0.78f),
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
-            Spacer(Modifier.width(12.dp))
+        }
+        WatchedMark(card.watched, Modifier.align(Alignment.TopEnd).padding(10.dp))
+        if (card.newEpisode) {
             Box(
                 Modifier
-                    .size(44.dp)
-                    .clip(CircleShape)
-                    .background(Color.White.copy(alpha = 0.22f)),
-                contentAlignment = Alignment.Center,
-            ) {
-                NovaIcon(R.drawable.ic_play_arrow, contentDescription = null, tint = Color.White, modifier = Modifier.size(28.dp))
-            }
+                    .align(Alignment.TopStart)
+                    .padding(12.dp)
+                    .size(12.dp)
+                    .background(NovaColors.IosBlue, CircleShape),
+            )
         }
-        if (card.watched) WatchedBadge(Modifier.align(Alignment.TopEnd).padding(10.dp))
-        ProgressStrip(card.progress, Modifier.align(Alignment.BottomCenter), height = 4.dp)
+        ProgressStrip(card.progress, Modifier.align(Alignment.BottomCenter))
     }
 }
 
@@ -557,6 +503,9 @@ internal fun TabletStillCard(
     watched: Boolean = false,
     badge: String? = null,
     highlighted: Boolean = false,
+    onClickLabel: String = "Play",
+    /** Spoiler-safe: the picture is kept blurred. */
+    blurArt: Boolean = false,
 ) {
     val dims = LocalNovaDimens.current
     val shape = RoundedCornerShape(dims.cardRadius)
@@ -568,10 +517,11 @@ internal fun TabletStillCard(
                 scaleX = scale
                 scaleY = scale
             }
+            .rightClick(onLongClick)
             .combinedClickable(
                 interactionSource = interactionSource,
                 indication = null,
-                onClickLabel = "Play",
+                onClickLabel = onClickLabel,
                 onLongClickLabel = "Details",
                 onLongClick = onLongClick,
                 onClick = onClick,
@@ -585,19 +535,25 @@ internal fun TabletStillCard(
                 .outlineIf(highlighted, MaterialTheme.colorScheme.primary, shape)
                 .indication(interactionSource, LocalIndication.current),
         ) {
-            LandscapeArt(artwork = artwork, title = title, modifier = Modifier.fillMaxSize())
+            LandscapeArt(
+                artwork = artwork,
+                title = title,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .then(if (blurArt) Modifier.clip(shape).blur(24.dp) else Modifier),
+            )
             if (badge != null) ImageLabel(badge, Modifier.align(Alignment.TopStart).padding(10.dp), emphasized = true)
-            if (watched) WatchedBadge(Modifier.align(Alignment.TopEnd).padding(10.dp))
+            WatchedMark(watched, Modifier.align(Alignment.TopEnd).padding(10.dp))
             if (cornerLabel != null) {
                 ImageLabel(cornerLabel, Modifier.align(Alignment.BottomEnd).padding(start = 10.dp, end = 10.dp, bottom = 12.dp))
             }
-            ProgressStrip(progress, Modifier.align(Alignment.BottomCenter), height = 4.dp)
+            ProgressStrip(progress, Modifier.align(Alignment.BottomCenter))
         }
         Spacer(Modifier.height(10.dp))
         Text(
             text = title,
             style = MaterialTheme.typography.titleSmall,
-            maxLines = 1,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
         if (!subtitle.isNullOrBlank()) {
@@ -605,7 +561,7 @@ internal fun TabletStillCard(
                 text = subtitle,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
         }
@@ -625,7 +581,7 @@ internal fun TabletStillCard(
                 text = footnote,
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
+                maxLines = 2,
             )
         }
     }
@@ -640,43 +596,22 @@ internal fun TabletEpisodeCard(
     modifier: Modifier = Modifier,
     isNextUp: Boolean = false,
 ) {
+    // Spoiler-safe: an episode not started yet keeps its picture and summary to itself.
+    val spoilerHidden = LocalSpoilerSafe.current && !episode.watched && (episode.progress ?: 0f) <= 0f
     TabletStillCard(
         artwork = episode.artwork,
         title = metaLine(episode.code.ifBlank { "E${episode.episode}" }, episode.title),
         onClick = onClick,
         onLongClick = onLongClick,
         modifier = modifier,
-        description = episode.overview,
-        footnote = metaLine(durationLabel(episode.durationMs), episode.airDate),
+        description = episode.overview.takeUnless { spoilerHidden },
+        footnote = metaLine(episodeLengthLabel(episode), airDateLabel(episode.airDate)),
         progress = episode.progress,
         watched = episode.watched,
         badge = if (isNextUp) "Next up" else null,
         highlighted = isNextUp,
+        blurArt = spoilerHidden,
     )
-}
-
-/** "Resume" progress bar with the time left, for details pages. Nothing when unwatched. */
-@Composable
-internal fun WatchProgress(progress: Float?, positionMs: Long, durationMs: Long?, modifier: Modifier = Modifier) {
-    if (progress == null || progress <= 0f) return
-    val fraction = progress.coerceIn(0f, 1f)
-    val label = if (durationMs != null && durationMs > 0L) {
-        val position = if (positionMs > 0L) positionMs else (durationMs * fraction).toLong()
-        Formats.remaining(position, durationMs)
-    } else {
-        "${(fraction * 100).roundToInt()}% watched"
-    }
-    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-        LinearProgressIndicator(
-            progress = { fraction },
-            modifier = Modifier
-                .width(240.dp)
-                .height(6.dp)
-                .clip(RoundedCornerShape(3.dp)),
-        )
-        Spacer(Modifier.width(14.dp))
-        Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
 }
 
 /** Vertically scrollable column whose content is centred while it fits the viewport. */
@@ -774,4 +709,10 @@ private fun CollagePoster(seed: String, rotation: Float, offsetX: Float, elevate
     ) {
         ArtPlaceholder(seed = seed, title = null)
     }
+}
+
+/** An episode's air date as people write it ("17 Jan 2025"), not the stored "2025-01-17"; as stored if it cannot be read. */
+internal fun airDateLabel(airDate: String?): String? {
+    val date = com.aakash.novafork.core.tmdb.NextEpisodeLabel.parse(airDate) ?: return airDate
+    return java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy", java.util.Locale.getDefault()).format(date)
 }
