@@ -1,6 +1,11 @@
 package com.aakash.novafork.player.dlna
 
 import androidx.test.core.app.ApplicationProvider
+import com.aakash.novafork.NovaApp
+import com.aakash.novafork.TestFileServer
+import com.aakash.novafork.data.db.SourceEntity
+import com.aakash.novafork.data.db.SourceType
+import com.aakash.novafork.data.db.VideoEntity
 import com.aakash.novafork.sources.LocalVideoServer
 import com.aakash.novafork.sources.RemoteRead
 import java.io.ByteArrayInputStream
@@ -8,6 +13,7 @@ import java.io.IOException
 import java.net.InetAddress
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -169,6 +175,22 @@ class DlnaTest {
         until { tv.state == "PAUSED_PLAYBACK" }
         assertTrue(events.seen.toString(), "playing" !in events.seen)
         player.unload()
+    }
+
+    /** A saved stream link is a library video of its own source: the TV said it was on FTP. */
+    @Test
+    fun aSavedStreamLinkIsSentLikeOneTypedIn() = runBlocking(Dispatchers.IO) {
+        val graph = NovaApp.graph(ApplicationProvider.getApplicationContext())
+        TestFileServer(film).use { web ->
+            val source = graph.database.sourceDao().insert(SourceEntity(type = SourceType.STREAM, name = "Streams", location = "streams"))
+            graph.database.videoDao().insert(VideoEntity(sourceId = source, uri = web.url, fileName = "Film.mkv", folder = "", parsedTitle = "Film"))
+            try {
+                val sent = TvContent.of(ApplicationProvider.getApplicationContext(), graph, web.url, "mkv")
+                assertEquals(film.size.toLong(), sent.total)
+            } finally {
+                graph.database.clearAllTables()
+            }
+        }
     }
 
     @Test

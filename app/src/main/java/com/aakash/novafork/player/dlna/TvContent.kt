@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import android.os.ParcelFileDescriptor
 import com.aakash.novafork.AppGraph
+import com.aakash.novafork.data.db.SourceType
 import com.aakash.novafork.player.StreamQuality
 import com.aakash.novafork.sources.LocalVideoServer
 import com.aakash.novafork.sources.RemoteFiles
@@ -53,7 +54,7 @@ internal class TvContent(
             val source = graph.library.sourceForUri(uri)
             val open: suspend (Long, String?) -> RemoteRead = when {
                 source != null && RemoteFiles.canRead(source.type) -> { from, validator -> graph.remoteFiles.open(source, uri, from, validator) }
-                source == null && uri.startsWith("http", ignoreCase = true) -> { from, validator ->
+                (source == null || source.type == SourceType.STREAM) && uri.startsWith("http", ignoreCase = true) -> { from, validator ->
                     openOnIo { RemoteFiles.openUrl(graph.http, uri, emptyList(), from, validator) }
                 }
                 else -> throw NotForTvException("Videos from FTP, SFTP and NFS can't be sent to a TV")
