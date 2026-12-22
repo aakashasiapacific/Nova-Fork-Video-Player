@@ -264,6 +264,23 @@ class MusicRepositoryTest {
         assertEquals(2, calls)
     }
 
+    @Test
+    fun shortestSongKeepsClipsOutOfTheLibraryAndAutoplay() = runTest {
+        val deviceId = addSource(SourceType.DEVICE)
+        device.songs[deviceId] = listOf(
+            song("clip.mp3", title = "Clip").copy(durationMs = 20_000),
+            song("song.mp3", title = "Song").copy(durationMs = 200_000),
+            song("unknown.mp3", title = "Unknown length"),
+        )
+        val filtered = MusicRepository(
+            context, database, mapOf(SourceType.DEVICE to device), CoroutineScope(Job()), { time },
+            minSongMs = kotlinx.coroutines.flow.flowOf(30_000L),
+        )
+        filtered.rescan()
+        assertEquals(setOf("Song", "Unknown length"), filtered.observeLibrary().first().songs.map { it.title }.toSet())
+        assertEquals(setOf("Song", "Unknown length"), filtered.shownSongs().map { it.title }.toSet())
+    }
+
     private suspend fun addSource(type: SourceType): Long =
         database.sourceDao().insert(
             SourceEntity(type = type, name = type.name, location = if (type == SourceType.DEVICE) "device" else "content://tree/${type.name}"),

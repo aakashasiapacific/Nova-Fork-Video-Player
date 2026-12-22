@@ -74,6 +74,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -178,7 +179,7 @@ fun NowPlayingHost(
     actions: AudioActions,
     favorite: Boolean,
     onDismiss: () -> Unit,
-    upNext: List<SongEntity> = emptyList(),
+    upNext: List<QueuedSong> = emptyList(),
     menu: (@Composable ColumnScope.(close: () -> Unit) -> Unit)? = null,
     sheet: NowPlayingSheet? = null,
     /** "Lossless" / "Hi-Res Lossless" under the title; null = none. */
@@ -559,14 +560,24 @@ fun ShellNowPlaying(
     }
 }
 
+/** A song in Now Playing's queue, [ahead] places after the playing one. */
+data class QueuedSong(val ahead: Int, val song: SongEntity)
+
+/**
+ * The queue's rows: [upNext]'s songs looked up in [songs]. One the library leaves out (a clip under
+ * Shortest Song, a file that is gone) has no row but keeps its place, so a tap or a drag on the rows
+ * after it still means the right song.
+ */
+internal fun queueRows(upNext: List<Long>, songs: List<SongEntity>): List<QueuedSong> {
+    val byId = songs.associateBy { it.id }
+    return upNext.mapIndexedNotNull { index, id -> byId[id]?.let { QueuedSong(index + 1, it) } }
+}
+
 /** The songs after the playing one, looked up in the library for Now Playing's queue. */
 @Composable
-fun rememberUpNext(viewModel: MusicViewModel, player: MusicPlayerState): List<SongEntity> {
+fun rememberUpNext(viewModel: MusicViewModel, player: MusicPlayerState): List<QueuedSong> {
     val library by viewModel.library.collectAsStateWithLifecycle()
-    return remember(player.upNext, library) {
-        val byId = library.songs.associateBy { it.id }
-        player.upNext.mapNotNull { byId[it] }
-    }
+    return remember(player.upNext, library) { queueRows(player.upNext, library.songs) }
 }
 
 /** The floating mini player's height; the space pages leave for it comes from the shell. */
@@ -729,7 +740,7 @@ fun NowPlayingScreen(
     modifier: Modifier = Modifier,
     favorite: Boolean = false,
     /** The songs queued after this one (see [rememberUpNext]). */
-    upNext: List<SongEntity> = emptyList(),
+    upNext: List<QueuedSong> = emptyList(),
     /** Apple Music's grey "Lossless" / "Hi-Res Lossless" tag under the title; null = none. */
     quality: String? = null,
     /** Apple Music's "…" beside the star; null = none (previews). */
@@ -1319,7 +1330,7 @@ private const val LAST_WORD_MS = 600L
  * others slide aside, with a tick at each new place), and Stop at the end.
  */
 @Composable
-private fun QueuePane(player: MusicPlayerState, actions: AudioActions, upNext: List<SongEntity>) {
+private fun QueuePane(player: MusicPlayerState, actions: AudioActions, upNext: List<QueuedSong>) {
     val haptics = LocalHapticFeedback.current
     // The row being dragged ([dragFrom], -1 for none), how far, and the place it would drop at.
     var dragFrom by remember { mutableIntStateOf(-1) }
@@ -1328,11 +1339,17 @@ private fun QueuePane(player: MusicPlayerState, actions: AudioActions, upNext: L
     val lastIndex = upNext.lastIndex.coerceAtLeast(0)
     // Read when called: the gesture callbacks outlive the composition that made them.
     fun target(): Int = if (dragFrom < 0) -1 else (dragFrom + (dragOffset / rowHeight).roundToInt()).coerceIn(0, lastIndex)
+    // Gestures started before the queue changed still read it as it is now.
+    val rows by rememberUpdatedState(upNext)
+    // Where Autoplay's songs begin among the rows shown; -1 for none.
+    val autoplayRow = if (player.autoplayFrom < 0) -1 else upNext.indexOfFirst { it.ahead > player.autoplayFrom }
     val dragTo = target()
     LaunchedEffect(dragTo) { if (dragTo >= 0 && dragFrom >= 0 && dragTo != dragFrom) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove) }
     fun drop() {
         val to = target()
-        if (dragFrom >= 0 && to >= 0 && to != dragFrom) actions.moveUpNext(dragFrom + 1, to + 1)
+        val moved = rows.getOrNull(dragFrom)
+        val place = rows.getOrNull(to)
+        if (moved != null && place != null && to != dragFrom) actions.moveUpNext(moved.ahead, place.ahead)
         dragFrom = -1
         dragOffset = 0f
     }
@@ -1396,7 +1413,8 @@ private fun QueuePane(player: MusicPlayerState, actions: AudioActions, upNext: L
                 )
             }
         }
-        itemsIndexed(upNext, key = { index, song -> "$index:${song.id}" }) { index, song ->
+        itemsIndexed(upNext, key = { index, row -> "$index:${row.song.id}" }) { index, row ->
+            val song = row.song
             val dragged = index == dragFrom
             // The others make room for the dragged one at its new place.
             val shift by animateFloatAsState(
@@ -1428,7 +1446,7 @@ private fun QueuePane(player: MusicPlayerState, actions: AudioActions, upNext: L
                 }
             }
             Column {
-                if (index == player.autoplayFrom) {
+                if (index == autoplayRow) {
                     Text(
                         "Autoplay",
                         fontSize = 13.sp,
@@ -1452,7 +1470,7 @@ private fun QueuePane(player: MusicPlayerState, actions: AudioActions, upNext: L
                         .clip(RoundedCornerShape(8.dp))
                         .background(if (dragged) Color.White.copy(alpha = 0.12f) else Color.Transparent)
                         .then(reorder)
-                        .clickable { actions.skipAhead(index + 1) }
+                        .clickable { actions.skipAhead(row.ahead) }
                         .padding(vertical = 7.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {

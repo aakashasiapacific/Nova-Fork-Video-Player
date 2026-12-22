@@ -85,8 +85,7 @@ class MusicRepository(
     /** Shown songs grouped for the Audio tab; regrouped off the main thread on every change. */
     fun observeLibrary(): Flow<MusicLibraryData> =
         kotlinx.coroutines.flow.combine(songDao.observeShown(), names.changes, minSongMs) { songs, _, minMs ->
-            val kept = if (minMs <= 0L) songs else songs.filter { (it.durationMs ?: Long.MAX_VALUE) >= minMs }
-            MusicLibrary.build(kept.map(names::apply))
+            MusicLibrary.build(longEnough(songs, minMs).map(names::apply))
         }
             .flowOn(Dispatchers.Default)
 
@@ -97,7 +96,11 @@ class MusicRepository(
     fun renameSong(songId: Long, title: String, artist: String) = names.set(songId, title, artist)
 
     /** The songs the library shows right now, once (Autoplay chooses from them). */
-    suspend fun shownSongs(): List<SongEntity> = songDao.observeShown().first()
+    suspend fun shownSongs(): List<SongEntity> = longEnough(songDao.observeShown().first(), minSongMs.first())
+
+    /** [songs] without the ones under Shortest Song's [minMs]. */
+    private fun longEnough(songs: List<SongEntity>, minMs: Long): List<SongEntity> =
+        if (minMs <= 0L) songs else songs.filter { (it.durationMs ?: Long.MAX_VALUE) >= minMs }
 
     /**
      * Rescans whenever the local sources change (one added, removed, turned on or off), starting
