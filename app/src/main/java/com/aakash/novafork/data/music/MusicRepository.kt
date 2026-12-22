@@ -67,6 +67,10 @@ class MusicRepository(
     private val afterScan: suspend () -> Unit = {},
     /** The shortest song the library shows, in ms (0 shows all); songs of unknown length always show. */
     private val minSongMs: Flow<Long> = kotlinx.coroutines.flow.flowOf(0L),
+    /** Folders whose songs stay out of the library ([MusicPicks.isLeftOut]). */
+    private val leftOutFolders: Flow<List<String>> = kotlinx.coroutines.flow.flowOf(emptyList()),
+    /** Radio and podcasts, whose ids are negative and not in the database. */
+    private val web: WebAudio? = null,
 ) {
     private val songDao = database.songDao()
     private val playlistSongDao = database.playlistSongDao()
@@ -84,8 +88,8 @@ class MusicRepository(
 
     /** Shown songs grouped for the Audio tab; regrouped off the main thread on every change. */
     fun observeLibrary(): Flow<MusicLibraryData> =
-        kotlinx.coroutines.flow.combine(songDao.observeShown(), names.changes, minSongMs) { songs, _, minMs ->
-            MusicLibrary.build(longEnough(songs, minMs).map(names::apply))
+        kotlinx.coroutines.flow.combine(songDao.observeShown(), names.changes, minSongMs, leftOutFolders) { songs, _, minMs, leftOut ->
+            MusicLibrary.build(longEnough(songs, minMs).filterNot { MusicPicks.isLeftOut(it, leftOut) }.map(names::apply))
         }
             .flowOn(Dispatchers.Default)
 
@@ -96,7 +100,9 @@ class MusicRepository(
     fun renameSong(songId: Long, title: String, artist: String) = names.set(songId, title, artist)
 
     /** The songs the library shows right now, once (Autoplay chooses from them). */
-    suspend fun shownSongs(): List<SongEntity> = longEnough(songDao.observeShown().first(), minSongMs.first())
+    suspend fun shownSongs(): List<SongEntity> = leftOutFolders.first().let { leftOut ->
+        longEnough(songDao.observeShown().first(), minSongMs.first()).filterNot { MusicPicks.isLeftOut(it, leftOut) }
+    }
 
     /** [songs] without the ones under Shortest Song's [minMs]. */
     private fun longEnough(songs: List<SongEntity>, minMs: Long): List<SongEntity> =
@@ -279,18 +285,21 @@ class MusicRepository(
 
     // Songs
 
-    suspend fun song(id: Long): SongEntity? = songDao.byId(id)?.let(names::apply)
+    suspend fun song(id: Long): SongEntity? =
+        if (WebAudio.isWeb(id)) web?.song(id) else songDao.byId(id)?.let(names::apply)
 
     /** The songs of [ids] that still exist, in the order given. */
     suspend fun songs(ids: List<Long>): List<SongEntity> {
-        val byId = ids.distinct().chunked(SQL_CHUNK).flatMap { songDao.byIds(it) }.associateBy { it.id }
-        return ids.mapNotNull { byId[it] }
+        val byId = ids.filterNot(WebAudio::isWeb).distinct().chunked(SQL_CHUNK).flatMap { songDao.byIds(it) }.associateBy { it.id }
+        return ids.mapNotNull { if (WebAudio.isWeb(it)) web?.song(it) else byId[it] }
     }
 
-    suspend fun markPlayed(songId: Long) = songDao.markPlayed(songId, now())
+    suspend fun markPlayed(songId: Long) {
+        if (WebAudio.isWeb(songId)) web?.markPlayed(songId) else songDao.markPlayed(songId, now())
+    }
 
     suspend fun fillDuration(songId: Long, durationMs: Long) {
-        if (durationMs > 0) songDao.fillDuration(songId, durationMs)
+        if (durationMs > 0 && !WebAudio.isWeb(songId)) songDao.fillDuration(songId, durationMs)
     }
 
     /** Lyric lines read so far, by .lrc uri, so a library change doesn't reread every file. */
@@ -302,14 +311,21 @@ class MusicRepository(
         for (song in songs) {
             val uri = song.lyricsUri ?: continue
             val lines = lyricsTextCache[uri]
-                ?: lyrics(song)?.lines.orEmpty().map { it.text.trim() }.filter { it.isNotEmpty() }.also { lyricsTextCache[uri] = it }
+                ?: fileLyrics(song)?.lines.orEmpty().map { it.text.trim() }.filter { it.isNotEmpty() }.also { lyricsTextCache[uri] = it }
             if (lines.isNotEmpty()) out[song.id] = lines
         }
         return out
     }
 
-    /** The song's .lrc lyrics; null when it has none or the file can't be read. */
+    /** The song's lyrics: its .lrc file's, else the ones stored inside the song; null when it has neither. */
     suspend fun lyrics(song: SongEntity): Lyrics? {
+        if (WebAudio.isWeb(song.id)) return null
+        return fileLyrics(song) ?: withContext(Dispatchers.IO) {
+            SongFile.lyrics(context, song.uri)?.let(LrcParser::parse)?.takeUnless { it.isEmpty }
+        }
+    }
+
+    private suspend fun fileLyrics(song: SongEntity): Lyrics? {
         val uri = song.lyricsUri ?: return null
         return withContext(Dispatchers.IO) {
             try {

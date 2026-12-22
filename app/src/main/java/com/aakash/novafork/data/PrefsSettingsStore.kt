@@ -116,6 +116,12 @@ class PrefsSettingsStore(context: Context) : SettingsStore {
             putBoolean(KEY_RESUME_ON_HEADPHONES, s.resumeOnHeadphones)
             putString(KEY_HIDDEN_FOLDERS, s.hiddenFolders)
             putBoolean(KEY_SOURCE_DOTS, s.sourceDots)
+            putString(KEY_FAVORITE_ALBUMS, s.favoriteAlbums)
+            putString(KEY_FAVORITE_ARTISTS, s.favoriteArtists)
+            putString(KEY_HIDDEN_MUSIC_FOLDERS, s.hiddenMusicFolders)
+            putString(KEY_LYRICS_SHIFTS, s.lyricsShifts)
+            putString(KEY_RADIO_STATIONS, s.radioStations)
+            putString(KEY_PODCASTS, s.podcasts)
         }
     }
 
@@ -193,6 +199,12 @@ class PrefsSettingsStore(context: Context) : SettingsStore {
         const val KEY_SPOILER_SAFE = "spoiler_safe"
         const val KEY_RESUME_ON_HEADPHONES = "resume_on_headphones"
         const val KEY_HIDDEN_FOLDERS = "hidden_folders"
+        const val KEY_FAVORITE_ALBUMS = "favorite_albums"
+        const val KEY_FAVORITE_ARTISTS = "favorite_artists"
+        const val KEY_HIDDEN_MUSIC_FOLDERS = "hidden_music_folders"
+        const val KEY_LYRICS_SHIFTS = "lyrics_shifts"
+        const val KEY_RADIO_STATIONS = "radio_stations"
+        const val KEY_PODCASTS = "podcasts"
         const val KEY_SOURCE_DOTS = "source_dots"
 
         /**
@@ -267,6 +279,12 @@ class PrefsSettingsStore(context: Context) : SettingsStore {
             KEY_RESUME_ON_HEADPHONES to SettingType.BOOLEAN,
             KEY_HIDDEN_FOLDERS to SettingType.STRING,
             KEY_SOURCE_DOTS to SettingType.BOOLEAN,
+            KEY_FAVORITE_ALBUMS to SettingType.STRING,
+            KEY_FAVORITE_ARTISTS to SettingType.STRING,
+            KEY_HIDDEN_MUSIC_FOLDERS to SettingType.STRING,
+            KEY_LYRICS_SHIFTS to SettingType.STRING,
+            KEY_RADIO_STATIONS to SettingType.STRING,
+            KEY_PODCASTS to SettingType.STRING,
         )
 
         /**
@@ -358,6 +376,12 @@ class PrefsSettingsStore(context: Context) : SettingsStore {
                 resumeOnHeadphones = prefs.boolean(KEY_RESUME_ON_HEADPHONES, defaults.resumeOnHeadphones),
                 hiddenFolders = prefs.string(KEY_HIDDEN_FOLDERS) ?: defaults.hiddenFolders,
                 sourceDots = prefs.boolean(KEY_SOURCE_DOTS, defaults.sourceDots),
+                favoriteAlbums = prefs.string(KEY_FAVORITE_ALBUMS) ?: defaults.favoriteAlbums,
+                favoriteArtists = prefs.string(KEY_FAVORITE_ARTISTS) ?: defaults.favoriteArtists,
+                hiddenMusicFolders = prefs.string(KEY_HIDDEN_MUSIC_FOLDERS) ?: defaults.hiddenMusicFolders,
+                lyricsShifts = prefs.string(KEY_LYRICS_SHIFTS) ?: defaults.lyricsShifts,
+                radioStations = prefs.string(KEY_RADIO_STATIONS) ?: defaults.radioStations,
+                podcasts = prefs.string(KEY_PODCASTS) ?: defaults.podcasts,
             )
         }
 

@@ -124,6 +124,7 @@ import coil.imageLoader
 import coil.request.ImageRequest
 import com.aakash.novafork.R
 import com.aakash.novafork.core.audio.LyricLine
+import com.aakash.novafork.data.music.WebAudio
 import com.aakash.novafork.data.db.SongEntity
 import com.aakash.novafork.data.music.MusicLibrary
 import com.aakash.novafork.music.MusicPlayerState
@@ -452,6 +453,7 @@ fun ShellNowPlaying(
     var showingInfo by remember { mutableStateOf(false) }
     var carMode by remember { mutableStateOf(false) }
     var fixingName by remember { mutableStateOf(false) }
+    var timingLyrics by remember { mutableStateOf(false) }
     // Read lazily, so the sample rate and depth (Hi-Res) can follow the tag shown from the name.
     val info = rememberAudioInfo(song)
     NowPlayingHost(
@@ -502,6 +504,16 @@ fun ShellNowPlaying(
                         showingInfo = true
                     },
                 )
+                if (player.lyrics?.synced == true) {
+                    NovaMenuItem(
+                        text = { Text("Lyrics Timing") },
+                        leadingIcon = { NovaIcon(R.drawable.ic_timer, contentDescription = null) },
+                        onClick = {
+                            close()
+                            timingLyrics = true
+                        },
+                    )
+                }
                 NovaMenuItem(
                     text = { Text("Fix Name…") },
                     leadingIcon = { NovaIcon(R.drawable.ic_info, contentDescription = null) },
@@ -536,6 +548,13 @@ fun ShellNowPlaying(
         }
     }
     if (carMode) CarMode(player = player, actions = viewModel, onDone = { carMode = false })
+    if (timingLyrics) {
+        song?.let { current ->
+            AudioTheme {
+                LyricsTimingSheet(player.lyricsShiftMs, onShift = { viewModel.shiftLyrics(current, it) }, onDismiss = { timingLyrics = false })
+            }
+        }
+    }
     if (fixingName) {
         song?.let { current ->
             AudioTheme {
@@ -588,7 +607,10 @@ internal fun queueRows(upNext: List<Long>, songs: List<SongEntity>): List<Queued
 @Composable
 fun rememberUpNext(viewModel: MusicViewModel, player: MusicPlayerState): List<QueuedSong> {
     val library by viewModel.library.collectAsStateWithLifecycle()
-    return remember(player.upNext, library) { queueRows(player.upNext, library.songs) }
+    val web by viewModel.webSongs.collectAsStateWithLifecycle()
+    return remember(player.upNext, library, web) {
+        queueRows(player.upNext, if (player.upNext.any(WebAudio::isWeb)) library.songs + web.values else library.songs)
+    }
 }
 
 /** The floating mini player's height; the space pages leave for it comes from the shell. */
@@ -740,6 +762,9 @@ fun MiniPlayerBar(
 
 private enum class NowPlayingPane { ART, LYRICS, QUEUE }
 
+/** From this width Now Playing has the lyrics beside the cover. */
+private const val SIDE_BY_SIDE_DP = 720
+
 /**
  * Apple Music's Now Playing, full screen: the cover blurred behind everything, the big cover
  * (smaller while paused), title and artist, a thin scrubber with times, previous / play-pause /
@@ -820,7 +845,9 @@ fun NowPlayingScreen(
             .graphicsLayer { alpha = nowPlayingContentAlpha(progress()) }
             .statusBarsPadding()
             .navigationBarsPadding()
-        if (LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE) {
+        val screen = LocalConfiguration.current
+        // A tablet held upright has the room too.
+        if (screen.orientation == Configuration.ORIENTATION_LANDSCAPE || screen.screenWidthDp >= SIDE_BY_SIDE_DP) {
             // Landscape (Apple Music on a wide screen): the cover with the controls under it on the
             // left, the lyrics on the right, or Up Next for a song without lyrics.
             val side = if (pane == NowPlayingPane.QUEUE || player.lyrics == null) NowPlayingPane.QUEUE else NowPlayingPane.LYRICS
@@ -842,7 +869,7 @@ fun NowPlayingScreen(
                     Spacer(Modifier.height(12.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         SongTitles(player, Modifier.weight(1f), small = true, quality = quality)
-                        if (now != null) FavoriteButton(favorite) { actions.toggleFavorite(now.songId) }
+                        if (now != null && !WebAudio.isWeb(now.songId)) FavoriteButton(favorite) { actions.toggleFavorite(now.songId) }
                         if (menu != null) NowPlayingMore(menu)
                     }
                     Spacer(Modifier.height(8.dp))
@@ -880,7 +907,7 @@ fun NowPlayingScreen(
                     Row(Modifier.padding(top = 8.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                         Cover(now?.artUri, size = 64, corner = 8)
                         SongTitles(player, Modifier.weight(1f).padding(start = 14.dp), small = true, quality = quality)
-                        if (now != null) FavoriteButton(favorite) { actions.toggleFavorite(now.songId) }
+                        if (now != null && !WebAudio.isWeb(now.songId)) FavoriteButton(favorite) { actions.toggleFavorite(now.songId) }
                         if (menu != null) NowPlayingMore(menu)
                     }
                 }
@@ -905,7 +932,7 @@ fun NowPlayingScreen(
                 if (pane == NowPlayingPane.ART) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         SongTitles(player, Modifier.weight(1f), quality = quality)
-                        if (now != null) FavoriteButton(favorite) { actions.toggleFavorite(now.songId) }
+                        if (now != null && !WebAudio.isWeb(now.songId)) FavoriteButton(favorite) { actions.toggleFavorite(now.songId) }
                         if (menu != null) NowPlayingMore(menu)
                     }
                 }
@@ -1239,6 +1266,10 @@ private fun LyricsPane(player: MusicPlayerState, actions: AudioActions, position
     LaunchedEffect(active, browsing) { if (active > 0 && !browsing) listState.animateScrollToItem((active - 1).coerceAtLeast(0)) }
     LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
         itemsIndexed(lyrics.lines) { index, line ->
+            if (line.pause) {
+                PauseDots(line, lyrics.lines.getOrNull(index + 1)?.timeMs, playingNow = index == active, onSeek = actions::seekTo, positionMs = position)
+                return@itemsIndexed
+            }
             val time = line.timeMs
             // Apple Music's lyrics: big, bold, left-aligned. The sung line is bright and full
             // size; the further a line is from it, the dimmer, smaller and softer it gets, and
@@ -1569,6 +1600,10 @@ private fun SquareToggle(@DrawableRes icon: Int, label: String, on: Boolean, onC
 /** Apple Music's thin scrubber: grows while held, elapsed and remaining time below. */
 @Composable
 private fun Scrubber(player: MusicPlayerState, actions: AudioActions, positionMs: () -> Long) {
+    if (player.durationMs <= 0 && player.nowPlaying?.songId?.let(WebAudio::isWeb) == true) {
+        LiveLine()
+        return
+    }
     var scrubbing by remember { mutableStateOf<Float?>(null) }
     val duration = player.durationMs.coerceAtLeast(1L)
     val fraction = scrubbing ?: (positionMs().toFloat() / duration).coerceIn(0f, 1f)

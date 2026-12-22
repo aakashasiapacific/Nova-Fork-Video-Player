@@ -198,6 +198,16 @@ data class Settings(
     val hiddenFolders: String = "",
     /** A small colour dot on posters says which source a video is on. */
     val sourceDots: Boolean = false,
+    /** Starred albums (their albumKey) and artists (artistKey), one per line, newest first. */
+    val favoriteAlbums: String = "",
+    val favoriteArtists: String = "",
+    /** Folders whose songs stay out of the Audio tab, one per line; what is inside them goes too. */
+    val hiddenMusicFolders: String = "",
+    /** Lyrics moved by hand, one song per line (see MusicPicks). */
+    val lyricsShifts: String = "",
+    /** Radio stations and podcasts, as JSON (see WebAudio). */
+    val radioStations: String = "",
+    val podcasts: String = "",
     /** The Home hero's look; see [HeroStyle]. */
     val heroStyle: HeroStyle = HeroStyle.BACKDROP,
     /** Library pages as a poster grid or a list. */

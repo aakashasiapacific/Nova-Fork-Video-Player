@@ -22,7 +22,9 @@ import com.aakash.novafork.data.TitleOverrides
 import com.aakash.novafork.data.backup.PendingRestore
 import com.aakash.novafork.data.db.NovaDatabase
 import com.aakash.novafork.data.db.SourceType
+import com.aakash.novafork.data.music.MusicPicks
 import com.aakash.novafork.data.music.MusicRepository
+import com.aakash.novafork.data.music.WebAudio
 import com.aakash.novafork.music.MusicPlayer
 import com.aakash.novafork.sources.DeviceScanner
 import com.aakash.novafork.sources.FolderScanner
@@ -63,6 +65,9 @@ class AppGraph(val app: Application) {
     val database: NovaDatabase by lazy { NovaDatabase.create(app) }
 
     val http: OkHttpClient by lazy { Network.createOkHttp(app, settings) }
+
+    /** Radio stations and podcasts of the Audio tab. */
+    val webAudio: WebAudio by lazy { WebAudio(app, settings, http) }
 
     val tmdb: TmdbClient by lazy {
         TmdbClient(
@@ -156,6 +161,8 @@ class AppGraph(val app: Application) {
                 if (pending.exists()) pending.apply(library, identify = false)
             },
             minSongMs = settings.settings.map { it.minSongSeconds * 1000L }.distinctUntilChanged(),
+            leftOutFolders = settings.settings.map { it.hiddenMusicFolders }.distinctUntilChanged().map(MusicPicks::lines),
+            web = webAudio,
         ).also { it.watchSources() }
     }
 

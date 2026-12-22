@@ -10,6 +10,8 @@ data class LyricLine(
     val words: List<LyricWord> = emptyList(),
     /** The line translated, when the .lrc has one for it (a second line at the same time, or a "[tr:...]" tag). */
     val translation: String? = null,
+    /** Nobody sings from here until the next line: shown as three dots ([LyricPauses]). */
+    val pause: Boolean = false,
 )
 
 /** One sung word of an enhanced-LRC line: from [timeMs], the characters [start] until [end] of its text. */
