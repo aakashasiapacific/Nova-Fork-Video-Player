@@ -801,12 +801,16 @@ private fun PhoneLibraryListRow(
     onLongClick: (() -> Unit)?,
     progress: Float? = null,
     watched: Boolean = false,
+    /** The video a tap or a hold ticks while the page selects ([LocalVideoSelection]); null for a show. */
+    videoId: Long? = null,
 ) {
     val shape = RoundedCornerShape(6.dp)
+    val selection = LocalVideoSelection.current
+    val tick: (() -> Unit)? = if (selection != null && videoId != null) ({ selection.toggle(videoId) }) else null
     Row(
         Modifier
             .fillMaxWidth()
-            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+            .combinedClickable(onClick = tick ?: onClick, onLongClick = tick ?: onLongClick)
             .padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -834,6 +838,9 @@ private fun PhoneLibraryListRow(
             }
         }
         WatchedMark(watched, Modifier.padding(start = Spacing.sm))
+        if (selection != null && videoId != null) {
+            IosCheckCircle(checked = videoId in selection.selected, modifier = Modifier.padding(start = Spacing.sm))
+        }
     }
 }
 
@@ -904,6 +911,7 @@ private fun LazyGridScope.libraryCards(items: List<LibraryItemUi>, actions: AppA
                         onLongClick = openMenu,
                         progress = item.card.progress,
                         watched = item.card.watched,
+                        videoId = item.card.id,
                     )
                 } else {
                     SelectablePosterCard(item.card, actions, openMenu)
@@ -972,6 +980,7 @@ internal fun PhoneTimelineGrid(
                                 onLongClick = openMenu,
                                 progress = card.progress,
                                 watched = card.watched,
+                                videoId = card.id,
                             )
                         } else {
                             SelectablePosterCard(card, actions, openMenu, terse = true)
