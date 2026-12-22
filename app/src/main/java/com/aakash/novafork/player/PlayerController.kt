@@ -265,6 +265,12 @@ class PlayerController(
     /** The current video's shape read from its file before playback, for turning the screen early. */
     private var fileShape: VideoSize? = null
 
+    /** The length libVLC reports has not moved since it was first known (see [PlaybackRules.endedEarly]). */
+    private var lengthSteady = true
+
+    /** The network video that last ended well before its end, and where. */
+    private var earlyEnd: Pair<String, Long>? = null
+
     /** False from open() until the new media is set: the player still holds the previous one. */
     private var mediaReady = false
 
@@ -1035,6 +1041,7 @@ class PlayerController(
     private fun resetSession() {
         playbackStarted = false
         ended = false
+        lengthSteady = true
         pendingSeekMs = null
         rememberedAudio = null
         rememberedSubtitle = null
@@ -1837,6 +1844,7 @@ class PlayerController(
             MediaPlayer.Event.TimeChanged -> onTimeChanged(event.timeChanged)
             MediaPlayer.Event.LengthChanged -> {
                 val length = event.lengthChanged.coerceAtLeast(0L)
+                if (!PlaybackRules.lengthHolds(_state.value.durationMs, length)) lengthSteady = false
                 _state.update { it.copy(durationMs = length) }
                 // Some containers only list their chapters once the length is known.
                 if (playbackStarted) refreshChapters()
@@ -1971,15 +1979,43 @@ class PlayerController(
 
     private fun onEndReached() {
         pictureWatchJob?.cancel()
+        val duration = _state.value.durationMs.takeIf { it > 0 } ?: mediaPlayer.length.coerceAtLeast(0L)
+        if (endedEarly(duration)) return
         ended = true
         audio.unregisterNoisyReceiver()
-        val duration = _state.value.durationMs.takeIf { it > 0 } ?: mediaPlayer.length.coerceAtLeast(0L)
         _position.value = duration
         _state.update { it.copy(isPlaying = false, isBuffering = false) }
         val videoId = nowPlaying?.videoId
         // Saving the full length marks it watched.
         if (videoId != null && duration > 0) persistPlayback(videoId, duration, duration)
         continueAfterEnd()
+    }
+
+    /**
+     * The connection broke: libVLC says "end reached" for that too. The video is not watched and
+     * nothing follows; its place is kept, and Try Again goes on from there. True when that is
+     * what happened.
+     */
+    private fun endedEarly(duration: Long): Boolean {
+        val current = nowPlaying ?: return false
+        val reached = _position.value
+        val early = !isCasting && PlaybackRules.endedEarly(
+            network = !current.kind.isLocal,
+            seekable = _state.value.seekable,
+            lengthSteady = lengthSteady,
+            durationMs = duration,
+            positionMs = reached,
+            lastEarlyEndMs = earlyEnd?.takeIf { it.first == current.uri }?.second,
+        )
+        if (!early) return false
+        earlyEnd = current.uri to reached
+        val line = "end reached at ${formatPosition(reached)} of ${formatPosition(duration)}: taken as a lost connection"
+        PlayerDiagnostics.record(line)
+        CrashReporter.log("Player: $line")
+        current.videoId?.let { persistPlayback(it, reached, duration) }
+        showError(errorMessage(current.kind))
+        mediaPlayer.stop()
+        return true
     }
 
     /**
