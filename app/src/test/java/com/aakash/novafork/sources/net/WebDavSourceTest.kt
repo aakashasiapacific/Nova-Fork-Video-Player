@@ -147,6 +147,20 @@ class WebDavSourceTest {
         }
     }
 
+    /** "Too many requests" (Nextcloud, a proxy) or a sign-in page half way: nothing there is gone. */
+    @Test
+    fun aBusyServerEndsTheScan() = runTest {
+        for (code in listOf(408, 429, 200)) {
+            val webDav = WebDavSource(WebDavClient(server { if (it.url.encodedPath.startsWith("/dav/TV/")) code else 207 }))
+            try {
+                webDav.scan(source) {}
+                throw AssertionError("HTTP $code must fail the scan")
+            } catch (e: IOException) {
+                // As it should.
+            }
+        }
+    }
+
     @Test
     fun playbackAddsTheLoginAsUserInfo() = runTest {
         val webDav = WebDavSource(WebDavClient(server()))

@@ -106,6 +106,20 @@ class WebDavClientTest {
         }
     }
 
+    /** A server or proxy that gave up half way through a big folder: the rest isn't gone. */
+    @Test
+    fun aListingCutOffHalfWayFails() = runTest {
+        val whole = """<?xml version="1.0"?><d:multistatus xmlns:d="DAV:">""" + response("/dav/", collection = true) +
+            response("/dav/a.mkv", collection = false)
+        server.enqueue(MockResponse().setResponseCode(207).setBody("$whole<d:response><d:href>/dav/b"))
+        try {
+            client.list(server.url("/dav/").toString(), null, null)
+            fail("Half a listing should not pass for the folder")
+        } catch (e: WebDavException) {
+            assertEquals(0, e.status)
+        }
+    }
+
     @Test
     fun followsASameHostRedirectWithPropfind() = runTest {
         server.enqueue(MockResponse().setResponseCode(301).setHeader("Location", "/real/"))
