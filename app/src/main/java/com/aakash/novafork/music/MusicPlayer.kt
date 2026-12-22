@@ -56,8 +56,16 @@ data class NowPlaying(
 
 /** When the sleep timer stops the music (owner): at a time, or when the playing song ends. */
 sealed interface SleepTimer {
+    companion object {
+        /** How long the music takes to fade out at the end. */
+        const val SLEEP_FADE_MS = 6_000L
+    }
+
     /** [endsAt] on the elapsed-realtime clock; [minutes] as it was set. */
-    data class At(val endsAt: Long, val minutes: Int) : SleepTimer
+    data class At(val endsAt: Long, val minutes: Int) : SleepTimer {
+        /** The last seconds, in which the song fades out. */
+        fun isFading(now: Long): Boolean = endsAt - now <= SLEEP_FADE_MS
+    }
 
     data object EndOfSong : SleepTimer
 
@@ -450,7 +458,7 @@ class MusicPlayer(
                 val length = minutes * 60_000L
                 _state.update { it.copy(sleep = SleepTimer.At(SystemClock.elapsedRealtime() + length, minutes)) }
                 sleepJob = scope.launch {
-                    delay((length - SLEEP_FADE_MS).coerceAtLeast(0L))
+                    delay((length - SleepTimer.SLEEP_FADE_MS).coerceAtLeast(0L))
                     fallAsleep()
                 }
             }
@@ -464,7 +472,7 @@ class MusicPlayer(
         if (player != null && _state.value.isPlaying) {
             for (step in SLEEP_FADE_STEPS downTo 0) {
                 player.volume = songVolume * step / SLEEP_FADE_STEPS
-                delay(SLEEP_FADE_MS / SLEEP_FADE_STEPS)
+                delay(SleepTimer.SLEEP_FADE_MS / SLEEP_FADE_STEPS)
             }
         }
         pause()
@@ -998,6 +1006,8 @@ class MusicPlayer(
         if (autoplayJob == null && duration - positionMs <= AUTOPLAY_BEFORE_END_MS && queue.nextPosition(wrap = false) == null && state.sleep != SleepTimer.EndOfSong && state.sleep != SleepTimer.EndOfAlbum && autoplayOn()) {
             autoplayJob = scope.launch { extendWithAutoplay() }
         }
+        // The sleep timer is fading this song out: the next one must not come in, at full volume.
+        if ((state.sleep as? SleepTimer.At)?.isFading(SystemClock.elapsedRealtime()) == true) return
         val fadeMs = settings().crossfadeSeconds.coerceIn(0, MAX_CROSSFADE_SECONDS) * 1_000L
         if (fadeMs > 0L) {
             // Not into the same song again (repeat one), nor past a sleep timer set for the song's end.
@@ -1205,7 +1215,6 @@ class MusicPlayer(
         const val FULL_VOLUME = 100
         const val DUCKED_VOLUME = 30
 
-        /** The sleep timer's fade: how long, and in how many steps. */
         /** setSleepTimer's value for "stop at the end of the album". */
         const val SLEEP_END_OF_ALBUM = -2
         const val RESUME_WINDOW_MS = 30 * 60_000L
@@ -1215,7 +1224,7 @@ class MusicPlayer(
             android.media.AudioDeviceInfo.TYPE_WIRED_HEADSET,
             android.media.AudioDeviceInfo.TYPE_USB_HEADSET,
         )
-        const val SLEEP_FADE_MS = 6_000L
+        /** The sleep timer fades the song out in this many steps. */
         const val SLEEP_FADE_STEPS = 30
 
         /** "Previous" restarts the song after this much of it played. */
