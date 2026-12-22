@@ -323,12 +323,15 @@ fun AudioContent(
             shown.startsWith("playlist:") -> lastPlaylist.value?.let { PlaylistPage(it, ctx) } ?: Missing(ctx)
             shown == PLAYLISTS -> PlaylistsPage(playlists, ctx)
             shown == FAVORITES -> {
-                val byId = library.songs.associateBy { it.id }
-                FavoritesPage(favorites.mapNotNull { byId[it] }, ctx)
+                val starred = remember(library, favorites) {
+                    val byId = library.songs.associateBy { it.id }
+                    favorites.mapNotNull { byId[it] }
+                }
+                FavoritesPage(starred, ctx)
             }
             shown == FOLDERS -> FolderPage("", ctx)
             shown.startsWith(FOLDER) -> FolderPage(shown.removePrefix(FOLDER), ctx)
-            shown == RECENT -> RecentlyPlayedPage(recentSongs(library), ctx)
+            shown == RECENT -> RecentlyPlayedPage(remember(library) { recentSongs(library) }, ctx)
             shown == ARTISTS -> ArtistsPage(library.artists, ctx)
             shown == ALBUMS -> AlbumsPage("Albums", library.albums, ctx)
             shown == SONGS -> SongsPage("Songs", library.songs, ctx)
@@ -512,6 +515,7 @@ private fun LibraryHome(
 private fun PlaylistsPage(playlists: List<MusicPlaylistRow>, ctx: PageContext) {
     // The automatic playlists that have songs now; they follow the library.
     val automatic = remember(ctx.library, ctx.favouriteOrder) { AutoPlaylist.withSongs(ctx.library, ctx.favouriteOrder) }
+    val songsById = remember(ctx.library) { ctx.library.songs.associateBy { it.id } }
     AudioPage("Playlists") {
         header("Playlists", ctx)
         // Apple Music's first row: a blue "+" tile and New Playlist….
@@ -564,7 +568,7 @@ private fun PlaylistsPage(playlists: List<MusicPlaylistRow>, ctx: PageContext) {
                         // The same 2×2 grid of album covers as the playlist's own page, small.
                         val ids = playlist.coverSongIds?.split(',')?.mapNotNull { it.toLongOrNull() }
                             ?: listOfNotNull(playlist.coverSongId)
-                        val songs = ids.mapNotNull { id -> ctx.library.songs.firstOrNull { it.id == id } }
+                        val songs = ids.mapNotNull(songsById::get)
                         Box(Modifier.size(56.dp).clip(RoundedCornerShape(6.dp))) { PlaylistArtwork(songs, corner = 6) }
                     },
                     onClick = { ctx.actions.showPlaylist(playlist) },
