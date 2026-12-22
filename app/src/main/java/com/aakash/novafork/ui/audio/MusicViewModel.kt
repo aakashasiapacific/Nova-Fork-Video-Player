@@ -96,11 +96,13 @@ class MusicViewModel(app: Application) : AndroidViewModel(app), AudioActions {
     override fun clearUpNext() = player.clearUpNext()
 
     /** Now Playing's Fix Name: shown instead of the tags; the file is not changed. */
-    fun renameSong(songId: Long, title: String, artist: String) = music.renameSong(songId, title, artist)
+    fun renameSong(songId: Long, title: String, artist: String) {
+        music.renameSong(songId, title, artist)
+        player.onRenamed(songId)
+    }
 
     override fun saveQueueAsPlaylist() {
-        val state = player.state.value
-        val ids = listOfNotNull(state.nowPlaying?.songId) + state.upNext
+        val ids = player.queuedIds()
         if (ids.isEmpty()) return
         launchSafely {
             val day = java.time.LocalDate.now()

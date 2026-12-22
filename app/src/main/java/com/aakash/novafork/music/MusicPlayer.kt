@@ -496,6 +496,18 @@ class MusicPlayer(
         saveResume()
     }
 
+    /** The playing song and every one queued after it, for Now Playing's Save. */
+    fun queuedIds(): List<Long> = listOfNotNull(queue.currentId) + queue.upNext(Int.MAX_VALUE)
+
+    /** The song's name was fixed in the app: shown here, in the notification and on the widget if it is playing. */
+    fun onRenamed(songId: Long) {
+        if (_state.value.nowPlaying?.songId != songId) return
+        scope.launch {
+            val song = findSong(songId) ?: return@launch
+            _state.update { if (it.nowPlaying?.songId == songId) it.copy(nowPlaying = nowPlaying(song)) else it }
+        }
+    }
+
     /** Plays the song at [position] of the play order. */
     fun skipTo(position: Int) {
         if (position in 0 until queue.size) moveTo(position)
