@@ -9,7 +9,6 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.LocalContext
@@ -76,8 +75,8 @@ internal fun PhoneHiddenVideosScreen(
 ) {
     val context = LocalContext.current
     val canAuth = remember { DeviceAuth.available(context) }
-    // Unlocked for this visit only; leaving the page and coming back asks again.
-    var unlocked by rememberSaveable { mutableStateOf(false) }
+    // Unlocked for this visit only (never saved): leaving the page and coming back asks again.
+    var unlocked by remember { mutableStateOf(false) }
     var asked by remember { mutableStateOf(false) }
     val locked = requireFingerprint && canAuth && !unlocked
     val legacy = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->

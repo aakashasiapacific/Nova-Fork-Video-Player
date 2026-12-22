@@ -58,6 +58,8 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.Instant
+import java.time.ZoneId
 
 class UiMappersTest {
     private val index = FakeLibrary.index()
@@ -935,6 +937,93 @@ class UiMappersTest {
 
         assertEquals("a show counts all its episodes", listOf("v:2", "s:name:show", "v:1"), keys(LibrarySort.SIZE))
         assertEquals("a show counts its newest episode", listOf("s:name:show", "v:1", "v:2"), keys(LibrarySort.MODIFIED))
+    }
+
+    @Test
+    fun oneSourcesTitlesAreItsVideosAndShowsWithAnEpisodeThere() {
+        val onPhone = video(1, DEVICE, "content://media/1/A.mkv", kind = VideoKind.MOVIE)
+        val onNas = video(2, NAS, "smb://nas.local/Media/B.mkv", kind = VideoKind.MOVIE)
+        // One show, an episode on each source.
+        val ep1 = episode(id = 3, season = 1, episode = 1)
+        val ep2 = episode(id = 4, season = 1, episode = 2).copy(sourceId = DEVICE)
+        val mixed = LibraryIndex.build(listOf(row(onPhone), row(onNas), row(ep1), row(ep2)), listOf(device, nas), preferLocalArtwork = false)
+        assertTrue("every card knows its source", mixed.allVideos.all { it.card.sourceId == it.video.sourceId })
+
+        val byTitle = UiMappers.library(mixed, LibraryFilter.ALL, LibrarySort.TITLE)
+        fun keys(source: Long?) = UiMappers.withSourceFilter(mixed, byTitle, source).items.map { it.key }.toSet()
+        assertEquals(setOf("v:1", "s:name:show"), keys(DEVICE))
+        assertEquals(setOf("v:2", "s:name:show"), keys(NAS))
+        assertEquals(setOf("v:1", "v:2", "s:name:show"), keys(null))
+        assertEquals("a source that is gone filters nothing", 3, keys(99).size)
+
+        val timeline = UiMappers.withSourceFilter(mixed, UiMappers.library(mixed, LibraryFilter.ALL, LibrarySort.RECENT), DEVICE)
+        assertEquals(setOf(1L, 4L), timeline.timeline.map { it.id }.toSet())
+        assertEquals(timeline.timeline, timeline.timelineMonths.flatMap { it.cards })
+        assertEquals(DEVICE, timeline.sourceFilter)
+    }
+
+    @Test
+    fun aTitleWhoseWordsNameAFilterIsStillFoundFirst() {
+        fun film(id: Long, title: String, genres: String, minutes: Long, year: Int) = VideoWithMeta(
+            video(id, DEVICE, "content://media/$id/$title.mkv", kind = VideoKind.MOVIE)
+                .copy(parsedTitle = title, metadataKey = "movie:$id", durationMs = minutes * 60_000),
+            MetadataEntity(key = "movie:$id", tmdbId = id.toInt(), type = "movie", title = title, year = year, genres = genres),
+        )
+        val seventies = episode(id = 9, season = 1, episode = 1).copy(showKey = "name:that 70s show", parsedTitle = "That '70s Show")
+        val films = LibraryIndex.build(
+            listOf(
+                film(1, "The Big Short", "Comedy, Drama", minutes = 130, year = 2015),
+                film(2, "Big", "Comedy", minutes = 80, year = 1988),
+                film(3, "Scary Movie", "Comedy", minutes = 88, year = 2000),
+                film(4, "Alien", "Horror, Science Fiction", minutes = 117, year = 1979),
+                row(seventies),
+            ),
+            listOf(device, nas),
+            preferLocalArtwork = false,
+        )
+        fun keys(query: String) = UiMappers.search(films, query).results.map { it.key }
+
+        assertEquals(listOf("v:1", "v:2"), keys("big short"))
+        assertEquals("v:1", keys("The Big Short").first())
+        assertEquals(listOf("v:3", "v:4"), keys("scary movie"))
+        assertEquals(listOf("s:name:that 70s show"), keys("That '70s Show"))
+        assertEquals("a phrase still filters", listOf("v:2", "v:3"), keys("comedies under 2 hours"))
+        assertEquals("said aloud", listOf("v:2", "v:3"), keys("comedies under two hours"))
+    }
+
+    @Test
+    fun aPlayDatedAheadOfTheClockDoesNotMakeASecondToday() {
+        val zone = ZoneId.of("UTC")
+        val now = Instant.parse("2026-12-22T12:00:00Z").toEpochMilli()
+        val day = 24 * 60 * 60 * 1000L
+        val rows = listOf(now + 3 * day, now + day, now, now - day, now - 10 * day, now - 400 * day).mapIndexed { i, at ->
+            row(video(i + 1L, DEVICE, "content://media/${i + 1}/$i.mkv").copy(lastPlayedAt = at))
+        }
+        val days = UiMappers.history(LibraryIndex.build(rows, listOf(device), preferLocalArtwork = false), emptyMap(), now, zone)
+        assertEquals("the titles are the list's keys", days.size, days.map { it.title }.distinct().size)
+        assertEquals("Today", days.first().title)
+        assertEquals(listOf(1L, 2L, 3L), days.first().entries.map { it.card.id })
+    }
+
+    @Test
+    fun anEpisodeIsPinnedAndHiddenAsItsShow() {
+        assertEquals("s:$SEVERANCE_KEY", UiMappers.saveKey(index, SEVERANCE_S2E3))
+        assertEquals("v:$DUNE", UiMappers.saveKey(index, DUNE))
+        assertNull(UiMappers.saveKey(index, -1))
+
+        val showKey = "s:$SEVERANCE_KEY"
+        // The second is how earlier versions stored it.
+        for (pinned in listOf(showKey, "v:$SEVERANCE_S2E3")) {
+            val hero = UiMappers.withHomePicks(index, index.home, emptySet(), pinned).hero.map { it.itemKey }
+            assertEquals(showKey, hero.first())
+            assertEquals("once in the hero", hero.size, hero.distinct().size)
+        }
+
+        val without = UiMappers.withHomePicks(index, index.home, setOf(showKey), null)
+        assertTrue(showKey in index.home.hero.map { it.itemKey })
+        assertFalse(showKey in without.hero.map { it.itemKey })
+        assertFalse(SEVERANCE_S2E3 in without.continueWatching.map { it.id })
+        assertTrue(DUNE in without.continueWatching.map { it.id })
     }
 
     @Test

@@ -70,6 +70,9 @@ fun NovaRoot(state: AppUiState, actions: AppActions, modifier: Modifier = Modifi
             },
             LocalSheetDepth provides remember { SheetDepth() },
         ) {
+            // Before the pages: the last one registered wins, so an open album, Now Playing or a
+            // selection closes first, also when the screen is built again with them open.
+            BackHandler(enabled = state.canGoBack) { actions.back() }
             HapticsSetting(settings.haptics) {
             Surface(modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                 Box(Modifier.fillMaxSize().sinkBehindSheets()) {
@@ -92,8 +95,6 @@ fun NovaRoot(state: AppUiState, actions: AppActions, modifier: Modifier = Modifi
                 state.crashReport?.let { report -> CrashReportDialog(report, actions) }
             }
             }
-
-            BackHandler(enabled = state.canGoBack) { actions.back() }
         }
     }
 }

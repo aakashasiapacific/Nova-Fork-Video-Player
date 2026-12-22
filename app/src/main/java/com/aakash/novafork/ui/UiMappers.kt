@@ -220,6 +220,32 @@ object UiMappers {
         else -> null
     }
 
+    /**
+     * Home without the titles kept off it ([hidden]), and the [pinned] one first in the hero, once:
+     * an episode pinned before its show was meant instead shows as that show.
+     */
+    fun withHomePicks(index: LibraryIndex, home: HomeUi, hidden: Set<String>, pinned: String?): HomeUi {
+        if (hidden.isEmpty() && pinned == null) return home
+        fun off(card: VideoCardUi): Boolean =
+            "v:${card.id}" in hidden || index.videosById[card.id]?.showKey?.let { "s:$it" in hidden } == true
+        var hero = home.hero.filter { it.itemKey !in hidden }
+        if (pinned != null && pinned !in hidden) {
+            val pinnedHero = hero.firstOrNull { it.itemKey == pinned } ?: pinnedHero(index, pinned)
+            if (pinnedHero != null) hero = listOf(pinnedHero) + hero.filter { it.itemKey != pinned && it.itemKey != pinnedHero.itemKey }
+        }
+        return home.copy(
+            hero = hero,
+            continueWatching = home.continueWatching.filterNot(::off),
+            upNext = home.upNext.filterNot(::off),
+        )
+    }
+
+    /** The key a video is saved, pinned or kept off Home under: its show's for an episode; null when it can't be. */
+    fun saveKey(index: LibraryIndex, videoId: Long): String? {
+        val video = index.videosById[videoId] ?: return null
+        return if (video.kind == MediaKind.EPISODE) video.showKey?.let { "s:$it" } else "v:$videoId"
+    }
+
     private fun heroForInProgress(index: LibraryIndex, video: IndexedVideo): HeroUi {
         val show = video.showKey?.let { index.showsByKey[it] } ?: return heroForVideo(video)
         val code = episodeLabel(video.video.season, video.video.episode, video.video.episodeEnd)
@@ -423,6 +449,27 @@ object UiMappers {
             ),
             timeline = timeline,
             timelineMonths = timelineMonths,
+        )
+    }
+
+    /** The library page with only [sourceId]'s titles (a show counts when any episode is there). */
+    fun withSourceFilter(index: LibraryIndex, library: LibraryUi, sourceId: Long?): LibraryUi {
+        val counts = index.videoCountBySource
+        val sources = index.sources.filter { (counts[it.id] ?: 0) > 0 }.map { it.id to it.name }
+        if (sourceId == null || sources.none { it.first == sourceId }) return library.copy(sources = sources)
+        fun onSource(item: LibraryItemUi): Boolean = when (item) {
+            is LibraryItemUi.Video -> item.card.sourceId == sourceId
+            is LibraryItemUi.Show -> index.showsByKey[item.card.key]?.episodes?.any { it.video.sourceId == sourceId } == true
+        }
+        val timeline = library.timeline.filter { it.sourceId == sourceId }
+        return library.copy(
+            items = library.items.filter(::onSource),
+            timeline = timeline,
+            timelineMonths = library.timelineMonths.mapNotNull { month ->
+                month.cards.filter { it.sourceId == sourceId }.takeIf { it.isNotEmpty() }?.let { month.copy(cards = it) }
+            },
+            sources = sources,
+            sourceFilter = sourceId,
         )
     }
 
@@ -802,7 +849,8 @@ object UiMappers {
                 if (hidden[video.id]?.let { at <= it } == true) null else HistoryEntryUi(video.card, at)
             }
             .sortedByDescending { it.playedAt }
-            .groupBy { Instant.ofEpochMilli(it.playedAt).atZone(zone).toLocalDate() }
+            // A play dated ahead (the phone's clock was) counts as today: one "Today", as titles are list keys.
+            .groupBy { minOf(Instant.ofEpochMilli(it.playedAt).atZone(zone).toLocalDate(), today) }
             .map { (day, entries) -> HistoryDayUi(arrivedLabel(day, today), entries) }
     }
 
@@ -1125,29 +1173,37 @@ object UiMappers {
         val songIds = found.songs.map { it.id }
         val entries = ArrayList<Entry>()
         val showKeys = LinkedHashSet<String>()
+        // What is typed as part of a title: always found, and ahead of what a phrase matched.
+        val named = HashSet<String>()
         // "comedies under 2 hours", "unwatched 4k": words that name a filter narrow the library.
         val phrase = SearchPhrase.parse(needle)
         for (video in index.videos) {
             if (video.id in index.extraIds) continue
+            val titled = video.title.contains(needle, ignoreCase = true) || video.showTitle?.contains(needle, ignoreCase = true) == true
             val matches = if (phrase != null) {
-                phraseMatches(video, phrase)
+                // "The Big Short" and "Scary Movie" are titles too, whatever their words filter by.
+                titled || phraseMatches(video, phrase)
             } else {
-                video.title.contains(needle, ignoreCase = true) ||
-                    video.showTitle?.contains(needle, ignoreCase = true) == true ||
-                    video.video.fileName.contains(needle, ignoreCase = true) ||
+                titled || video.video.fileName.contains(needle, ignoreCase = true) ||
                     creditsMatch(video.meta, needle) ||
                     genreMatch(video.meta, needle)
             }
             if (!matches) continue
             val showKey = video.showKey
             if (showKey != null) showKeys += showKey else entries += videoEntry(video)
+            if (titled) named += showKey?.let { "s:$it" } ?: "v:${video.id}"
         }
         // A matched show's TMDB name can differ from what its files are called.
-        index.shows.filter { phrase == null }.filter { it.title.contains(needle, ignoreCase = true) || creditsMatch(it.meta, needle) || genreMatch(it.meta, needle) }
-            .forEach { showKeys += it.key }
+        for (show in index.shows) {
+            val titled = show.title.contains(needle, ignoreCase = true)
+            if (titled) named += "s:${show.key}"
+            if (titled || (phrase == null && (creditsMatch(show.meta, needle) || genreMatch(show.meta, needle)))) showKeys += show.key
+        }
         showKeys.mapNotNullTo(entries) { key -> index.showsByKey[key]?.let(::showEntry) }
         val ranked = entries.sortedWith(
-            compareBy<Entry> { !it.item.title.startsWith(needle, ignoreCase = true) }.then(ENTRY_TITLE_ORDER),
+            compareBy<Entry> { phrase != null && it.item.key !in named }
+                .thenBy { !it.item.title.startsWith(needle, ignoreCase = true) }
+                .then(ENTRY_TITLE_ORDER),
         )
         return SearchUi(
             query = query,

@@ -11,7 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -62,7 +62,7 @@ internal fun PhoneChannelsScreen(channels: ChannelsUi?, actions: AppActions, mod
                                 )
                             }
                         }
-                        items(list, key = { "c:$group:${it.url}:${it.name}" }) { channel ->
+                        itemsIndexed(list, key = { index, _ -> channelRowKey(group, index) }) { _, channel ->
                             Row(
                                 Modifier
                                     .fillMaxWidth()
@@ -96,3 +96,6 @@ internal fun PhoneChannelsScreen(channels: ChannelsUi?, actions: AppActions, mod
         }
     }
 }
+
+/** A channel row's list key: its place in its group, as lists often hold the same channel twice. */
+internal fun channelRowKey(group: String, index: Int): String = "c:$group:$index"

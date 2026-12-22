@@ -62,6 +62,7 @@ import com.aakash.novafork.ui.model.LibraryFilter
 import com.aakash.novafork.ui.model.Route
 import com.aakash.novafork.ui.model.SettingsUi
 import com.aakash.novafork.ui.model.SourceUi
+import com.aakash.novafork.ui.phone.forgetPinchedColumns
 import com.aakash.novafork.ui.theme.IosPalette
 import com.aakash.novafork.ui.theme.NovaColors
 
@@ -191,8 +192,10 @@ private fun libraryGroups(state: SettingsUi, actions: AppActions): List<Settings
                 choiceRow("scan-every", R.drawable.ic_refresh, "Scan in the background", ScanSchedules, state.settings.scanEveryHours) { hours ->
                     actions.updateSettings { it.copy(scanEveryHours = hours) }
                 },
-                switchRow("new-episode-alerts", R.drawable.ic_tv, "New episode note", state.settings.newEpisodeAlerts) { on ->
-                    actions.updateSettings { it.copy(newEpisodeAlerts = on) }
+                SettingsRow("new-episode-alerts", NEW_EPISODE_NOTE, R.drawable.ic_tv) { shape ->
+                    NewEpisodeNoteRow(shape, on = state.settings.newEpisodeAlerts) { on ->
+                        actions.updateSettings { it.copy(newEpisodeAlerts = on) }
+                    }
                 },
             ),
             footer = "Background scans run on any network when the battery isn't low. The note is quiet (no sound) and " +
@@ -882,7 +885,10 @@ private fun appearanceGroups(settings: Settings, actions: AppActions): List<Sett
                 "Posters per row",
                 PosterColumns.entries.map { Option(it, it.label) },
                 settings.posterColumns,
-            ) { columns -> actions.updateSettings { it.copy(posterColumns = columns) } },
+            ) { columns ->
+                forgetPinchedColumns()
+                actions.updateSettings { it.copy(posterColumns = columns) }
+            },
         ),
         footer = "Automatic fits posters to the screen; pinching a grid still resizes it.",
     ),

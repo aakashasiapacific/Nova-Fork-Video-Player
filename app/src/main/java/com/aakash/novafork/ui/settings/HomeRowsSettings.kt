@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -66,64 +67,67 @@ private fun HomeRowsEditor(
     var rowHeight by remember { mutableIntStateOf(1) }
     Column {
         order.forEachIndexed { index, row ->
-            val lifted = dragging == row
-            if (index > 0) RowSeparator()
-            Column(
-                Modifier
-                    .zIndex(if (lifted) 1f else 0f)
-                    .onSizeChanged { rowHeight = it.height.coerceAtLeast(1) }
-                    .graphicsLayer {
-                        translationY = if (lifted) offset else 0f
-                        if (lifted) {
-                            scaleX = 1.02f
-                            scaleY = 1.02f
-                        }
-                    },
-            ) {
-                RowSurface(shape = if (index == 0 || index == order.lastIndex) shape else RectangleShape) {
-                    NovaIcon(
-                        R.drawable.ic_drag_handle,
-                        contentDescription = "Move ${row.label}",
-                        tint = IosColors.TertiaryLabel,
-                        modifier = Modifier
-                            // In the same 28dp place as the other rows' glyphs, so every label starts on one line.
-                            .size(28.dp)
-                            .pointerInput(row) {
-                                detectDragGestures(
-                                    onDragStart = {
-                                        dragging = row
-                                        offset = 0f
-                                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                                    },
-                                    onDragEnd = {
-                                        dragging = null
-                                        offset = 0f
-                                    },
-                                    onDragCancel = {
-                                        dragging = null
-                                        offset = 0f
-                                    },
-                                ) { change, amount ->
-                                    change.consume()
-                                    offset += amount.y
-                                    val rows = currentOrder
-                                    val from = rows.indexOf(row)
-                                    val step = (offset / rowHeight).toInt()
-                                    val to = (from + step).coerceIn(0, rows.lastIndex)
-                                    if (to != from) {
-                                        // Moved past a neighbour: swap, and keep the finger's place on the row.
-                                        offset -= (to - from) * rowHeight
-                                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                        onOrder(rows.toMutableList().apply { add(to, removeAt(from)) })
+            // Keyed by row, so the finger keeps hold of the one it drags as they change places.
+            key(row) {
+                val lifted = dragging == row
+                if (index > 0) RowSeparator()
+                Column(
+                    Modifier
+                        .zIndex(if (lifted) 1f else 0f)
+                        .onSizeChanged { rowHeight = it.height.coerceAtLeast(1) }
+                        .graphicsLayer {
+                            translationY = if (lifted) offset else 0f
+                            if (lifted) {
+                                scaleX = 1.02f
+                                scaleY = 1.02f
+                            }
+                        },
+                ) {
+                    RowSurface(shape = if (index == 0 || index == order.lastIndex) shape else RectangleShape) {
+                        NovaIcon(
+                            R.drawable.ic_drag_handle,
+                            contentDescription = "Move ${row.label}",
+                            tint = IosColors.TertiaryLabel,
+                            modifier = Modifier
+                                // In the same 28dp place as the other rows' glyphs, so every label starts on one line.
+                                .size(28.dp)
+                                .pointerInput(row) {
+                                    detectDragGestures(
+                                        onDragStart = {
+                                            dragging = row
+                                            offset = 0f
+                                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        },
+                                        onDragEnd = {
+                                            dragging = null
+                                            offset = 0f
+                                        },
+                                        onDragCancel = {
+                                            dragging = null
+                                            offset = 0f
+                                        },
+                                    ) { change, amount ->
+                                        change.consume()
+                                        offset += amount.y
+                                        val rows = currentOrder
+                                        val from = rows.indexOf(row)
+                                        val step = (offset / rowHeight).toInt()
+                                        val to = (from + step).coerceIn(0, rows.lastIndex)
+                                        if (to != from) {
+                                            // Moved past a neighbour: swap, and keep the finger's place on the row.
+                                            offset -= (to - from) * rowHeight
+                                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            onOrder(rows.toMutableList().apply { add(to, removeAt(from)) })
+                                        }
                                     }
-                                }
-                            },
-                    )
-                    RowTitle(row.label, Modifier.weight(1f))
-                    IosSwitch(
-                        checked = row !in hidden,
-                        onCheckedChange = { shown -> onHidden(if (shown) hidden - row else hidden + row) },
-                    )
+                                },
+                        )
+                        RowTitle(row.label, Modifier.weight(1f))
+                        IosSwitch(
+                            checked = row !in hidden,
+                            onCheckedChange = { shown -> onHidden(if (shown) hidden - row else hidden + row) },
+                        )
+                    }
                 }
             }
         }

@@ -47,6 +47,7 @@ import com.aakash.novafork.sources.media.MediaServerSources
 import com.aakash.novafork.sources.media.PlexSignIn
 import com.aakash.novafork.sources.net.FileServerSources
 import com.aakash.novafork.ui.common.FileRenames
+import com.aakash.novafork.ui.common.FolderBookmarks
 import com.aakash.novafork.ui.model.AppActions
 import com.aakash.novafork.ui.model.AppUiState
 import com.aakash.novafork.ui.model.BackupUi
@@ -450,6 +451,18 @@ class MainViewModel(app: Application) : AndroidViewModel(app), AppActions {
                 .collect { route -> if (route != null) openListing(route.sourceId, route.path, refresh = false) }
         }
         viewModelScope.launch {
+            // Bookmarks left behind by sources removed before that cleaned up after itself.
+            try {
+                for (id in FolderBookmarks.all.map { it.sourceId }.distinct()) {
+                    if (library.source(id) == null) FolderBookmarks.forgetSource(getApplication(), id)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(TAG, "Checking the folder bookmarks failed", e)
+            }
+        }
+        viewModelScope.launch {
             // A finished scan may have given entries of a restored backup their videos.
             library.scanState
                 .map { it.running }
@@ -479,7 +492,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app), AppActions {
         val browse = UiMappers.browse(index, scan, lists.all)
         val stats = if (route == Route.Settings || route is Route.SettingsPage) statsMemo[index to music] else null
         val openPlaylist = lists.open
-        val baseHome = withHomePicks(index, index.home, user.homeHidden, user.homePinned)
+        val baseHome = UiMappers.withHomePicks(index, index.home, user.homeHidden, user.homePinned)
         val home = if (saved.isEmpty() && starred.isEmpty()) {
             baseHome
         } else {
@@ -489,7 +502,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app), AppActions {
                 hero = baseHome.hero.map { hero ->
                     hero.copy(onWatchlist = hero.itemKey in keys, favorite = hero.itemKey in stars)
                 },
-                watchlist = watchlistMemo[index to saved],
+                watchlist = watchlistMemo[index to saved].filter { it.key !in user.homeHidden },
             )
         }
         return AppUiState(
@@ -509,7 +522,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app), AppActions {
                 LibraryFilter.WATCHLIST -> LibraryUi(filter = user.filter, sort = user.sort, items = sortedSaved(watchlistMemo[index to saved], user.sort))
                 LibraryFilter.FAVORITES -> LibraryUi(filter = user.filter, sort = user.sort, items = sortedSaved(favoritesMemo[index to starred], user.sort))
                 LibraryFilter.DUPLICATES -> LibraryUi(filter = user.filter, sort = user.sort, items = duplicatesMemo[index])
-                else -> withSourceFilter(index, libraryMemo[Triple(index, user.filter, user.sort)], user.librarySource)
+                else -> UiMappers.withSourceFilter(index, libraryMemo[Triple(index, user.filter, user.sort)], user.librarySource)
             },
             browse = browse,
             browseDir = (route as? Route.BrowseDir)?.let { browseDirFor(index, it, user.listings, scan) },
@@ -783,23 +796,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app), AppActions {
         hiddenPrefs.edit().putStringSet(KEY_HIDDEN_VIDEOS, ids.mapTo(HashSet()) { it.toString() }).apply()
     }
 
-    /** Home without the titles kept off it, and the pinned one first in the hero. */
-    private fun withHomePicks(index: LibraryIndex, home: HomeUi, hidden: Set<String>, pinned: String?): HomeUi {
-        if (hidden.isEmpty() && pinned == null) return home
-        fun off(card: VideoCardUi): Boolean =
-            "v:${card.id}" in hidden || index.videosById[card.id]?.showKey?.let { "s:$it" in hidden } == true
-        var hero = home.hero.filter { it.itemKey !in hidden }
-        if (pinned != null && pinned !in hidden) {
-            val pinnedHero = hero.firstOrNull { it.itemKey == pinned } ?: UiMappers.pinnedHero(index, pinned)
-            if (pinnedHero != null) hero = listOf(pinnedHero) + hero.filter { it.itemKey != pinned }
-        }
-        return home.copy(
-            hero = hero,
-            continueWatching = home.continueWatching.filterNot(::off),
-            upNext = home.upNext.filterNot(::off),
-        )
-    }
-
     override fun hideFromHome(itemKey: String) {
         local.update { it.copy(homeHidden = it.homeHidden + itemKey, homePinned = it.homePinned.takeIf { pin -> pin != itemKey }) }
         saveHomePicks()
@@ -829,27 +825,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app), AppActions {
 
     override fun setLibrarySource(sourceId: Long?) {
         local.update { it.copy(librarySource = sourceId) }
-    }
-
-    /** The library page with only [sourceId]'s titles (a show counts when any episode is there). */
-    private fun withSourceFilter(index: LibraryIndex, library: LibraryUi, sourceId: Long?): LibraryUi {
-        val counts = index.videoCountBySource
-        val sources = index.sources.filter { (counts[it.id] ?: 0) > 0 }.map { it.id to it.name }
-        if (sourceId == null || sources.none { it.first == sourceId }) return library.copy(sources = sources)
-        fun onSource(item: LibraryItemUi): Boolean = when (item) {
-            is LibraryItemUi.Video -> item.card.sourceId == sourceId
-            is LibraryItemUi.Show -> index.showsByKey[item.card.key]?.episodes?.any { it.video.sourceId == sourceId } == true
-        }
-        val timeline = library.timeline.filter { it.sourceId == sourceId }
-        return library.copy(
-            items = library.items.filter(::onSource),
-            timeline = timeline,
-            timelineMonths = library.timelineMonths.mapNotNull { month ->
-                month.cards.filter { it.sourceId == sourceId }.takeIf { it.isNotEmpty() }?.let { month.copy(cards = it) }
-            },
-            sources = sources,
-            sourceFilter = sourceId,
-        )
     }
 
     override fun isPinnedToHome(itemKey: String): Boolean = local.value.homePinned == itemKey
@@ -997,8 +972,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app), AppActions {
     }
 
     override fun saveKeyFor(videoId: Long): String? {
-        val video = latestIndex?.videosById?.get(videoId) ?: return null
-        return if (video.kind == MediaKind.EPISODE) video.showKey?.let { "s:$it" } else "v:$videoId"
+        return latestIndex?.let { UiMappers.saveKey(it, videoId) }
     }
 
     override fun isFavorite(itemKey: String): Boolean = itemKey in videoFavorites.value
@@ -1031,6 +1005,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app), AppActions {
         launchSafely("Couldn't remove the source") {
             library.removeSource(sourceId)
             forgetListings(sourceId, relist = false)
+            FolderBookmarks.forgetSource(getApplication(), sourceId)
             local.update { state ->
                 // Folders of a removed source have nothing left to show.
                 val stack = state.backStack.filterNot { it is Route.BrowseDir && it.sourceId == sourceId }

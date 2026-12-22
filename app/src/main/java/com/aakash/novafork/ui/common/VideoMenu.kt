@@ -97,7 +97,8 @@ fun VideoMenuBox(
                 },
             )
             NovaMenuDivider()
-            HomePickItems(itemKey = "v:$videoId", actions = actions, close = { open = false })
+            // Home shows an episode as its show, so that is what is pinned or kept off it.
+            HomePickItems(itemKey = actions.saveKeyFor(videoId) ?: "v:$videoId", actions = actions, close = { open = false })
             // Library only: the file stays, and Browse still lists it (Preferences › Hidden Videos brings it back).
             NovaMenuItem(
                 text = { Text("Hide") },
