@@ -108,6 +108,12 @@ internal object ReleaseTokens {
     /** "[05]" / "[12v2]": an anime episode number in brackets, kept as " - 05 ". */
     private val BRACKET_EPISODE = Regex("\\d{1,3}(?:v\\d)?")
 
+    /** "[S01E01]", "(1x05)", "[S01E01 720p]": the episode marker itself, kept without its brackets. */
+    private val BRACKET_MARKER = Regex("^(?:s\\d{1,2}[ ._-]?e\\d{1,4}(?!\\d)|\\d{1,2}x\\d{2,3}$END).*$", RegexOption.IGNORE_CASE)
+
+    /** "(Season 2)", "[S2]": kept behind a title, so the episode number after it counts within that season. */
+    private val BRACKET_SEASON = Regex("(?:season|series)[ ._-]*\\d{1,2}|s\\d{1,2}", RegexOption.IGNORE_CASE)
+
     private val RESOLUTION = Regex("(?<![\\p{L}\\p{N}])(\\d{3,4})[pPiI](?![\\p{L}\\p{N}])")
     private val UHD = Regex("(?<![\\p{L}\\p{N}])(?:4k|uhd)(?![\\p{L}\\p{N}])", RegexOption.IGNORE_CASE)
     private val FRAME_SIZE = Regex("(?<![\\p{L}\\p{N}])\\d{3,4}x(\\d{3,4})(?![\\p{L}\\p{N}])", RegexOption.IGNORE_CASE)
@@ -140,7 +146,8 @@ internal object ReleaseTokens {
 
     /**
      * Drops [..] / {..} groups and (..) groups except a "(year)" ("[2019]" becomes "(2019)"), a
-     * country code ("(US)" becomes "US") or a bracketed episode number ("[05]" becomes " - 05 ");
+     * country code ("(US)" becomes "US"), a bracketed episode number ("[05]" becomes " - 05 ") or
+     * an episode or season marker ("[S01E01]" becomes "S01E01", "(Season 2)" "Season 2");
      * underscores become spaces.
      */
     fun prepare(raw: String): Prepared {
@@ -152,6 +159,7 @@ internal object ReleaseTokens {
             when {
                 isYearText(inner) -> " ($inner) "
                 BRACKET_EPISODE.matches(inner) -> " - $inner "
+                keepsMarker(inner, trimmed.substring(0, match.range.first)) -> " $inner "
                 else -> {
                     if (containsJunk(inner)) junk = true
                     " "
@@ -163,6 +171,7 @@ internal object ReleaseTokens {
             when {
                 isYearText(inner) -> " ($inner) "
                 inner in COUNTRY_CODES -> " $inner "
+                keepsMarker(inner, withoutBrackets.substring(0, match.range.first)) -> " $inner "
                 else -> {
                     if (containsJunk(inner)) junk = true
                     " "
@@ -172,6 +181,9 @@ internal object ReleaseTokens {
         val text = withoutParens.replace('_', ' ').replace(SPACES, " ").trim()
         return Prepared(text, junk, leadingGroup)
     }
+
+    private fun keepsMarker(inner: String, before: String): Boolean =
+        BRACKET_MARKER.matches(inner) || (BRACKET_SEASON.matches(inner) && before.any { it.isLetter() })
 
     private fun containsJunk(text: String): Boolean = tokenize(text).any { it.type == TokenType.JUNK }
 

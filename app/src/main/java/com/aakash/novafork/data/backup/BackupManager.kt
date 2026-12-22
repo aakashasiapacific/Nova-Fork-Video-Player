@@ -9,6 +9,7 @@ import com.aakash.novafork.core.library.LibraryKeys
 import com.aakash.novafork.data.LibraryRepository
 import com.aakash.novafork.data.PrefsSettingsStore
 import com.aakash.novafork.data.TitleOverrides
+import com.aakash.novafork.data.ServerMetadata
 import com.aakash.novafork.data.Settings
 import com.aakash.novafork.data.SettingsStore
 import com.aakash.novafork.data.db.MatchState
@@ -89,7 +90,11 @@ class BackupManager(
                 .flatMap { videoDao.byIds(it) }
                 .associateBy { it.id }
             fun saved(key: String, addedAt: Long): BackupSavedItem? = when {
-                key.startsWith(SHOW_PREFIX) -> BackupSavedItem(showKey = key.removePrefix(SHOW_PREFIX), addedAt = addedAt)
+                key.startsWith(SHOW_PREFIX) -> {
+                    val show = key.removePrefix(SHOW_PREFIX)
+                    val server = serverSourceId(show)?.let(sourcesById::get)
+                    BackupSavedItem(showKey = show, sourceType = server?.type?.name, sourceLocation = server?.location, addedAt = addedAt)
+                }
                 else -> videoIdOf(key)?.let(savedVideos::get)?.let { video ->
                     BackupSavedItem(video = VideoMatcher.refOf(video, sourcesById[video.sourceId], includeSecrets), addedAt = addedAt)
                 }
@@ -286,19 +291,19 @@ class BackupManager(
             }
         }
 
-        // Shows are saved by their library key, the same on every device: they go in at once.
+        // Shows are saved by their library key (a media server's under its source here): they go in at once.
         // Movies and videos wait in the pending restore like the rest until their files are found.
         val showsSaved = withContext(Dispatchers.IO) {
             database.withTransaction {
                 var added = 0
                 for (item in backup.watchlist) {
-                    val show = item.showKey?.takeIf { it.isNotBlank() } ?: continue
+                    val show = showKeyHere(item) ?: continue
                     if (watchlistDao.count(SHOW_PREFIX + show) == 0) added++
                     watchlistDao.add(WatchlistEntity(SHOW_PREFIX + show, item.addedAt.takeIf { it > 0 } ?: clock()))
                 }
                 val stars = videoFavoriteDao.all().mapTo(HashSet()) { it.itemKey }
                 for (item in backup.videoFavorites) {
-                    val show = item.showKey?.takeIf { it.isNotBlank() } ?: continue
+                    val show = showKeyHere(item) ?: continue
                     if (stars.add(SHOW_PREFIX + show)) {
                         videoFavoriteDao.add(VideoFavoriteEntity(SHOW_PREFIX + show, item.addedAt.takeIf { it > 0 } ?: clock()))
                         added++
@@ -337,6 +342,19 @@ class BackupManager(
             waiting = result.waiting,
             matchesFailed = result.matchesFailed,
         )
+    }
+
+    /**
+     * The key [item]'s show has in this library: a media server's names the source, whose id is
+     * this install's own. Null for a video, and for a server that isn't here.
+     */
+    private suspend fun showKeyHere(item: BackupSavedItem): String? {
+        val key = item.showKey?.takeIf { it.isNotBlank() } ?: return null
+        val oldId = serverSourceId(key) ?: return key
+        // Backups from before these were written: nothing better than the key itself.
+        val type = item.sourceType ?: return key
+        val source = sourceDao.byLocation(type, item.sourceLocation?.trim() ?: return key) ?: return null
+        return ServerMetadata.KEY_PREFIX + source.id + key.removePrefix(ServerMetadata.KEY_PREFIX + oldId)
     }
 
     /** Applies what waits of earlier restores to the library as it is now, manual matches included. */
@@ -455,6 +473,10 @@ private const val VIDEO_PREFIX = "v:"
 
 /** The video id in a watchlist or favorites key ("v:<id>"); null for a show. */
 private fun videoIdOf(key: String): Long? = key.takeIf { it.startsWith(VIDEO_PREFIX) }?.removePrefix(VIDEO_PREFIX)?.toLongOrNull()
+
+/** The source id in a media server's key ("server:<id>:tv:<item>"); null for any other key. */
+private fun serverSourceId(key: String): Long? =
+    if (ServerMetadata.isServerKey(key)) key.removePrefix(ServerMetadata.KEY_PREFIX).substringBefore(':').toLongOrNull() else null
 
 /** Title keys that mean the same title on every device: TMDB's ("movie:603", "tv:1396"). */
 private fun String.isPortableTitleKey(): Boolean = startsWith("movie:") || startsWith("tv:")

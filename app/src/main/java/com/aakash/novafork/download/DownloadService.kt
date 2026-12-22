@@ -44,8 +44,8 @@ import kotlin.coroutines.coroutineContext
 /**
  * Downloads network videos into Movies/Nova Fork (owner), one after another, in the foreground
  * with a progress notification that can cancel them. The file goes in through MediaStore (pending
- * until it is whole, so no half file shows up in other apps); when it is done the library looks
- * the device over again quietly and the copy appears with the rest. Reads an SMB share with the
+ * until it is whole, so no half file shows up in other apps); when it is done MediaStore tells the
+ * library, which scans the device quietly, and the copy appears with the rest. Reads an SMB share with the
  * app's smbj browser and everything else over HTTP with the login or token playback uses.
  */
 class DownloadService : Service() {
@@ -84,14 +84,28 @@ class DownloadService : Service() {
                     VideoDownloads.report(id, 0f)
                 }
             }
-            ACTION_CANCEL -> {
-                waiting.forEach(VideoDownloads::finished)
-                waiting.clear()
-                job?.cancel()
-            }
+            ACTION_CANCEL -> cancelAll()
         }
         next()
         return START_NOT_STICKY
+    }
+
+    private fun cancelAll() {
+        waiting.forEach(VideoDownloads::finished)
+        waiting.clear()
+        job?.cancel()
+    }
+
+    /**
+     * Android 15 gives a dataSync service six hours a day in the background and takes the app
+     * down when it doesn't stop then: what is left is cancelled (its partial file goes with it).
+     */
+    override fun onTimeout(startId: Int, fgsType: Int) {
+        Log.w(TAG, "Android's time for downloads in the background is up")
+        val stopped = current
+        cancelAll()
+        if (stopped != null) notifyResult(stopped, "Download failed", "Android stopped it after six hours in the background")
+        next()
     }
 
     override fun onDestroy() {
@@ -124,12 +138,9 @@ class DownloadService : Service() {
             }
             VideoDownloads.finished(id)
             when (outcome) {
-                is Outcome.Done -> {
-                    notifyResult(id, "Downloaded", outcome.title)
-                    // The device scan picks the new file up; the library refreshes quietly.
-                    val graph = NovaApp.graph(this@DownloadService)
-                    graph.appScope.launch { graph.library.refreshAll() }
-                }
+                // MediaStore reports the new file and the library scans the device for it
+                // (LibraryRepositoryImpl.watchDeviceStorage); shares and servers are left alone.
+                is Outcome.Done -> notifyResult(id, "Downloaded", outcome.title)
                 is Outcome.Failed -> notifyResult(id, "Download failed", outcome.message)
                 null -> Unit
             }

@@ -171,6 +171,18 @@ interface VideoDao {
     @Query("DELETE FROM videos WHERE sourceId = :sourceId")
     suspend fun deleteBySource(sourceId: Long)
 
+    /** The highest video id given out so far among the rows there are; null for an empty library. */
+    @Query("SELECT MAX(id) FROM videos")
+    suspend fun newestId(): Long?
+
+    /** Puts a video under another URI (its file moved, or the server's address changed). */
+    @Query("UPDATE videos SET uri = :uri WHERE id = :id")
+    suspend fun setUri(id: Long, uri: String)
+
+    /** Shown episodes grouped under [showKey]. */
+    @Query("SELECT COUNT(*) FROM videos WHERE showKey = :showKey AND present = 1")
+    suspend fun countPresent(showKey: String): Int
+
     /** Hands videos to another source that also covers them. At most [SQL_CHUNK] ids per call. */
     @Query("UPDATE videos SET sourceId = :sourceId WHERE id IN (:ids)")
     suspend fun moveToSource(ids: List<Long>, sourceId: Long)
@@ -231,7 +243,10 @@ interface VideoDao {
         parsedYear: Int?,
     )
 
-    /** [fileName]: the name the numbering was parsed from; a renamed file is left for the next pass. */
+    /**
+     * [fileName]: the name the numbering was parsed from; a renamed file is left for the next pass.
+     * Returns the rows changed (0 or 1).
+     */
     @Query(
         "UPDATE videos SET metadataKey = :metadataKey, showKey = :metadataKey, season = :season, episode = :episode, " +
             "episodeTitle = :episodeTitle, episodeOverview = :episodeOverview, episodeStillPath = :episodeStillPath, " +
@@ -252,7 +267,7 @@ interface VideoDao {
         fileName: String,
         parsedTitle: String,
         parsedYear: Int?,
-    )
+    ): Int
 
     /** At most [SQL_CHUNK] ids per call. */
     @Query(
@@ -434,6 +449,13 @@ interface PlaylistDao {
 
     @Query("UPDATE playlist_items SET `position` = :position WHERE id = :id")
     suspend fun setPosition(id: Long, position: Int)
+
+    /** Puts video [to] in the place of [from] in every playlist that doesn't hold it already. */
+    @Query(
+        "UPDATE playlist_items SET videoId = :to WHERE videoId = :from AND playlistId NOT IN " +
+            "(SELECT playlistId FROM playlist_items WHERE videoId = :to)",
+    )
+    suspend fun replaceVideo(from: Long, to: Long)
 
     @Query("DELETE FROM playlist_items WHERE playlistId = :playlistId AND videoId = :videoId")
     suspend fun removeVideo(playlistId: Long, videoId: Long)

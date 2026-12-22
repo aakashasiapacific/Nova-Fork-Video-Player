@@ -73,13 +73,14 @@ class SmbScanner(private val smb: SmbBrowser) : SourceScanner {
                 folder.images = images
                 if (videos.isEmpty()) continue
 
+                val folderImages = FolderImages(images)
                 val segments = folder.path.split('/').filter { it.isNotEmpty() }
                 val parentFolders = segments.asReversed() + location.share
                 for (video in videos) {
                     val art = LocalArtwork.choose(
                         videoFileName = video.name,
                         folderName = segments.lastOrNull() ?: location.share,
-                        folderImages = images,
+                        folderImages = folderImages,
                         folderVideoCount = videos.size,
                         showFolderImages = { folder.parent?.images.orEmpty() },
                     )

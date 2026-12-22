@@ -105,7 +105,7 @@ internal object LocalArtwork {
         showFolderImages = showFolderImages,
     )
 
-    /** The same with the folder's images indexed once for all its videos (device scans). */
+    /** The same with the folder's images indexed once for all its videos, as every scanner does. */
     fun choose(
         videoFileName: String,
         folderName: String?,

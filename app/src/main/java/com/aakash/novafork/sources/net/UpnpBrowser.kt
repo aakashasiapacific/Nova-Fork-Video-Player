@@ -105,7 +105,10 @@ internal class UpnpBrowser(private val vlc: VlcBrowser) : NetworkBrowser, Source
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: IOException) {
-                    // One container failing (a server timing out on a huge view) doesn't end the scan.
+                    // One container failing (a server timing out on a huge view) doesn't end the
+                    // scan; a server that is gone does (listing its root throws), or everything
+                    // not reached yet would be hidden as if it had been deleted.
+                    browse(source, "")
                     continue
                 }
             }

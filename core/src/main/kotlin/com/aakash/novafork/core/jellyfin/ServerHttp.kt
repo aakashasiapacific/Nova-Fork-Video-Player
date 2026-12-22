@@ -26,11 +26,11 @@ import kotlin.coroutines.resumeWithException
 
 /**
  * Hides access tokens in text that goes to logs or crash reports: the values of api_key=,
- * ApiKey=, X-Plex-Token=, X-Emby-Token= and token= query parameters and of Token="…" in an
- * authorization header.
+ * ApiKey=, X-Plex-Token=, X-Emby-Token=, token=, password= and signature query parameters and of
+ * Token="…" in an authorization header.
  */
 object ServerSecrets {
-    private val QUERY_TOKEN = Regex("""(?i)\b(api_key|apikey|x-plex-token|x-emby-token|x-mediabrowser-token|token|authToken)=([^&\s"',;#]+)""")
+    private val QUERY_TOKEN = Regex("""(?i)\b(api_key|apikey|x-plex-token|x-emby-token|x-mediabrowser-token|token|authToken|password|passwd|pass|pwd|sig|signature|x-amz-signature)=([^&\s"',;#]+)""")
     private val HEADER_TOKEN = Regex("""(?i)\b(token)="[^"]*"""")
     private val JSON_TOKEN = Regex("""(?i)"(accessToken|authToken|AccessToken)"\s*:\s*"[^"]*"""")
 

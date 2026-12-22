@@ -20,6 +20,7 @@ import com.aakash.novafork.data.db.NovaDatabase
 import com.aakash.novafork.data.db.SQL_CHUNK
 import com.aakash.novafork.data.db.VideoEntity
 import com.aakash.novafork.data.db.VideoKind
+import androidx.room.withTransaction
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
@@ -59,7 +60,7 @@ private val PASS_ERRORS = setOf(KEY_REJECTED, UNREACHABLE)
  * TMDB's rate limit.
  */
 internal class MetadataEnricher(
-    database: NovaDatabase,
+    private val database: NovaDatabase,
     private val tmdb: TmdbClient,
     private val scanState: MutableStateFlow<ScanState>,
     scope: CoroutineScope,
@@ -68,6 +69,8 @@ internal class MetadataEnricher(
     private val videoDao = database.videoDao()
     private val metadataDao = database.metadataDao()
     private val matchCacheDao = database.matchCacheDao()
+
+    private val savedItems = SavedItems(database)
 
     private val requests = Channel<Unit>(Channel.CONFLATED)
     private val generation = AtomicInteger()
@@ -292,26 +295,48 @@ internal class MetadataEnricher(
             }
         }
 
+        /**
+         * Looks the group's episodes up first and writes them in one go: every write on its own
+         * would have the library built again for each episode. A lookup that fails ends the group,
+         * keeping what was found before it.
+         */
         private suspend fun applyShow(tvId: Int, seasonList: List<TmdbSeasonSummary>, group: List<VideoEntity>) {
-            val key = LibraryKeys.tvKey(tvId)
+            val placed = ArrayList<PlacedEpisode>(group.size)
+            var failure: IOException? = null
             for (video in group) {
                 val (season, number) = resolveEpisodeNumbers(video.season, video.episode, seasonList)
-                val episode = if (season != null && number != null) episode(tvId, season, number) else null
-                ensureCurrent()
-                videoDao.setEpisodeMatch(
-                    id = video.id,
-                    metadataKey = key,
-                    season = season,
-                    episode = number,
-                    episodeTitle = episode?.name.nonBlank(),
-                    episodeOverview = episode?.overview.nonBlank(),
-                    episodeStillPath = episode?.stillPath.nonBlank(),
-                    episodeAirDate = episode?.airDate.nonBlank(),
-                    attemptAt = now,
-                    fileName = video.fileName,
-                    parsedTitle = video.parsedTitle,
-                    parsedYear = video.parsedYear,
-                )
+                val episode = try {
+                    if (season != null && number != null) episode(tvId, season, number) else null
+                } catch (e: IOException) {
+                    failure = e
+                    break
+                }
+                placed += PlacedEpisode(video, season, number, episode)
+            }
+            ensureCurrent()
+            if (placed.isNotEmpty()) writeEpisodes(LibraryKeys.tvKey(tvId), placed)
+            failure?.let { throw it }
+        }
+
+        private suspend fun writeEpisodes(key: String, placed: List<PlacedEpisode>) {
+            database.withTransaction {
+                val written = placed.filter { (video, season, number, episode) ->
+                    videoDao.setEpisodeMatch(
+                        id = video.id,
+                        metadataKey = key,
+                        season = season,
+                        episode = number,
+                        episodeTitle = episode?.name.nonBlank(),
+                        episodeOverview = episode?.overview.nonBlank(),
+                        episodeStillPath = episode?.stillPath.nonBlank(),
+                        episodeAirDate = episode?.airDate.nonBlank(),
+                        attemptAt = now,
+                        fileName = video.fileName,
+                        parsedTitle = video.parsedTitle,
+                        parsedYear = video.parsedYear,
+                    ) > 0
+                }
+                savedItems.followShows(written.map { it.video.showKey to key })
             }
         }
 
@@ -387,6 +412,9 @@ internal class MetadataEnricher(
         }
     }
 }
+
+/** An episode with its place in the show it matched, and what TMDB says about it. */
+private data class PlacedEpisode(val video: VideoEntity, val season: Int?, val number: Int?, val details: TmdbEpisode?)
 
 /** What a lookup was made for; writes only land on rows that still carry it (see VideoDao). */
 private data class ParseSnapshot(val kind: VideoKind, val title: String, val year: Int?)

@@ -4,6 +4,8 @@ import android.Manifest
 import android.app.AppOpsManager
 import android.app.Application
 import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.aakash.novafork.core.tmdb.TmdbClient
@@ -36,6 +38,7 @@ import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertTrue
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.shadows.ShadowEnvironment
+import org.robolectric.shadows.ShadowNetworkCapabilities
 import java.util.Collections
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
@@ -121,6 +124,23 @@ internal suspend fun awaitUntil(what: String, timeoutMs: Long = AWAIT_TIMEOUT_MS
 
 private const val AWAIT_TIMEOUT_MS = 20_000L
 private const val AWAIT_POLL_MS = 25L
+
+internal fun connectivityManager(): ConnectivityManager =
+    requireNotNull(ApplicationProvider.getApplicationContext<Context>().getSystemService(ConnectivityManager::class.java))
+
+/**
+ * Robolectric's default network has no internet capability, and the metadata pass waits for
+ * a validated one. Returns the capabilities now reported for the active network.
+ */
+internal fun setNetwork(validated: Boolean): NetworkCapabilities {
+    val manager = connectivityManager()
+    val network = requireNotNull(manager.activeNetwork)
+    val capabilities = ShadowNetworkCapabilities.newInstance()
+    shadowOf(capabilities).addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+    if (validated) shadowOf(capabilities).addCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+    shadowOf(manager).setNetworkCapabilities(network, capabilities)
+    return capabilities
+}
 
 /** What granting the video permission does: device storage becomes scannable (Android 13+). */
 internal fun grantVideoAccess() {
