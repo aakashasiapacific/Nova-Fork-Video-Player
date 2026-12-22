@@ -410,7 +410,7 @@ data class LibraryHealthUi(
 enum class HealthKind(val title: String, val footer: String) {
     NO_ARTWORK("No Artwork", "Movies and shows with no poster or backdrop. Tap one to pick artwork."),
     UNIDENTIFIED("Not Identified", "Movies with no details from TMDB. Tap one to identify it."),
-    UNPARSED_EPISODES("Unrecognised Episodes", "Episodes whose file name has no season or episode number. Tap one to open it."),
+    UNPARSED_EPISODES("Unrecognized Episodes", "Episodes whose file name has no season or episode number. Tap one to open it."),
 }
 
 @Immutable

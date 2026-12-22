@@ -334,12 +334,12 @@ internal fun tileColor(@DrawableRes icon: Int): Color = when (icon) {
  * phone's text is large (with a little room above and below, off the hairlines), never cut short.
  */
 @Composable
-internal fun RowTitle(title: String, modifier: Modifier = Modifier) {
+internal fun RowTitle(title: String, modifier: Modifier = Modifier, color: Color = MaterialTheme.colorScheme.onSurface) {
     val style = MaterialTheme.typography.bodyLarge
     Text(
         text = title,
         style = style,
-        color = MaterialTheme.colorScheme.onSurface,
+        color = color,
         maxLines = 2,
         overflow = TextOverflow.Ellipsis,
         modifier = modifier.layout { measurable, constraints ->
@@ -398,12 +398,14 @@ internal fun ActionRow(
     onClick: () -> Unit,
     value: String? = null,
     tile: Color = tileColor(icon),
+    adds: Boolean = false,
 ) {
     RowSurface(shape = shape, onClick = onClick) {
         RowIcon(icon, tile)
-        RowTitle(title, Modifier.weight(1f))
+        // A row that adds something is a blue button, as on Browse; one that opens a page has a chevron.
+        RowTitle(title, Modifier.weight(1f), color = if (adds) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
         if (value != null) RowValue(value)
-        RowChevron()
+        if (!adds) RowChevron()
     }
 }
 
@@ -479,9 +481,10 @@ internal fun actionRow(
     title: String,
     value: String? = null,
     tile: Color = tileColor(icon),
+    adds: Boolean = false,
     onClick: () -> Unit,
 ): SettingsRow = SettingsRow(key, title, icon, tile) { shape ->
-    ActionRow(shape = shape, icon = icon, title = title, onClick = onClick, value = value, tile = tile)
+    ActionRow(shape = shape, icon = icon, title = title, onClick = onClick, value = value, tile = tile, adds = adds)
 }
 
 internal fun infoRow(key: String, @DrawableRes icon: Int, title: String, value: String?, tile: Color = tileColor(icon)): SettingsRow =

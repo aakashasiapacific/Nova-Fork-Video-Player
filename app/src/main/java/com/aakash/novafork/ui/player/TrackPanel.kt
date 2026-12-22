@@ -194,7 +194,7 @@ private fun TrackPanelList(
         items(PlayerPanel.entries, key = { it.name }) { item ->
             when (item) {
                 PlayerPanel.AUDIO -> Column {
-                    OptionHeader("Audio")
+                    OptionHeader("Audio Track")
                     TrackOptions(
                         tracks = state.audioTracks,
                         emptyText = "No audio tracks",
@@ -226,7 +226,7 @@ private fun TrackPanelList(
                 }
                 PlayerPanel.SPEED -> Column {
                     QualityOptions(state, actions)
-                    OptionHeader("Speed")
+                    OptionHeader("Playback Speed")
                     SpeedChips(rate = state.rate, onSelect = actions::setRate)
                 }
                 PlayerPanel.ASPECT -> Column {

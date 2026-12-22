@@ -40,6 +40,7 @@ import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.aakash.novafork.R
 import com.aakash.novafork.core.parse.NameExample
@@ -84,6 +85,9 @@ import com.aakash.novafork.ui.theme.NovaColors
 
 /** Lines stay a readable length on a tablet. */
 private val PageWidth = 720.dp
+
+/** Pages of grouped cards keep Preferences' margin, which they are opened from; pages of posters the library's. */
+private val CardMargin = 16.dp
 private val PageButtonHeight = 50.dp
 private val PosterShape = RoundedCornerShape(8.dp)
 
@@ -100,15 +104,15 @@ internal fun LibraryToolPage(state: AppUiState, actions: AppActions, modifier: M
 }
 
 @Composable
-private fun ToolPage(title: String, actions: AppActions, modifier: Modifier, content: LazyListScope.() -> Unit) {
+private fun ToolPage(title: String, actions: AppActions, modifier: Modifier, margin: Dp = LocalNovaDimens.current.gutter, content: LazyListScope.() -> Unit) {
     Column(modifier.fillMaxSize()) {
         PhoneTopBar(title = title, onBack = actions::back)
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
             LazyColumn(
                 modifier = Modifier.widthIn(max = PageWidth).fillMaxSize(),
                 contentPadding = PaddingValues(
-                    start = LocalNovaDimens.current.gutter,
-                    end = LocalNovaDimens.current.gutter,
+                    start = margin,
+                    end = margin,
                     top = 12.dp,
                     bottom = EndOfListGap + LocalBottomBarSpace.current,
                 ),
@@ -121,7 +125,7 @@ private fun ToolPage(title: String, actions: AppActions, modifier: Modifier, con
 // File Names
 
 @Composable
-private fun NameHelpPage(actions: AppActions, modifier: Modifier) = ToolPage("File Names", actions, modifier) {
+private fun NameHelpPage(actions: AppActions, modifier: Modifier) = ToolPage("File Names", actions, modifier, CardMargin) {
     items(NameExamples.groups, key = { it.title }) { group ->
         Column(Modifier.padding(bottom = 24.dp)) {
             GroupHeader(group.title)
@@ -170,7 +174,7 @@ internal fun readingOf(name: ParsedName): String {
 @Composable
 private fun ImportWatchedPage(actions: AppActions, modifier: Modifier) {
     val state by actions.importWatchedState().collectAsState()
-    ToolPage("Import Watched", actions, modifier) {
+    ToolPage("Import Watched", actions, modifier, CardMargin) {
         item(key = "about") {
             GreyCaption(
                 "Marks as watched what a Letterboxd or Trakt export lists: Letterboxd's CSV or zip, Trakt's JSON of watched " +
@@ -354,11 +358,10 @@ private fun MatchRow(row: MatchRowUi, waiting: Boolean, enabled: Boolean, onTogg
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
+                // Whole: the name is what a match is judged by.
                 text = row.fileName,
                 style = MaterialTheme.typography.bodySmall,
                 color = IosColors.SecondaryLabel,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
             )
         }
         if (ready || row.state == MatchRowState.NOTHING_FOUND) {

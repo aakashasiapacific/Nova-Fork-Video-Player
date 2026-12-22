@@ -148,7 +148,7 @@ private val ThumbShape = RoundedCornerShape(12.dp)
 internal fun VideoCardUi.infoLine(): String? = listOfNotNull(
     rating?.let { "★ " + String.format(java.util.Locale.US, "%.1f", it) },
     year?.toString(),
-    durationMs?.takeIf { it > 0 }?.let { Formats.runtime((it / 60_000L).toInt()) },
+    durationLabel(durationMs),
 ).joinToString(" · ").ifEmpty { null }
 
 internal fun VideoCardUi.displayTitle(): String {

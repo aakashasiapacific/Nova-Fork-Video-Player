@@ -82,6 +82,7 @@ import com.aakash.novafork.ui.model.BrowseDirUi
 import com.aakash.novafork.ui.model.BrowseUi
 import com.aakash.novafork.ui.model.DialogUi
 import com.aakash.novafork.ui.model.FolderUi
+import com.aakash.novafork.ui.model.MediaKind
 import com.aakash.novafork.ui.model.PermissionUi
 import com.aakash.novafork.ui.model.PlaylistDetailsUi
 import com.aakash.novafork.ui.model.PlaylistUi
@@ -744,7 +745,8 @@ private fun DirGrid(dir: BrowseDirUi, error: String?, cellMin: Dp, actions: AppA
                         artwork = video.artwork,
                         title = video.primaryLine(),
                         subtitle = video.secondaryLine(),
-                        cornerLabel = durationLabel(video.durationMs),
+                        // A movie's caption has its length already, from TMDB; a second one here could differ by a minute.
+                        cornerLabel = durationLabel(video.durationMs).takeIf { video.kind == MediaKind.EPISODE },
                         progress = video.progress,
                         watched = video.watched,
                         onClick = { actions.play(video.id) },

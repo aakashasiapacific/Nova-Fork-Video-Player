@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -32,6 +33,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.aakash.novafork.R
 import com.aakash.novafork.ui.common.EmptyState
+import com.aakash.novafork.ui.common.IosColors
 import com.aakash.novafork.ui.common.IosFilledTonalButton
 import com.aakash.novafork.ui.common.IosIconButton
 import com.aakash.novafork.ui.common.IosTextButton
@@ -134,6 +136,8 @@ private fun PlaylistHeader(playlist: PlaylistDetailsUi, actions: AppActions, mod
             IosTextButton(
                 onClick = { actions.showDialog(DialogUi.ConfirmDeletePlaylist(playlist.id, playlist.name)) },
                 modifier = Modifier.height(48.dp),
+                // Red, as in the phone's menu.
+                colors = ButtonDefaults.textButtonColors(contentColor = IosColors.Red),
             ) {
                 ButtonLabel(R.drawable.ic_delete, "Delete Playlist")
             }

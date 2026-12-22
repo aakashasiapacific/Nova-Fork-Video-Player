@@ -328,7 +328,7 @@ private fun TabletBottomBar(
             if (state.canEnterPictureInPicture && PlayerButton.POPUP.key !in state.hiddenButtons) {
                 LabelledButton(
                     icon = R.drawable.ic_player_popup,
-                    label = "Picture-in-picture",
+                    label = "Pop-Up Play",
                     onClick = actions::enterPictureInPicture,
                     showLabel = labelSecondary,
                 )

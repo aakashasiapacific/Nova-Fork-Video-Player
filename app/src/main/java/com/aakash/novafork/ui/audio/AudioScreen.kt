@@ -680,7 +680,7 @@ private fun FavoritesPage(songs: List<SongEntity>, ctx: PageContext) {
     AudioPage("Favorites") {
         header("Favorites", ctx)
         if (songs.isEmpty() && artists.isEmpty() && albums.isEmpty()) {
-            row("empty") { Hint("No favorites yet. Tap the star in Now Playing to add a song, or choose Favourite in an album's or artist's “…” menu.") }
+            row("empty") { Hint("No favorites yet. Tap the star in Now Playing to add a song, or choose Favorite in an album's or artist's “…” menu.") }
         }
         artists.forEach { artist ->
             row("fa:${artist.key}") {
@@ -1349,7 +1349,7 @@ private fun QueueItems(songs: List<SongEntity>, ctx: PageContext, close: () -> U
 @Composable
 private fun StarItem(starred: Boolean, close: () -> Unit, onToggle: () -> Unit) {
     NovaMenuItem(
-        text = { Text(if (starred) "Remove from Favourites" else "Favourite") },
+        text = { Text(if (starred) "Remove from Favorites" else "Favorite") },
         leadingIcon = { NovaIcon(if (starred) R.drawable.ic_star_slash else R.drawable.ic_star_outline, contentDescription = null) },
         onClick = {
             close()
@@ -1695,7 +1695,7 @@ private fun FavoriteStar(favorite: Boolean) {
     if (favorite) {
         NovaIcon(
             R.drawable.ic_star,
-            contentDescription = "Favourite",
+            contentDescription = "Favorite",
             tint = Color.White.copy(alpha = 0.55f),
             modifier = Modifier.padding(start = 8.dp).size(13.dp),
         )
@@ -1731,7 +1731,7 @@ private fun SongMenu(
             },
         )
         NovaMenuItem(
-            text = { Text(if (favorite) "Remove from Favourites" else "Favourite") },
+            text = { Text(if (favorite) "Remove from Favorites" else "Favorite") },
             leadingIcon = { NovaIcon(if (favorite) R.drawable.ic_star_slash else R.drawable.ic_star_outline, contentDescription = null) },
             onClick = {
                 onDismiss()

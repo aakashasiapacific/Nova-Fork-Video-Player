@@ -2,9 +2,11 @@ package com.aakash.novafork.ui.tablet
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.horizontalScroll
@@ -167,10 +169,10 @@ private fun ShowSideBySide(
                         item(key = "playSeason", span = { GridItemSpan(maxLineSpan) }, contentType = "playSeason") {
                             // In portrait the two do not fit side by side: Shuffle goes under Play.
                             FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                                IosFilledTonalButton(onClick = { actions.playSeason(details.key, season.number) }) {
-                                    ButtonLabel(R.drawable.ic_play_arrow, if (seasons.size > 1) "Play ${season.title}" else "Play All")
+                                AccentPill(onClick = { actions.playSeason(details.key, season.number) }) {
+                                    ButtonLabel(R.drawable.ic_play_arrow, if (seasons.size > 1) "Play Season" else "Play All")
                                 }
-                                IosFilledTonalButton(onClick = { actions.playSeason(details.key, season.number, shuffle = true) }) {
+                                AccentPill(onClick = { actions.playSeason(details.key, season.number, shuffle = true) }) {
                                     ButtonLabel(R.drawable.ic_shuffle, "Shuffle")
                                 }
                             }
@@ -310,10 +312,10 @@ internal fun TabletShowDetailsScreen(
                 if (season.episodes.isNotEmpty()) {
                     item(key = "playSeason", span = { GridItemSpan(maxLineSpan) }, contentType = "playSeason") {
                         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            IosFilledTonalButton(onClick = { actions.playSeason(details.key, season.number) }) {
-                                ButtonLabel(R.drawable.ic_play_arrow, if (seasons.size > 1) "Play ${season.title}" else "Play All")
+                            AccentPill(onClick = { actions.playSeason(details.key, season.number) }) {
+                                ButtonLabel(R.drawable.ic_play_arrow, if (seasons.size > 1) "Play Season" else "Play All")
                             }
-                            IosFilledTonalButton(onClick = { actions.playSeason(details.key, season.number, shuffle = true) }) {
+                            AccentPill(onClick = { actions.playSeason(details.key, season.number, shuffle = true) }) {
                                 ButtonLabel(R.drawable.ic_shuffle, "Shuffle")
                             }
                         }
@@ -562,3 +564,11 @@ private fun SeasonSelector(
 
 /** Overview text stays at a readable line length (about 70 characters) on a wide screen. */
 private val ReadableWidth = 640.dp
+
+/** The season's Play and Shuffle: a grey pill with the accent on icon and label, as on the phone. */
+@Composable
+private fun AccentPill(onClick: () -> Unit, content: @Composable RowScope.() -> Unit) = IosFilledTonalButton(
+    onClick = onClick,
+    colors = ButtonDefaults.filledTonalButtonColors(contentColor = MaterialTheme.colorScheme.primary),
+    content = content,
+)
