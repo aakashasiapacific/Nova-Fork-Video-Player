@@ -3,13 +3,16 @@
 Nova Fork is an Android video player in the spirit of VLC, with a TMDB poster and backdrop library and
 separate phone and tablet UIs. This file is for a new Claude session picking the project up.
 
-## Update, 1 December 2026 (read first)
+## Update, 22 December 2026 (read first)
 
-- **State:** builds 240–272 added round 3 (features and polish picked from a 200-idea list) and a
-  fine-tuning pass over every screen (seams, spacing, icons, capitalisation, tablet tab bar). The
-  latest APK link below always holds the newest green build.
-- **Next:** `docs/IDEAS-ROUND-4.md` holds 100 UI ideas and 100 features the owner has not picked
-  from yet. Ask the owner for numbers before building them.
+- **State:** build 294 holds everything. Of the 46 features the owner picked on 22 December
+  (`docs/ROUND-5-PICKS.md`), 45 are built; the other (how much of a network video has loaded) is not
+  possible with libVLC 3.7.2. All of it was merged into `main` that day.
+- **Not confirmed:** nothing since build 241 has been confirmed on the owner's phone. Ask what looks or
+  feels wrong there before building more. A real DLNA TV, a TV by cable, a real Letterboxd or Trakt export
+  and the upgrade of the real library to database version 10 have never been tried.
+- **Next:** nothing is waiting to be built. `docs/IDEAS-ROUND-4.md` is superseded; check
+  `docs/rejected-ideas.md` before offering anything.
 - **Owner's standing rules** (keep them):
   - no pop-ups or toasts; no deleting anything; no auto-skip of intros/recaps; no Start Over;
   - tabs only change colour (no pill, no bounce); the phone's large titles keep their rubber stretch;
@@ -24,19 +27,16 @@ separate phone and tablet UIs. This file is for a new Claude session picking the
 
 - **Repo:** `aakashasiapacific/Nova-Fork-Video-Player`
 - **Branches and PRs:**
-  - `ccr-987fc293-7gnds9` is the newest work: the audio engine, the player volume change and these
-    docs. Its PR is #2 (draft), which merges into `ccr-d205f787-t31r46`:
-    https://github.com/aakashasiapacific/Nova-Fork-Video-Player/pull/2
-  - `ccr-d205f787-t31r46` holds everything before that. Its PR is #1 (draft), into the default branch:
-    https://github.com/aakashasiapacific/Nova-Fork-Video-Player/pull/1
-  - A new session builds on `ccr-987fc293-7gnds9` (or on its own branch started from it) and watches
-    PR #2. The previous session stopped watching both PRs.
+  - `main` has all the work: PR #1 and PR #2 were merged on 22 December 2026.
+  - Start new work on a branch from `main` whose name begins with `ccr-`: GitHub Actions only builds those
+    and `main`.
+  - PR #3 (Indian release names) is open but the owner declined it. Never merge a PR without their word.
 - **Latest APK** (always the newest CI build, arm64 for the owner's Galaxy S21 FE):
   https://github.com/aakashasiapacific/Nova-Fork-Video-Player/raw/apk/NovaFork-latest-arm64-v8a.apk
 - **Docs:** `docs/ARCHITECTURE.md` (modules, contracts, toolchain: read it before coding) and
   `docs/APPLE-TV-SPEC.md` (target UI spec), and `docs/REDESIGN-IDEAS.md` (the owner's decisions,
   which come before the spec).
-- **Last green build:** CI run 28 at `afa0c35` (branch `ccr-987fc293-7gnds9`, PR #2). 308 app tests and 394 core tests pass.
+- **Last green build:** see the newest run under Actions; its number is the build number in the APK's name.
 
 ## Building and testing
 
@@ -73,26 +73,29 @@ separate phone and tablet UIs. This file is for a new Claude session picking the
   `tools/regex-check/`, which CI runs).
 - **App code must be compile-exact.** Use explicit imports and real signatures, and grep the repo for
   existing patterns. libVLC is pinned at 3.7.2, because 3.7.3+ needs Kotlin 2.2.
-- **Room.** The schema is exported to `app/schemas/`; the database is now at version 5, with manual
-  migrations in `NovaDatabase.MIGRATIONS`. After a version bump, copy the new `N.json` from the `screens`
-  branch into `app/schemas/`.
+- **Room.** The schema is exported to `app/schemas/`; the database is now at version 10, with manual
+  migrations in `NovaDatabase.MIGRATIONS`. After a version bump, commit the new `N.json` that the build
+  writes there (or copy it from the `screens` branch).
 - **Keys** (in `gradle.properties`, each overridable by an env var / repository secret of the same name):
   - `TMDB_API_KEY` is set: a built-in v3 key from the owner.
   - `OPENSUBTITLES_API_KEY` is empty. The owner hasn't sent one yet; users can type a key in Settings.
 
 ## What's done
 
+The list below is from the first rounds. `docs/decisions.md` › Features built and `docs/ROUND-5-PICKS.md`
+have the rest.
+
 - **Player:** libVLC playback, tracks, subtitles, gestures, PiP, resume and up-next.
 - **Library:** TMDB posters with local artwork as a fallback, and Identify.
-- **Phone and tablet UIs:** the current Material design.
+- **Phone and tablet UIs:** separate, in the iOS style of `docs/decisions.md` (never Material defaults).
 - **Playlists and queue:** with shuffle and repeat (Room v2).
 - **Background audio:** `PlaybackService` with a MediaSession notification.
 - **Chromecast:** through libVLC renderers.
 - **Network sources (Room v3):** SMB, FTP, SFTP, NFS, DLNA/UPnP, WebDAV, Jellyfin, Emby and Plex.
 - **Audio engine (Room v4), local only:** music from the phone and picked folders, tags, cover art
   (cover.jpg or embedded), synced .lrc lyrics, songs in playlists, the watchlist table, a music
-  player with its own notification, and a plain temporary Audio tab to test it. See
-  `docs/ARCHITECTURE.md` › Music. Built on branch `ccr-987fc293-7gnds9` (PR #2, into this branch).
+  player with its own notification, and the Audio tab. See
+  `docs/ARCHITECTURE.md` › Music.
 - **OpenSubtitles downloads.**
 - **Backup and restore:** a JSON file through the file picker.
 - **Crash reporter:** an in-app Share dialog.
@@ -125,15 +128,10 @@ volume indicator.
 
 ## Open items, most urgent first
 
-1. **Apple TV-style UI redesign.** Round 1 is built on the phone: the black theme, the 4 tabs, the
-   hero with its preview and mute button, and the watchlist. See the top of `docs/REDESIGN-IDEAS.md`
-   for what is left. Read `docs/REDESIGN-IDEAS.md` first: it holds the owner's decisions, which come
-   before the spec. These include a new nav (Video / Audio / Settings / Search), no app title, a clear status bar, a big hero,
-   and a new Apple Music-style Audio tab. All the open questions are now settled (section 6 of that file).
-   - The owner wants a "complete ditto" of the Apple TV app (Android/iOS). Their brother will send iPhone
-     screenshots and recordings. Update `docs/APPLE-TV-SPEC.md` from them.
-   - Earlier redesign work, paused before the backend rounds, is in commit `f41c97d` (later commits went
-     back to the Material UI). Reuse it where it still fits the current contracts.
+1. **The owner's phone test** of the newest build (see the update above), and whether it now meets the bar:
+   on 15 November they said it was "not marking the bar".
+   - They want a "complete ditto" of the Apple TV app. Screenshots from their brother's iPhone were
+     mentioned but never arrived; update `docs/APPLE-TV-SPEC.md` from them when they do.
    - Keep the phone and tablet component families separate.
 2. **OpenSubtitles API key:** put it in `gradle.properties` (`OPENSUBTITLES_API_KEY=`) once the owner
    sends it.
@@ -145,9 +143,7 @@ volume indicator.
    - the Audio tab (music scan, album art, lyrics), music in the background, and the music
      notification;
    - the player's iOS-style volume indicator and its volume-key handling.
-4. **Music in backup/restore, Library diagnostics and search:** built on `ccr-987fc293-7gnds9` after
-   build 28 (see `docs/ARCHITECTURE.md` › Music). Check the latest CI run before relying on it.
-5. **Ideas noted, not built:** see `docs/REDESIGN-IDEAS.md` for the full list. Sections 0–6 cover the
+4. **Ideas noted, not built:** see `docs/REDESIGN-IDEAS.md` for the full list. Sections 0–6 cover the
    redesign; section 7 (the player's brightness and volume) is done.
 
 ## Working with the owner
@@ -162,4 +158,4 @@ volume indicator.
   - Write in plain language and give the APK link after each green build.
   - Don't claim a fix works on their phone until the owner confirms it. Say what is proven (tests, CI)
     and what isn't.
-- After pushing, CI results arrive as events on the PR the session watches (PR #2 now). Check `apk` / `ci-logs` / `screens` to see the outcome.
+- After pushing, CI results arrive as events on the PR the session watches. Check `apk` / `ci-logs` / `screens` to see the outcome.
