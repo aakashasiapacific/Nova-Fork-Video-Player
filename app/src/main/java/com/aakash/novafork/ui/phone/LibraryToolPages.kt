@@ -1,5 +1,6 @@
 package com.aakash.novafork.ui.phone
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -36,6 +37,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -46,6 +48,7 @@ import com.aakash.novafork.core.parse.ParsedKind
 import com.aakash.novafork.core.parse.ParsedName
 import com.aakash.novafork.ui.adaptive.LocalNovaDimens
 import com.aakash.novafork.ui.common.EndOfListGap
+import com.aakash.novafork.ui.common.FadingText
 import com.aakash.novafork.ui.common.GreyCaption
 import com.aakash.novafork.ui.common.IosButton
 import com.aakash.novafork.ui.common.IosColors
@@ -67,6 +70,7 @@ import com.aakash.novafork.ui.model.Route
 import com.aakash.novafork.ui.model.YearReviewUi
 import com.aakash.novafork.ui.model.YearTitleUi
 import com.aakash.novafork.ui.model.watchTimeLabel
+import com.aakash.novafork.ui.settings.CardCorner
 import com.aakash.novafork.ui.settings.ChoiceRow
 import com.aakash.novafork.ui.settings.GroupFooter
 import com.aakash.novafork.ui.settings.GroupHeader
@@ -80,6 +84,7 @@ import com.aakash.novafork.ui.theme.NovaColors
 
 /** Lines stay a readable length on a tablet. */
 private val PageWidth = 720.dp
+private val PageButtonHeight = 50.dp
 private val PosterShape = RoundedCornerShape(8.dp)
 
 /** The library's small pages under Preferences, the same on phone and tablet. */
@@ -172,7 +177,7 @@ private fun ImportWatchedPage(actions: AppActions, modifier: Modifier) {
                     "movies, watched shows or history. Nothing is ever marked unwatched.",
             )
             Spacer(Modifier.height(16.dp))
-            IosButton(onClick = actions::importWatched, enabled = !state.working, modifier = Modifier.fillMaxWidth().height(50.dp)) {
+            IosButton(onClick = actions::importWatched, enabled = !state.working, modifier = Modifier.fillMaxWidth().height(PageButtonHeight)) {
                 if (state.working) IosSpinner(Modifier.size(20.dp)) else Text("Choose a File")
             }
             val error = state.error
@@ -190,9 +195,9 @@ private fun LazyListScope.importResult(state: ImportWatchedUi) {
         Column(Modifier.padding(top = 24.dp)) {
             GroupHeader(state.fileName.orEmpty().ifBlank { "Result" })
             SettingsCard {
-                InfoRow(RectangleShape, R.drawable.ic_check_circle, "In your library", "${state.matched} of ${state.listed}")
+                InfoRow(RectangleShape, R.drawable.ic_check_circle, "In Your Library", "${state.matched} of ${state.listed}")
                 RowSeparator()
-                InfoRow(RectangleShape, R.drawable.ic_done_all, "Marked as watched", state.marked.toString())
+                InfoRow(RectangleShape, R.drawable.ic_done_all, "Marked as Watched", state.marked.toString())
             }
             GroupFooter(
                 when (state.partway) {
@@ -208,8 +213,18 @@ private fun LazyListScope.importResult(state: ImportWatchedUi) {
         Box(Modifier.padding(top = 24.dp)) { GroupHeader("Not Found · ${state.unmatched.size}") }
     }
     itemsIndexed(state.unmatched) { index, line ->
-        if (index > 0) RowSeparator(start = 16.dp)
-        Text(line, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(horizontal = 16.dp, vertical = 11.dp))
+        // One card like the others, built row by row: the list can run to hundreds.
+        val top = if (index == 0) CardCorner else 0.dp
+        val bottom = if (index == state.unmatched.lastIndex) CardCorner else 0.dp
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(topStart = top, topEnd = top, bottomStart = bottom, bottomEnd = bottom))
+                .background(IosColors.GroupedCard),
+        ) {
+            if (index > 0) RowSeparator(start = 16.dp)
+            Text(line, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(horizontal = 16.dp, vertical = 13.dp))
+        }
     }
 }
 
@@ -224,7 +239,7 @@ private fun MatchFilesPage(state: AppUiState, actions: AppActions, modifier: Mod
     if (matching.rows.isEmpty()) {
         Column(modifier.fillMaxSize()) {
             PhoneTopBar(title = "Match Files", onBack = actions::back)
-            CenteredScrollable { PhoneEmptyLine("Every film and show has its details") }
+            CenteredScrollable { PhoneEmptyLine("Every movie and show has its details") }
         }
         return
     }
@@ -246,7 +261,7 @@ private fun MatchFilesPage(state: AppUiState, actions: AppActions, modifier: Mod
                 IosButton(
                     onClick = actions::matchSelected,
                     enabled = selected.isNotEmpty() && !matching.running,
-                    modifier = Modifier.weight(1f).height(46.dp),
+                    modifier = Modifier.weight(1f).height(PageButtonHeight),
                 ) {
                     if (matching.running) IosSpinner(Modifier.size(20.dp)) else Text(if (selected.isEmpty()) "Match" else "Match ${selected.size}")
                 }
@@ -286,7 +301,7 @@ private fun MatchFilesPage(state: AppUiState, actions: AppActions, modifier: Mod
                     Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                         Text(nameOf(option), style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         option.overview?.takeIf { it.isNotBlank() }?.let {
-                            Text(it, style = MaterialTheme.typography.bodySmall, color = IosColors.SecondaryLabel, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            FadingText(it, MaterialTheme.typography.bodySmall, IosColors.SecondaryLabel, lines = 2)
                         }
                     }
                     if (option == open.choice) NovaIcon(R.drawable.ic_check, contentDescription = "Selected", tint = NovaColors.IosBlue, modifier = Modifier.size(18.dp))
@@ -326,7 +341,7 @@ private fun MatchRow(row: MatchRowUi, waiting: Boolean, enabled: Boolean, onTogg
             }
         }
         Spacer(Modifier.width(10.dp))
-        if (choice != null) ChoicePoster(choice) else Spacer(Modifier.size(width = 46.dp, height = 69.dp))
+        if (choice != null) ChoicePoster(choice) else EmptyPoster()
         Column(Modifier.weight(1f).padding(start = 12.dp, end = 4.dp)) {
             Text(
                 text = when {
@@ -369,6 +384,15 @@ private fun ChoicePoster(option: IdentifyResultUi) = PosterArt(
     showTitleOnPlaceholder = false,
 )
 
+/** Where a poster will be, or none was found: a quiet dark one, so the row has no hole. */
+@Composable
+private fun EmptyPoster() = Box(
+    Modifier.size(width = 46.dp, height = 69.dp).clip(PosterShape).background(IosColors.GroupedCard),
+    contentAlignment = Alignment.Center,
+) {
+    NovaIcon(R.drawable.ic_movie, contentDescription = null, tint = IosColors.TertiaryLabel, modifier = Modifier.size(20.dp))
+}
+
 private fun nameOf(option: IdentifyResultUi): String = option.year?.let { "${option.title} ($it)" } ?: option.title
 
 // Year in Review
@@ -396,9 +420,9 @@ private fun YearInReviewPage(reviews: List<YearReviewUi>, actions: AppActions, m
                 RowSeparator()
                 InfoRow(RectangleShape, R.drawable.ic_timer, "Watched", watchTimeLabel(review.watchedMs))
                 RowSeparator()
-                InfoRow(RectangleShape, R.drawable.ic_movie, "Films finished", review.filmsFinished.toString())
+                InfoRow(RectangleShape, R.drawable.ic_movie, "Movies Finished", review.filmsFinished.toString())
                 RowSeparator()
-                InfoRow(RectangleShape, R.drawable.ic_tv, "Episodes finished", review.episodesFinished.toString())
+                InfoRow(RectangleShape, R.drawable.ic_tv, "Episodes Finished", review.episodesFinished.toString())
             }
             GroupFooter(
                 "Each video counts once, in the year you last played it: the app keeps the last time, not every time. " +
@@ -407,7 +431,7 @@ private fun YearInReviewPage(reviews: List<YearReviewUi>, actions: AppActions, m
         }
         if (review.shows.isNotEmpty()) item(key = "shows") { YearRow("Top Shows", review.shows, actions) }
         if (review.films.isNotEmpty()) {
-            item(key = "films") { YearRow(if (review.films.any { it.stars != null }) "Top Films" else "Films", review.films, actions) }
+            item(key = "films") { YearRow(if (review.films.any { it.stars != null }) "Top Movies" else "Movies", review.films, actions) }
         }
     }
 }
@@ -417,7 +441,17 @@ private fun YearRow(title: String, titles: List<YearTitleUi>, actions: AppAction
     Column(Modifier.padding(top = 28.dp)) {
         Text(title, style = MaterialTheme.typography.titleLarge)
         Spacer(Modifier.height(10.dp))
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        // Out to the page's edges, as every other shelf scrolls.
+        val gutter = LocalNovaDimens.current.gutter
+        LazyRow(
+            modifier = Modifier.layout { measurable, constraints ->
+                val side = gutter.roundToPx()
+                val wide = measurable.measure(constraints.copy(minWidth = 0, maxWidth = constraints.maxWidth + side * 2))
+                layout(constraints.maxWidth, wide.height) { wide.place(-side, 0) }
+            },
+            contentPadding = PaddingValues(horizontal = gutter),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
             items(titles, key = { it.showKey ?: it.card.id.toString() }) { item ->
                 Column(Modifier.width(112.dp)) {
                     PhonePosterCard(

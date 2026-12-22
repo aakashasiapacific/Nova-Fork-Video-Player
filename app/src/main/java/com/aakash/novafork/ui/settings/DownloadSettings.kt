@@ -98,7 +98,7 @@ internal fun DownloadRows(
             RowValue(Formatter.formatShortFileSize(context, finished.sumOf { it.size } + unfinished.sumOf { it.copied }))
         }
         unfinished.forEach { item ->
-            RowSeparator()
+            RowSeparator(start = 16.dp)
             SwipeToDelete(onDelete = { onCancel(item) }, label = "Cancel", background = IosColors.GroupedCard) {
                 RowSurface(shape = shape) {
                     Column(Modifier.weight(1f).padding(vertical = 6.dp)) {
@@ -121,7 +121,7 @@ internal fun DownloadRows(
             }
         }
         finished.forEach { video ->
-            RowSeparator()
+            RowSeparator(start = 16.dp)
             SwipeToDelete(onDelete = { onRemove(video) }, label = "Remove", background = IosColors.GroupedCard) {
                 RowSurface(shape = shape) {
                     RowTitle(video.name, Modifier.weight(1f))

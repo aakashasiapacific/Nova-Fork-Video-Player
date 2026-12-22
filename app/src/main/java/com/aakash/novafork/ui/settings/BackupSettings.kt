@@ -50,7 +50,7 @@ import java.util.Date
  */
 internal fun backupGroup(actions: AppActions): SettingsGroup = SettingsGroup(
     key = "backup",
-    title = "Backup & restore",
+    title = "Backup & Restore",
     rows = listOf(
         SettingsRow("backup-save", "Back Up", R.drawable.ic_storage, IosPalette.Green) { shape -> BackupRow(shape, actions) },
         SettingsRow("backup-restore", "Restore", R.drawable.ic_restart_alt) { shape -> RestoreRow(shape, actions) },

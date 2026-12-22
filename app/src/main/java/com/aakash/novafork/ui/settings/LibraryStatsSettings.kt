@@ -9,6 +9,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import com.aakash.novafork.R
 import com.aakash.novafork.ui.common.IosColors
 import com.aakash.novafork.ui.model.AppActions
@@ -60,7 +61,7 @@ private fun StorageList(shape: Shape, space: SpaceUsage) {
             RowValue(Formatter.formatShortFileSize(context, space.totalBytes))
         }
         space.folders.forEach { folder ->
-            RowSeparator()
+            RowSeparator(start = 16.dp)
             RowSurface(shape = shape) {
                 Column(Modifier.weight(1f)) {
                     RowTitle(folder.name())
@@ -76,7 +77,7 @@ private fun StorageList(shape: Shape, space: SpaceUsage) {
             }
         }
         if (space.moreFolders > 0) {
-            RowSeparator()
+            RowSeparator(start = 16.dp)
             RowSurface(shape = shape) {
                 RowTitle(if (space.moreFolders == 1) "1 smaller folder" else "${space.moreFolders} smaller folders", Modifier.weight(1f))
             }
@@ -105,9 +106,9 @@ internal fun watchStatsGroup(watch: WatchStats, actions: AppActions): SettingsGr
         listOf(SettingsRow("watch-stats-none", "Watch Stats", R.drawable.ic_history) { shape -> NothingWatchedRow(shape) })
     } else {
         buildList {
-            add(infoRow("watch-month", R.drawable.ic_history, "Watched this month", watchTimeLabel(watch.monthMs)))
-            add(infoRow("watch-all", R.drawable.ic_timer, "Watched in all", watchTimeLabel(watch.allTimeMs)))
-            add(infoRow("watch-films", R.drawable.ic_movie, "Films finished this month", watch.filmsFinishedThisMonth.toString()))
+            add(infoRow("watch-month", R.drawable.ic_history, "Watched This Month", watchTimeLabel(watch.monthMs)))
+            add(infoRow("watch-all", R.drawable.ic_timer, "Watched in All", watchTimeLabel(watch.allTimeMs)))
+            add(infoRow("watch-films", R.drawable.ic_movie, "Movies Finished This Month", watch.filmsFinishedThisMonth.toString()))
             add(actionRow("year-review", R.drawable.ic_event, "Year in Review") { actions.navigate(Route.YearInReview) })
             watch.topShows.forEachIndexed { index, show ->
                 // Not searchable: a show's name has no place among Preferences' search results.

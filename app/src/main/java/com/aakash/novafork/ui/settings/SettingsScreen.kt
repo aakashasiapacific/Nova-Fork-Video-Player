@@ -121,7 +121,7 @@ private fun PhoneSettings(state: SettingsUi, actions: AppActions, modifier: Modi
                 Text(
                     text = "Preferences",
                     style = MaterialTheme.typography.headlineLarge,
-                    modifier = Modifier.padding(start = 4.dp, top = 16.dp, bottom = 4.dp).stretchWithPull().largeTitle(titleState),
+                    modifier = Modifier.padding(start = 4.dp, top = 8.dp, bottom = 4.dp).stretchWithPull().largeTitle(titleState),
                 )
             }
             item(key = "search") {
@@ -568,7 +568,8 @@ private fun SectionListItem(section: SettingsSection, selected: Boolean, onClick
                     text = section.summary,
                     style = MaterialTheme.typography.bodySmall,
                     color = if (selected) Color.White.copy(alpha = 0.8f) else IosColors.SecondaryLabel,
-                    maxLines = 1,
+                    // What the section holds or is set to is worth reading whole.
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
             }

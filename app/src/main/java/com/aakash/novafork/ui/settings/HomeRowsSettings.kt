@@ -40,7 +40,7 @@ import com.aakash.novafork.ui.model.AppActions
  */
 internal fun homeRowsGroup(settings: Settings, actions: AppActions): SettingsGroup = SettingsGroup(
     key = "home-rows",
-    title = "Home rows",
+    title = "Home Rows",
     rows = listOf(
         SettingsRow("home-rows", "Home Rows", R.drawable.ic_home) { shape ->
             HomeRowsEditor(

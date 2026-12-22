@@ -966,7 +966,7 @@ class LibraryRepositoryImpl(
             // While "Scan device storage" is on the next scan brings it straight back, with fresh ids
             // and none of the watch history removing it threw away. The setting hides it instead.
             require(source.type != SourceType.DEVICE) {
-                "Device storage can't be removed. Turn off \"Scan device storage\" in Settings instead."
+                "Device storage can't be removed. Turn off \"Scan Device Storage\" in Settings instead."
             }
             database.withTransaction {
                 when (source.type) {
