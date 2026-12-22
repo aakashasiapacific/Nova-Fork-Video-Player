@@ -141,7 +141,14 @@ class PlayerController(
     private class PendingTrack(val path: String, val before: Set<Int>)
 
     /** What the user chose in a session that is reopened in software, handed to the new one. */
-    private class CarriedChoices(val audioTrack: Int?, val subtitleTrack: Int?, val subtitleDelayMs: Long)
+    private class CarriedChoices(
+        val audioTrack: Int?,
+        val subtitleTrack: Int?,
+        val subtitleDelayMs: Long,
+        /** Subtitle files picked by hand: nothing on the device says they belong to the video. */
+        val pickedSubtitles: List<File>,
+        val pickedOn: File?,
+    )
 
     private val appContext: Context = context.applicationContext
     // Videos draw subtitles in the person's style (size, box, height): an instance made with it.
@@ -306,6 +313,10 @@ class PlayerController(
      * files' tracks from this order.
      */
     private val addedSubtitleFiles = ArrayList<String>()
+
+    /** The subtitle files the user picked for this session, and the one of them that is on. */
+    private val pickedSubtitles = ArrayList<File>()
+    private var pickedOn: File? = null
 
     /** The subtitle tracks the video had before the first file was added; null until then. */
     private var tracksBeforeFiles: Set<Int>? = null
@@ -674,6 +685,10 @@ class PlayerController(
         session++
         resetSession()
         carried = carry
+        if (carry != null) {
+            pickedSubtitles += carry.pickedSubtitles
+            pickedOn = carry.pickedOn
+        }
         val subtitleDelayMs = carry?.subtitleDelayMs ?: 0L
         _state.update { old -> freshState(old, title = request.title.orEmpty()).copy(subtitleDelayMs = subtitleDelayMs) }
         publishQueue()
@@ -1097,6 +1112,8 @@ class PlayerController(
         subtitleSetupDone = false
         pendingSubtitleRestore = null
         addedSubtitleFiles.clear()
+        pickedSubtitles.clear()
+        pickedOn = null
         tracksBeforeFiles = null
         subtitleResults = emptyMap()
         pendingDownloadTrack = null
@@ -1263,7 +1280,12 @@ class PlayerController(
             // Another video started while the file was copied: it isn't that video's subtitle.
             if (released || session != pickedFor) return@launch
             val added = file != null && addSubtitleFile(file, select = true)
-            if (added) pendingSubtitleRestore = null
+            if (added && file != null) {
+                pendingSubtitleRestore = null
+                pickedSubtitles.remove(file)
+                pickedSubtitles += file
+                pickedOn = file
+            }
             showLabel(if (added) "Subtitles added" else "Couldn't load that subtitle file")
             resumeAfterPicking()
         }
@@ -1492,6 +1514,7 @@ class PlayerController(
         mediaPlayer.setSpuTrack(id)
         pendingSubtitleRestore = null
         rememberedSubtitle = id
+        pickedOn = pickedSubtitles.firstOrNull { trackOfFile(it.absolutePath) == id }
         refreshTracks()
         val name = _state.value.subtitleTracks.firstOrNull { it.id == id }?.name
         showLabel(if (id == DISABLED_TRACK) "Subtitles off" else name ?: "Subtitles on")
@@ -1817,11 +1840,7 @@ class PlayerController(
             current.error != null -> _position.value
             else -> currentPositionMs()
         }?.takeIf { it > 0 }
-        val carry = CarriedChoices(
-            audioTrack = rememberedAudio ?: carried?.audioTrack,
-            subtitleTrack = rememberedSubtitle ?: carried?.subtitleTrack,
-            subtitleDelayMs = current.subtitleDelayMs,
-        )
+        val carry = carriedChoices()
         if (hasContent && mediaPlayer.hasMedia()) {
             // Stopped before the switch: setting a renderer on a running input would move it
             // there by itself, just before it is stopped and opened again.
@@ -2235,11 +2254,7 @@ class PlayerController(
         val position = if (playbackStarted) currentPositionMs().takeIf { it > 0 } else null
         PlayerDiagnostics.record("decoding: $reason with hardware decoding, reopening in software")
         CrashReporter.log("Player: $reason with hardware decoding, switched to software decoding")
-        val carry = CarriedChoices(
-            audioTrack = rememberedAudio,
-            subtitleTrack = rememberedSubtitle,
-            subtitleDelayMs = _state.value.subtitleDelayMs,
-        )
+        val carry = carriedChoices()
         openSession(request.copy(startPositionMs = position ?: request.startPositionMs), carry)
         showFeedback(GestureFeedback.Label("Switched to software decoding"), SOFTWARE_DECODING_LABEL_MS)
         return true
@@ -2496,7 +2511,10 @@ class PlayerController(
         // The setting asks for captions when the media volume is off as the video opens.
         val mutedCaptions = graph.settings.settings.value.captionsWhenMuted &&
             audioManager.getStreamVolume(AudioManager.STREAM_MUSIC) == 0
+        val picked = pickedOn
         when {
+            // Picked by hand before a reopen: on again, whatever else there is.
+            picked != null -> Unit
             remembered == DISABLED_TRACK -> mediaPlayer.setSpuTrack(DISABLED_TRACK)
             remembered != null && embedded.any { it.id == remembered } -> mediaPlayer.setSpuTrack(remembered)
             // Most likely an external file: its track appears once the slave below is loaded.
@@ -2528,6 +2546,10 @@ class PlayerController(
         for (file in external) {
             if (file.absolutePath !in addedSubtitleFiles) addSubtitleFile(file, select = file == selected)
         }
+        // After the video's own files, as they were added before: the tracks keep their numbers.
+        for (file in pickedSubtitles) {
+            if (file.absolutePath !in addedSubtitleFiles) addSubtitleFile(file, select = file == picked)
+        }
         addExternalAudioTracks()
         refreshTracks()
         if (!showSubtitlesOff || remembered != null) {
@@ -2555,11 +2577,13 @@ class PlayerController(
                 ?: return "That subtitle is loaded already: choose it in the subtitle tracks"
             mediaPlayer.setSpuTrack(track)
             pendingSubtitleRestore = null
+            pickedOn = null
             rememberedSubtitle = track
             refreshTracks()
             saveTrackChoice()
             return null
         }
+        pickedOn = null
         val before = realTracks(mediaPlayer.spuTracks).map { it.id }.toSet()
         if (!addSubtitleFile(file, select = true)) return "Couldn't load that subtitle file"
         pendingDownloadTrack = PendingTrack(path, before)
@@ -2988,16 +3012,21 @@ class PlayerController(
         }
     }
 
+    /** What the user chose in this session, for the same video opened again. */
+    private fun carriedChoices() = CarriedChoices(
+        audioTrack = rememberedAudio ?: carried?.audioTrack,
+        subtitleTrack = rememberedSubtitle ?: carried?.subtitleTrack,
+        subtitleDelayMs = _state.value.subtitleDelayMs,
+        pickedSubtitles = pickedSubtitles.toList(),
+        pickedOn = pickedOn,
+    )
+
     private fun reopenForSubtitleSize() {
         val request = lastRequest
         if (released || request == null || !hasContent || !mediaReady || ended || isCasting || !playbackStarted) return
         val current = _state.value
         if (current.error != null) return
-        val carry = CarriedChoices(
-            audioTrack = rememberedAudio ?: carried?.audioTrack,
-            subtitleTrack = rememberedSubtitle ?: carried?.subtitleTrack,
-            subtitleDelayMs = current.subtitleDelayMs,
-        )
+        val carry = carriedChoices()
         val position = currentPositionMs().takeIf { it > 0 } ?: request.startPositionMs
         PlayerDiagnostics.record("subtitles: size changed, reopening at the same position")
         pauseAfterReopen = !mediaPlayer.isPlaying
