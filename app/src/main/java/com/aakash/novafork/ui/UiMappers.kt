@@ -66,7 +66,6 @@ object UiMappers {
     /** A shared genre counts for less than a shared actor in More Like This. */
     private const val GENRE_WEIGHT = 2
     private const val CAST_WEIGHT = 3
-    private const val RECENTLY_ADDED_LIMIT = 30
     private const val HERO_LIMIT = 6
     private const val UP_NEXT_LIMIT = 15
     /** Newest movies and shows considered for the hero before the backdrop preference is applied. */
@@ -92,10 +91,6 @@ object UiMappers {
                 if (hasNewEpisode(index, video)) card.copy(newEpisode = true) else card
             },
             upNext = upNext(index, inProgress),
-            recentlyAdded = recentlyAdded(index),
-            movies = index.movies.sortedWith(TITLE_ORDER).map { it.card },
-            shows = index.shows.map { it.card },
-            videos = index.otherVideos.map { it.card },
             isEmpty = index.videos.isEmpty(),
         )
     }
@@ -145,29 +140,6 @@ object UiMappers {
         if (lastPlayed <= 0L) return false
         val next = nextEpisode(index, video) ?: return false
         return !next.video.watched && next.video.dateAdded > lastPlayed
-    }
-
-    /** Newest first; a show's new episodes collapse into one card for its newest episode. */
-    private fun recentlyAdded(index: LibraryIndex): List<VideoCardUi> {
-        val cards = ArrayList<VideoCardUi>()
-        val seenShows = HashSet<String>()
-        for (video in index.videos) {
-            if (cards.size == RECENTLY_ADDED_LIMIT) break
-            if (video.id in index.extraIds) continue
-            val showKey = video.showKey
-            if (showKey == null) {
-                cards += video.card
-                continue
-            }
-            if (!seenShows.add(showKey)) continue
-            val showPoster = index.showsByKey[showKey]?.card?.artwork?.posterUrl
-            cards += if (showPoster == null) {
-                video.card
-            } else {
-                video.card.copy(artwork = video.card.artwork.copy(posterUrl = showPoster))
-            }
-        }
-        return cards
     }
 
     /** In-progress items first, then the newest movies and shows; items with a backdrop win. */

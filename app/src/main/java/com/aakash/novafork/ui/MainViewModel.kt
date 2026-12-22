@@ -476,6 +476,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app), AppActions {
         viewModelScope.launch {
             // Keep the latest Home on disk for the next start (a few seconds after it settles).
             state.map { it.home }.distinctUntilChanged().collectLatest { home ->
+                // Not read yet: this is the page kept from last time.
+                if (latestIndex == null) return@collectLatest
                 // Left the app: nothing more to wait for, and it may not run much longer.
                 if (onScreen.value) delay(HOME_SNAPSHOT_DELAY_MS)
                 withContext(Dispatchers.IO) { HomeSnapshot.write(getApplication<Application>().filesDir, home) }

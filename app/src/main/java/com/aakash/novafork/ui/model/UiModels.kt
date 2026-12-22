@@ -160,11 +160,6 @@ data class HomeUi(
     val upNext: List<VideoCardUi> = emptyList(),
     /** Movies, shows and videos saved with the hero's "+", most recently added first. */
     val watchlist: List<LibraryItemUi> = emptyList(),
-    val recentlyAdded: List<VideoCardUi> = emptyList(),
-    val movies: List<VideoCardUi> = emptyList(),
-    val shows: List<ShowCardUi> = emptyList(),
-    /** Home videos, unmatched files and streams. */
-    val videos: List<VideoCardUi> = emptyList(),
     /** True when the library has no videos at all (show onboarding). */
     val isEmpty: Boolean = true,
     /** How many each Library link leads to, shown beside it. */

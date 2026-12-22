@@ -6,6 +6,7 @@ import android.content.Context
 import android.os.Bundle
 import coil.ImageLoader
 import coil.ImageLoaderFactory
+import com.aakash.novafork.ui.HomeSnapshot
 import com.aakash.novafork.ui.MainActivity
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -20,6 +21,7 @@ class NovaApp : Application(), ImageLoaderFactory {
         // First, so a crash anywhere below still leaves a report for the next start.
         CrashReporter.install(this)
         super.onCreate()
+        HomeSnapshot.readAhead(filesDir)
         com.aakash.novafork.player.MediaSource.loadPerVideoDecoding(this)
         graph = AppGraph(this)
         registerActivityLifecycleCallbacks(MainScreenLaunches())
