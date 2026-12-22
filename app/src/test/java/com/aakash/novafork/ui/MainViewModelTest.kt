@@ -211,9 +211,11 @@ class MainViewModelTest {
         val saved: Bundle = handle.savedStateProvider().saveState()
 
         val again = MainViewModel(app, SavedStateHandle.createHandle(saved, null))
-        assertEquals("in the first frame", Route.ShowDetails(SEVERANCE_KEY), again.state.value.route)
-        assertEquals(Route.Library, again.state.value.previousRoute)
-        assertFalse("and not before it can be drawn", again.state.value.libraryLoaded)
+        val first = again.state.value
+        assertEquals("in the first frame", Route.ShowDetails(SEVERANCE_KEY), first.route)
+        assertEquals(Route.Library, first.previousRoute)
+        // The library is read on another thread and may be there already: the show has to be too then.
+        assertTrue("never loaded without the show", !first.libraryLoaded || first.showDetails?.key == SEVERANCE_KEY)
         waitUntil("the show again") { again.state.value.showDetails?.key == SEVERANCE_KEY }
         again.back()
         waitUntil("the library") { again.state.value.route == Route.Library }
