@@ -456,7 +456,11 @@ object UiMappers {
      */
     private fun timeline(index: LibraryIndex, now: Long, zone: ZoneId): List<TimelineMonth> {
         val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
-        return index.videos
+        return index.timeline(today, zone) { timelineOf(index, today, zone) }
+    }
+
+    private fun timelineOf(index: LibraryIndex, today: LocalDate, zone: ZoneId): List<TimelineMonth> =
+        index.videos
             .filter { it.id !in index.extraIds }
             .sortedWith(compareByDescending<IndexedVideo> { it.video.dateAdded }.thenBy(NaturalOrder) { it.sortKey })
             .map { video ->
@@ -469,6 +473,15 @@ object UiMappers {
             }
             .groupBy({ it.first }, { it.second })
             .map { (month, cards) -> TimelineMonth(monthTitle(month, today), cards) }
+
+    /** The titles saved under [keys] ("v:12", "s:tv:1396"), in that order; those the library no longer shows are left out. */
+    fun saved(index: LibraryIndex, keys: List<String>): List<LibraryItemUi> {
+        if (keys.isEmpty()) return emptyList()
+        val wanted = keys.toHashSet()
+        val found = HashMap<String, LibraryItemUi>()
+        for (video in index.movies + index.otherVideos) LibraryItemUi.Video(video.card).let { if (it.key in wanted) found[it.key] = it }
+        for (show in index.shows) LibraryItemUi.Show(show.card).let { if (it.key in wanted) found[it.key] = it }
+        return keys.mapNotNull { found[it] }
     }
 
     /** "October" this year, "October 2024" before. */

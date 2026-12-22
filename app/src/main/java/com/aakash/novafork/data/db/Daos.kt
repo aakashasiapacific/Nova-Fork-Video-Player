@@ -10,6 +10,10 @@ import androidx.room.Upsert
 import com.aakash.novafork.data.KindCount
 import com.aakash.novafork.data.PlaylistWithCount
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.runningFold
 
 /** SQLite allows 999 bound arguments per statement on older Android versions; stay well below. */
 const val SQL_CHUNK = 900
@@ -63,12 +67,46 @@ interface SourceDao {
 
 @Dao
 interface VideoDao {
-    @Transaction
+    /**
+     * What the library shows, newest first, again after every change. The details are kept from one
+     * time to the next while only videos change (a watched mark, a position), and joined here: with
+     * thousands of videos Room's own join reads every row twice.
+     */
+    fun observePresent(): Flow<List<VideoWithMeta>> = flow {
+        var details: Map<String, MetadataEntity> = emptyMap()
+        var detailsOf = 0
+        combine(videoChanges(), metadataChanges().runningFold(0) { count, _ -> count + 1 }.drop(1)) { _, count -> count }
+            .collect { count ->
+                // A video matched a moment ago may be here before the word that its details are.
+                val known = if (count == detailsOf) present().takeIf { all -> all.all { it.metadataKey == null || it.metadataKey in details } } else null
+                val videos = known ?: presentAndMetadata().let { (all, metadata) ->
+                    details = metadata.associateBy { it.key }
+                    detailsOf = count
+                    all
+                }
+                emit(videos.map { VideoWithMeta(it, it.metadataKey?.let(details::get)) })
+            }
+    }
+
+    /** Emits at once and after every change of the videos or sources; the number says nothing. */
+    @Query("SELECT EXISTS(SELECT 1 FROM videos) + EXISTS(SELECT 1 FROM sources)")
+    fun videoChanges(): Flow<Int>
+
+    /** The same for the details. */
+    @Query("SELECT EXISTS(SELECT 1 FROM metadata)")
+    fun metadataChanges(): Flow<Int>
+
     @Query(
         "SELECT * FROM videos WHERE present = 1 AND sourceId IN (SELECT id FROM sources WHERE enabled = 1) " +
             "ORDER BY dateAdded DESC, id DESC",
     )
-    fun observePresent(): Flow<List<VideoWithMeta>>
+    suspend fun present(): List<VideoEntity>
+
+    @Query("SELECT * FROM metadata")
+    suspend fun allMetadata(): List<MetadataEntity>
+
+    @Transaction
+    suspend fun presentAndMetadata(): Pair<List<VideoEntity>, List<MetadataEntity>> = present() to allMetadata()
 
     @Transaction
     @Query("SELECT * FROM videos WHERE id = :id")
