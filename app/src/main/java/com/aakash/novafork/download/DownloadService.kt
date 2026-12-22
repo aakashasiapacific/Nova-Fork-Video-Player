@@ -318,7 +318,7 @@ class DownloadService : Service() {
             if (kept.renew()) return kept
             VideoDownloads.change(videoId) { it.copy(target = null, copied = 0L, total = 0L, validator = null) }
         }
-        val made = MediaStorePartial.create(contentResolver, fileName(video), FOLDER)
+        val made = MediaStorePartial.create(contentResolver, SeasonDownloads.savedName(video.fileName), FOLDER)
         VideoDownloads.change(videoId) { it.copy(target = made.uri.toString()) }
         VideoDownloads.save(this)
         return made
@@ -337,11 +337,6 @@ class DownloadService : Service() {
         // "Wi-Fi Only" can be turned on while it runs over mobile data.
         NovaApp.graph(this).wifiOnly.check()
         post()
-    }
-
-    private fun fileName(video: VideoEntity): String {
-        val clean = video.fileName.replace(Regex("[\\\\/:*?\"<>|]"), " ").trim().ifEmpty { "Video" }
-        return if (clean.substringAfterLast('.', "").isEmpty()) "$clean.mkv" else clean
     }
 
     private fun goForeground(notification: Notification) {

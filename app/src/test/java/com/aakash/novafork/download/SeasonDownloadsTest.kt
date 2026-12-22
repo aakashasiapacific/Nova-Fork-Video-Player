@@ -41,4 +41,21 @@ class SeasonDownloadsTest {
         val videos = listOf(video(1, 1, 7, name = "01.mkv", size = 5), video(2, 2, 1, name = "01.mkv", size = 9))
         assertEquals(listOf(2L), SeasonDownloads.plan(videos, sources, listOf(2)).missing)
     }
+
+    /** Two shows with an "01.mkv": Android names the second download "01 (1).mkv". */
+    @Test
+    fun aDownloadThatAndroidRenamedIsNotFetchedAgain() {
+        val videos = listOf(video(1, 1, null, name = "01 (1).mkv", size = 9), video(2, 2, 1, name = "01.mkv", size = 9))
+        assertEquals(emptyList<Long>(), SeasonDownloads.plan(videos, sources, listOf(2)).missing)
+        // Only the size tells it from another one then.
+        val unsure = listOf(video(1, 1, null, name = "01 (1).mkv", size = 9), video(2, 2, 1, name = "01.mkv", size = null))
+        assertEquals(listOf(2L), SeasonDownloads.plan(unsure, sources, listOf(2)).missing)
+    }
+
+    /** One without an extension is saved as .mkv. */
+    @Test
+    fun aDownloadThatGotItsExtensionIsNotFetchedAgain() {
+        val videos = listOf(video(1, 1, null, name = "Pilot.mkv"), video(2, 2, 1, name = "Pilot"))
+        assertEquals(emptyList<Long>(), SeasonDownloads.plan(videos, sources, listOf(2)).missing)
+    }
 }
