@@ -33,6 +33,7 @@ import com.aakash.novafork.data.db.VideoEntity
 import com.aakash.novafork.data.db.VideoKind
 import com.aakash.novafork.data.db.VideoWithMeta
 import com.aakash.novafork.sources.DownloadedSubtitles
+import com.aakash.novafork.sources.RemoteFiles
 import com.aakash.novafork.sources.SubtitleFinder
 import com.aakash.novafork.ui.model.Artwork
 import com.aakash.novafork.ui.model.BookmarkUi
@@ -491,6 +492,16 @@ class PlayerController(
         }
     }
 
+    /** The next network video's start, loaded while this one ends. */
+    private val earlyStart = EarlyStart(scope) { videoId ->
+        val video = graph.library.video(videoId)?.video ?: return@EarlyStart null
+        val source = graph.library.sourceForVideo(videoId) ?: return@EarlyStart null
+        if (!RemoteFiles.canRead(source.type)) return@EarlyStart null
+        withContext(Dispatchers.IO) {
+            PrefetchedVideo.load({ from, validator -> graph.remoteFiles.open(source, video.uri, from, validator) })
+        }?.let { video.uri to it }
+    }
+
     /** Goes on with a network video when the Wi-Fi is back. */
     private val recovery = NetworkRecovery(
         scope,
@@ -644,6 +655,7 @@ class PlayerController(
         if (released) return
         val hadContent = hasContent
         saveProgress()
+        earlyStart.clear()
         openJob?.cancel()
         subtitleJob?.cancel()
         subtitleSearchJob?.cancel()
@@ -1059,10 +1071,11 @@ class PlayerController(
     private suspend fun openMedia(uri: String, kind: UriKind, settings: Settings, decoding: HwDecoding): OpenedMedia? {
         val credentials = if (kind == UriKind.SMB) smbCredentialsFor(uri) else null
         val forRenderer = isCasting
+        val early = if (forRenderer) null.also { earlyStart.clear() } else earlyStart.take(uri)
         val result = AtomicReference<OpenedMedia?>(null)
         try {
             withContext(Dispatchers.IO) {
-                result.set(MediaSource.open(appContext, libVLC, uri, settings, decoding, credentials, forRenderer))
+                result.set(MediaSource.open(appContext, libVLC, early ?: uri, settings, decoding, credentials, forRenderer))
             }
         } catch (e: CancellationException) {
             result.getAndSet(null)?.discard()
@@ -1433,6 +1446,7 @@ class PlayerController(
         _playRequested.value = false
         audio.release()
         castDiscovery.release()
+        earlyStart.clear()
         mediaPlayer.setEventListener(null)
         mediaPlayer.stop()
         attachedLayout?.let { mediaPlayer.detachViews() }
@@ -2315,6 +2329,13 @@ class PlayerController(
 
     private fun onError() {
         pictureWatchJob?.cancel()
+        val request = lastRequest
+        if (earlyStart.playing != null && !playbackStarted && request != null) {
+            // Through this phone's own server it didn't start: the plain way then.
+            PlayerDiagnostics.record("open: not through the loaded start, opening the usual way")
+            openSession(request, carriedChoices())
+            return
+        }
         val fallBack = errorMayBeHardwareDecoding()
         reportPlaybackError(fallingBack = fallBack)
         if (fallBack && fallBackToSoftwareDecoding("playback error")) return
@@ -2439,6 +2460,12 @@ class PlayerController(
         if (now - lastPositionUpdate < POSITION_UPDATE_INTERVAL_MS) return
         lastPositionUpdate = now
         _position.value = timeMs
+        val current = _state.value
+        if (!isCasting && current.repeatMode != RepeatMode.ONE && current.durationMs > 0) {
+            earlyStart.onTime(current.durationMs - timeMs) {
+                if (usesQueue) queue.nextPosition(wrapsQueue)?.let(queue.playOrder::getOrNull) else nextEntry?.video?.id
+            }
+        }
     }
 
     private fun onVideoOutput() {
