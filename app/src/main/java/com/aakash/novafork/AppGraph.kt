@@ -73,7 +73,7 @@ class AppGraph(val app: Application) {
     }
 
     /** Age ratings and next episode dates from TMDB, cached for the details pages. */
-    val titleExtras: TitleExtras by lazy { TitleExtras(app, tmdb, appScope) }
+    val titleExtras: TitleExtras by lazy { TitleExtras(app, tmdb, appScope, ratingsCountry = { settings.settings.value.ratingsCountry }) }
 
     /** Audio channels each video turned out to have when played (the "5.1" badge). */
     val streamTraits: StreamTraitsStore by lazy { StreamTraitsStore(app) }

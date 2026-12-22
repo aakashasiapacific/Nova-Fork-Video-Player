@@ -52,6 +52,7 @@ class PrefsSettingsStore(context: Context) : SettingsStore {
             // A language the user never picked is not stored, so it keeps following the device.
             putBoolean(KEY_TMDB_LANGUAGE_CHOSEN, languageChosen)
             if (languageChosen) putString(KEY_TMDB_LANGUAGE, s.tmdbLanguage) else remove(KEY_TMDB_LANGUAGE)
+            putString(KEY_RATINGS_COUNTRY, s.ratingsCountry)
             putString(KEY_TMDB_HOST, s.tmdbHost.name)
             putBoolean(KEY_SECURE_DNS, s.secureDns)
             putBoolean(KEY_PREFER_LOCAL_ARTWORK, s.preferLocalArtwork)
@@ -125,6 +126,7 @@ class PrefsSettingsStore(context: Context) : SettingsStore {
         const val KEY_TMDB_API_KEY = "tmdb_api_key"
         const val KEY_TMDB_LANGUAGE = "tmdb_language"
         const val KEY_TMDB_LANGUAGE_CHOSEN = "tmdb_language_chosen"
+        const val KEY_RATINGS_COUNTRY = "ratings_country"
         const val KEY_TMDB_HOST = "tmdb_host"
         const val KEY_SECURE_DNS = "secure_dns"
         const val KEY_PREFER_LOCAL_ARTWORK = "prefer_local_artwork"
@@ -203,6 +205,7 @@ class PrefsSettingsStore(context: Context) : SettingsStore {
             KEY_TMDB_API_KEY to SettingType.STRING,
             KEY_TMDB_LANGUAGE to SettingType.STRING,
             KEY_TMDB_LANGUAGE_CHOSEN to SettingType.BOOLEAN,
+            KEY_RATINGS_COUNTRY to SettingType.STRING,
             KEY_TMDB_HOST to SettingType.STRING,
             KEY_SECURE_DNS to SettingType.BOOLEAN,
             KEY_PREFER_LOCAL_ARTWORK to SettingType.BOOLEAN,
@@ -292,6 +295,7 @@ class PrefsSettingsStore(context: Context) : SettingsStore {
             return Settings(
                 tmdbApiKey = prefs.string(KEY_TMDB_API_KEY) ?: defaults.tmdbApiKey,
                 tmdbLanguage = storedLanguage?.takeIf { languageChosen } ?: deviceLanguage,
+                ratingsCountry = prefs.string(KEY_RATINGS_COUNTRY) ?: defaults.ratingsCountry,
                 tmdbHost = enumOrDefault(prefs.string(KEY_TMDB_HOST), defaults.tmdbHost),
                 secureDns = prefs.boolean(KEY_SECURE_DNS, defaults.secureDns),
                 preferLocalArtwork = prefs.boolean(KEY_PREFER_LOCAL_ARTWORK, defaults.preferLocalArtwork),

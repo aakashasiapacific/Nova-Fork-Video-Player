@@ -67,6 +67,8 @@ data class Settings(
     val tmdbApiKey: String = "",
     /** TMDB language, e.g. "en-US", "hi-IN". */
     val tmdbLanguage: String = "en-US",
+    /** Whose age ratings the title pages show ("IN"); empty = the device's country. */
+    val ratingsCountry: String = "",
     val tmdbHost: TmdbHost = TmdbHost.DEFAULT,
     /** Resolve names over DNS-over-HTTPS (Cloudflare, Google fallback) for TMDB and artwork. */
     val secureDns: Boolean = true,
