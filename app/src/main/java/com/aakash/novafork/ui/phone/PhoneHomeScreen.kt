@@ -1,5 +1,6 @@
 package com.aakash.novafork.ui.phone
 
+import androidx.compose.runtime.SideEffect
 import com.aakash.novafork.ui.common.HomeRow
 import com.aakash.novafork.ui.common.LocalHomeRows
 import com.aakash.novafork.ui.common.HomeSkeleton
@@ -503,6 +504,16 @@ private fun UpNextRow(cards: List<VideoCardUi>, actions: AppActions) {
 private fun LandscapeRow(cards: List<VideoCardUi>, actions: AppActions) {
     val dims = LocalNovaDimens.current
     val rowState = rememberLazyListState()
+    // Keyed rows hold on to the card they show: when a video just played moves to the front, a row
+    // resting at its start stays at the start, so the newest card is the one seen.
+    val first = cards.firstOrNull()?.id ?: -1L
+    val shownFirst = remember { longArrayOf(first) }
+    SideEffect {
+        if (shownFirst[0] != first) {
+            shownFirst[0] = first
+            if (rowState.firstVisibleItemIndex == 0 && rowState.firstVisibleItemScrollOffset == 0) rowState.requestScrollToItem(0)
+        }
+    }
     val entrance = rememberRowEntrance()
     LazyRow(
         state = rowState,
@@ -512,7 +523,7 @@ private fun LandscapeRow(cards: List<VideoCardUi>, actions: AppActions) {
         contentPadding = PaddingValues(horizontal = dims.gutter),
         horizontalArrangement = Arrangement.spacedBy(dims.rowSpacing),
     ) {
-        itemsIndexed(cards) { index, card ->
+        itemsIndexed(cards, key = { _, card -> card.id }) { index, card ->
             Box(Modifier.rowEntrance(entrance, index)) {
                 CompositionLocalProvider(LocalCardParallax provides remember(rowState, index) { rowState.parallaxAt(index) }) {
                     ContinueWatchingCard(card, actions)
