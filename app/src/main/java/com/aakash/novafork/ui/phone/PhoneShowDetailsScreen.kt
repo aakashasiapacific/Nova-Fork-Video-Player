@@ -95,10 +95,7 @@ fun PhoneShowDetailsScreen(
     val rows = remember(episodes, EpisodeView.hideWatched, EpisodeView.newestFirst) {
         EpisodeView.arrange(episodeRowsWithGaps(episodes)) { (it as? EpisodeListRow.Row)?.episode?.watched }
     }
-    val viewContext = androidx.compose.ui.platform.LocalContext.current
     val episodeCount = remember(seasons) { seasons.sumOf { it.episodes.size } }
-    // Identify works on a file; any episode of the show leads to the right show search.
-    val identifyVideoId = nextUp?.videoId ?: seasons.firstNotNullOfOrNull { it.episodes.firstOrNull()?.videoId }
 
     var renamingTitle by remember { mutableStateOf(false) }
     if (renamingTitle) {
@@ -241,31 +238,7 @@ fun PhoneShowDetailsScreen(
                                 }
                                 if (season != null && season.episodes.isNotEmpty()) {
                                     NovaMenuDivider()
-                                    NovaMenuItem(
-                                        text = { Text("Hide Watched Episodes") },
-                                        checked = EpisodeView.hideWatched,
-                                        onClick = {
-                                            seasonMenu = false
-                                            EpisodeView.setHideWatched(viewContext, !EpisodeView.hideWatched)
-                                        },
-                                    )
-                                    NovaMenuItem(
-                                        text = { Text("Newest First") },
-                                        checked = EpisodeView.newestFirst,
-                                        onClick = {
-                                            seasonMenu = false
-                                            EpisodeView.setNewestFirst(viewContext, !EpisodeView.newestFirst)
-                                        },
-                                    )
-                                    NovaMenuDivider()
-                                    val allWatched = season.episodes.all { it.watched }
-                                    NovaMenuItem(
-                                        text = { Text(if (allWatched) "Mark Season Unwatched" else "Mark Season Watched") },
-                                        onClick = {
-                                            seasonMenu = false
-                                            season.episodes.forEach { actions.setWatched(it.videoId, !allWatched) }
-                                        },
-                                    )
+                                    SeasonOptionItems(season, actions, close = { seasonMenu = false })
                                 }
                             }
                         }
@@ -347,57 +320,96 @@ fun PhoneShowDetailsScreen(
             modifier = Modifier.align(Alignment.TopStart),
             title = details.title,
             collapsed = titleCollapse,
-            menu = { close ->
-                    val context = LocalContext.current
-                    NovaMenuItem(
-                        text = { Text("Add to Home Screen") },
-                        leadingIcon = { NovaIcon(R.drawable.ic_add, contentDescription = null) },
-                        onClick = {
-                            close()
-                            AppShortcuts.pinShow(context, details.key, details.title)
-                        },
-                    )
-                    val allEpisodes = seasons.flatMap { it.episodes }
-                    val showWatched = allEpisodes.isNotEmpty() && allEpisodes.all { it.watched }
-                    NovaMenuItem(
-                        text = { Text(if (showWatched) "Mark Show Unwatched" else "Mark Show Watched") },
-                        leadingIcon = {
-                            NovaIcon(
-                                if (showWatched) R.drawable.ic_visibility_off else R.drawable.ic_check_circle,
-                                contentDescription = null,
-                            )
-                        },
-                        onClick = {
-                            close()
-                            allEpisodes.forEach { actions.setWatched(it.videoId, !showWatched) }
-                        },
-                    )
-                    RenameInLibraryMenuItems(
-                        titleKey = details.titleKey,
-                        customised = details.titleCustomised,
-                        close = close,
-                        onRename = { renamingTitle = true },
-                        onReset = { actions.setTitleOverride(details.titleKey, null) },
-                    )
-                    if (identifyVideoId != null) NovaMenuItem(
-                        text = { Text("Identify Show…") },
-                        leadingIcon = { NovaIcon(R.drawable.ic_search, contentDescription = null) },
-                        onClick = {
-                            close()
-                            actions.identify(identifyVideoId)
-                        },
-                    )
-                    if (identifyVideoId != null) NovaMenuItem(
-                        text = { Text("Change Artwork…") },
-                        leadingIcon = { NovaIcon(R.drawable.ic_image, contentDescription = null) },
-                        onClick = {
-                            close()
-                            actions.changeArtwork(identifyVideoId)
-                        },
-                    )
+            menu = { close -> ShowMenuItems(details, actions, close, onRename = { renamingTitle = true }) },
+        )
+    }
+}
+
+/** A show page's "…" menu, the same on phone and tablet; [onRename] opens the name field. */
+@Composable
+internal fun ShowMenuItems(details: ShowDetailsUi, actions: AppActions, close: () -> Unit, onRename: () -> Unit) {
+    val context = LocalContext.current
+    val allEpisodes = details.seasons.flatMap { it.episodes }
+    // Identify works on a file; any episode of the show leads to the right show search.
+    val identifyVideoId = details.nextUp?.videoId ?: allEpisodes.firstOrNull()?.videoId
+    NovaMenuItem(
+        text = { Text("Add to Home Screen") },
+        leadingIcon = { NovaIcon(R.drawable.ic_add, contentDescription = null) },
+        onClick = {
+            close()
+            AppShortcuts.pinShow(context, details.key, details.title)
+        },
+    )
+    val showWatched = allEpisodes.isNotEmpty() && allEpisodes.all { it.watched }
+    NovaMenuItem(
+        text = { Text(if (showWatched) "Mark Show Unwatched" else "Mark Show Watched") },
+        leadingIcon = {
+            NovaIcon(
+                if (showWatched) R.drawable.ic_visibility_off else R.drawable.ic_check_circle,
+                contentDescription = null,
+            )
+        },
+        onClick = {
+            close()
+            allEpisodes.forEach { actions.setWatched(it.videoId, !showWatched) }
+        },
+    )
+    RenameInLibraryMenuItems(
+        titleKey = details.titleKey,
+        customised = details.titleCustomised,
+        close = close,
+        onRename = onRename,
+        onReset = { actions.setTitleOverride(details.titleKey, null) },
+    )
+    if (identifyVideoId != null) {
+        NovaMenuItem(
+            text = { Text("Identify Show…") },
+            leadingIcon = { NovaIcon(R.drawable.ic_search, contentDescription = null) },
+            onClick = {
+                close()
+                actions.identify(identifyVideoId)
+            },
+        )
+        NovaMenuItem(
+            text = { Text("Change Artwork…") },
+            leadingIcon = { NovaIcon(R.drawable.ic_image, contentDescription = null) },
+            onClick = {
+                close()
+                actions.changeArtwork(identifyVideoId)
             },
         )
     }
+}
+
+/** How a season's episodes are listed, and marking all of them: the foot of the season menu, on phone and tablet. */
+@Composable
+internal fun SeasonOptionItems(season: SeasonUi, actions: AppActions, close: () -> Unit) {
+    val context = LocalContext.current
+    NovaMenuItem(
+        text = { Text("Hide Watched Episodes") },
+        checked = EpisodeView.hideWatched,
+        onClick = {
+            close()
+            EpisodeView.setHideWatched(context, !EpisodeView.hideWatched)
+        },
+    )
+    NovaMenuItem(
+        text = { Text("Newest First") },
+        checked = EpisodeView.newestFirst,
+        onClick = {
+            close()
+            EpisodeView.setNewestFirst(context, !EpisodeView.newestFirst)
+        },
+    )
+    NovaMenuDivider()
+    val allWatched = season.episodes.all { it.watched }
+    NovaMenuItem(
+        text = { Text(if (allWatched) "Mark Season Unwatched" else "Mark Season Watched") },
+        onClick = {
+            close()
+            season.episodes.forEach { actions.setWatched(it.videoId, !allWatched) }
+        },
+    )
 }
 
 /**

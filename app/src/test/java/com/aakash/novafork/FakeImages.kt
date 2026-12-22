@@ -29,6 +29,11 @@ import coil.intercept.Interceptor
 import coil.request.ImageResult
 import coil.request.SuccessResult
 import coil.test.FakeImageLoaderEngine
+import com.aakash.novafork.ui.common.LocalDetailsHeaderStyle
+import com.aakash.novafork.ui.common.LocalLibraryLayout
+import com.aakash.novafork.ui.common.LocalPosterColumns
+import com.aakash.novafork.ui.common.LocalSourceDots
+import com.aakash.novafork.ui.common.LocalSpoilerSafe
 import com.aakash.novafork.ui.adaptive.DeviceLayout
 import com.aakash.novafork.ui.adaptive.LocalDeviceLayout
 import com.aakash.novafork.ui.adaptive.LocalNovaDimens
@@ -220,6 +225,11 @@ fun AppUnderTest(state: AppUiState, onLayout: (DeviceLayout) -> Unit) {
         CompositionLocalProvider(
             LocalDeviceLayout provides layout,
             LocalNovaDimens provides dimensFor(layout),
+            LocalLibraryLayout provides settings.libraryLayout,
+            LocalPosterColumns provides settings.posterColumns,
+            LocalDetailsHeaderStyle provides settings.detailsHeaderStyle,
+            LocalSpoilerSafe provides settings.spoilerSafe,
+            LocalSourceDots provides settings.sourceDots,
         ) {
             Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                 if (layout.isTablet) {

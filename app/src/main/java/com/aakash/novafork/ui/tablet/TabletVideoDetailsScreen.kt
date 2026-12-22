@@ -25,6 +25,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -54,10 +55,17 @@ import com.aakash.novafork.ui.common.RenameInLibraryMenuItems
 import com.aakash.novafork.ui.common.RenameTitleDialog
 import com.aakash.novafork.ui.common.TrailerPill
 import com.aakash.novafork.ui.common.RenameFileMenuItem
+import com.aakash.novafork.ui.common.RollingText
 import com.aakash.novafork.ui.common.metaLine
+import com.aakash.novafork.ui.common.rememberEndsAt
 import com.aakash.novafork.ui.model.AppActions
 import com.aakash.novafork.ui.model.MediaKind
 import com.aakash.novafork.ui.model.VideoDetailsUi
+import com.aakash.novafork.ui.phone.CollectionRow
+import com.aakash.novafork.ui.phone.Credits
+import com.aakash.novafork.ui.phone.DownloadMenuItem
+import com.aakash.novafork.ui.phone.DownloadStatus
+import com.aakash.novafork.ui.phone.SharePosterCardItem
 
 /** Compact (portrait) poster width; landscape uses [com.aakash.novafork.ui.adaptive.NovaDimens.detailPosterWidth]. */
 internal val CompactDetailPosterWidth = 200.dp
@@ -85,7 +93,8 @@ internal fun TabletVideoDetailsScreen(
                 .statusBarsPadding()
                 .padding(
                     start = dims.gutter,
-                    end = dims.gutter,
+                    // Clear of the tab bar on the right: the page's picture runs under it, its rows do not.
+                    end = TabletSideBarSpace,
                     top = 12.dp,
                     bottom = navigationBarBottom() + dims.sectionSpacing,
                 ),
@@ -174,7 +183,6 @@ private fun VideoHeadline(details: VideoDetailsUi) {
 private fun VideoBody(details: VideoDetailsUi, actions: AppActions) {
     val dims = LocalNovaDimens.current
     val isStream = details.kind == MediaKind.STREAM
-    val started = (details.progress ?: 0f) > 0f
     var renaming by remember { mutableStateOf(false) }
     var renamingTitle by remember { mutableStateOf(false) }
     if (renamingTitle) {
@@ -197,7 +205,7 @@ private fun VideoBody(details: VideoDetailsUi, actions: AppActions) {
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             TabletPlayButton(label = details.playLabel, onClick = { actions.play(details.id) }, progress = details.progress)
-            details.trailerUrl?.let { TrailerPill(it, onOpen = actions::openWebPage) }
+            details.trailerUrl?.let { TrailerPill(it, onOpen = actions::openWebPage, modifier = Modifier.align(Alignment.CenterVertically)) }
             // The rest waits in one round "…", as on the Apple TV app's iPad pages.
             var menuOpen by remember { mutableStateOf(false) }
             Box {
@@ -244,6 +252,8 @@ private fun VideoBody(details: VideoDetailsUi, actions: AppActions) {
                             actions.addToPlaylist(listOf(details.id), details.title)
                         },
                     )
+                    if (!isStream) SharePosterCardItem(details, actions, close = { menuOpen = false })
+                    DownloadMenuItem(details, close = { menuOpen = false })
                     RenameInLibraryMenuItems(
                         titleKey = details.titleKey,
                         customised = details.titleCustomised,
@@ -255,7 +265,8 @@ private fun VideoBody(details: VideoDetailsUi, actions: AppActions) {
                 }
             }
         }
-        if (details.downloaded) GreyCaption("Downloaded")
+        VideoCaptions(details)
+        DownloadStatus(details, Modifier.widthIn(max = DownloadBarWidth))
         val showKey = details.showKey
         if (details.kind == MediaKind.EPISODE && showKey != null && !details.showTitle.isNullOrBlank()) {
             IosTextButton(onClick = { actions.openShow(showKey) }) {
@@ -272,6 +283,11 @@ private fun VideoBody(details: VideoDetailsUi, actions: AppActions) {
             )
         }
         if (!details.overview.isNullOrBlank()) Text(details.overview, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.widthIn(max = ReadableWidth))
+        Credits(
+            lines = listOf("Starring" to details.starring, "Director" to details.directedBy),
+            modifier = Modifier.widthIn(max = ReadableWidth),
+            onName = actions::openPerson,
+        )
         val next = details.nextEpisode
         if (next != null) {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -285,6 +301,12 @@ private fun VideoBody(details: VideoDetailsUi, actions: AppActions) {
             }
         }
         CastRow(details.cast, onPerson = actions::openPerson, gutter = 0.dp)
+        if (details.collection.isNotEmpty()) {
+            // The phone's row, in a column that already has its margins and spacing.
+            CompositionLocalProvider(LocalNovaDimens provides dims.copy(gutter = 0.dp, sectionSpacing = 0.dp)) {
+                CollectionRow(details, actions)
+            }
+        }
         if (details.extras.isNotEmpty()) {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("Extras", style = MaterialTheme.typography.titleLarge)
@@ -300,6 +322,22 @@ private fun VideoBody(details: VideoDetailsUi, actions: AppActions) {
                 }
             }
         }
+    }
+}
+
+/** The phone's quiet lines under Play: when it would end, the tracks it has, how often it was played, "Downloaded". */
+@Composable
+private fun VideoCaptions(details: VideoDetailsUi) {
+    val played = if ((details.progress ?: 0f) > 0f) details.positionMs else 0L
+    val endsAt = rememberEndsAt(details.durationMs?.takeIf { it > 0L }?.let { it - played })
+    val lines = listOfNotNull(details.languageLine, details.historyLine, if (details.downloaded) "Downloaded" else null)
+    if (endsAt == null && lines.isEmpty()) return
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        if (endsAt != null) {
+            // Its digits roll as the clock moves the end time on.
+            RollingText(endsAt, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        lines.forEach { GreyCaption(it) }
     }
 }
 
@@ -354,3 +392,6 @@ private fun VideoFileCard(details: VideoDetailsUi, modifier: Modifier = Modifier
 
 /** Overview text stays at a readable line length (about 70 characters) on a wide screen. */
 private val ReadableWidth = 640.dp
+
+/** How wide a download's progress line runs. */
+private val DownloadBarWidth = 360.dp

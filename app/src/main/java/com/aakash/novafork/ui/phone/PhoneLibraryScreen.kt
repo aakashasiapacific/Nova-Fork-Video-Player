@@ -192,35 +192,40 @@ private fun SortMenu(
                     checked = option == sort,
                 )
             }
-            if (sources.size > 1) {
-                NovaMenuDivider()
-                MenuHeading("Source")
-                NovaMenuItem(
-                    text = { Text("All Sources") },
-                    onClick = {
-                        expanded = false
-                        onSource(null)
-                    },
-                    checked = source == null,
-                )
-                sources.forEach { (id, name) ->
-                    NovaMenuItem(
-                        text = { Text(name, maxLines = 1) },
-                        onClick = {
-                            expanded = false
-                            onSource(id)
-                        },
-                        checked = source == id,
-                    )
-                }
-            }
+            SourceMenuItems(sources, source, close = { expanded = false }, onSource = onSource)
         }
+    }
+}
+
+/** The sort menu's "Source" section, on phone and tablet: one source at a time, when there are two or more. */
+@Composable
+internal fun SourceMenuItems(sources: List<Pair<Long, String>>, source: Long?, close: () -> Unit, onSource: (Long?) -> Unit) {
+    if (sources.size < 2) return
+    NovaMenuDivider()
+    MenuHeading("Source")
+    NovaMenuItem(
+        text = { Text("All Sources") },
+        onClick = {
+            close()
+            onSource(null)
+        },
+        checked = source == null,
+    )
+    sources.forEach { (id, name) ->
+        NovaMenuItem(
+            text = { Text(name, maxLines = 1) },
+            onClick = {
+                close()
+                onSource(id)
+            },
+            checked = source == id,
+        )
     }
 }
 
 /** A section's small grey heading inside a menu, set as the menu's own title is. */
 @Composable
-private fun MenuHeading(text: String) {
+internal fun MenuHeading(text: String) {
     Text(
         text,
         style = MaterialTheme.typography.bodySmall,
@@ -260,7 +265,7 @@ private fun emptyContentFor(filter: LibraryFilter): EmptyContent = when (filter)
  * its show), or add them to a playlist; each ends the selection. Floats over the grid's foot.
  */
 @Composable
-private fun SelectionBar(picked: VideoSelection, actions: AppActions, onDone: () -> Unit, modifier: Modifier = Modifier) {
+internal fun SelectionBar(picked: VideoSelection, actions: AppActions, onDone: () -> Unit, modifier: Modifier = Modifier) {
     val ids = picked.selected.toList()
     Row(
         modifier

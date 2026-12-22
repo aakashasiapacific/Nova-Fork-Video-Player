@@ -65,17 +65,21 @@ import com.aakash.novafork.ui.common.IosButton
 import com.aakash.novafork.ui.common.IosFilledTonalButton
 import com.aakash.novafork.ui.common.LandscapeArt
 import com.aakash.novafork.ui.common.LocalHeroPreviewEnabled
+import com.aakash.novafork.ui.common.OnTabReselect
 import com.aakash.novafork.ui.common.RatingPill
+import com.aakash.novafork.ui.common.RemoveFromContinueWatchingItem
 import com.aakash.novafork.ui.common.ScanBanner
 import com.aakash.novafork.ui.common.HomeHeaderGap
 import com.aakash.novafork.ui.common.HomeSectionGap
 import com.aakash.novafork.ui.common.HomeSectionHeader
+import com.aakash.novafork.ui.common.ShowMenuBox
 import com.aakash.novafork.ui.common.VideoMenuBox
 import com.aakash.novafork.ui.common.bottomScrim
 import com.aakash.novafork.ui.common.deviceAccessNotice
 import com.aakash.novafork.ui.common.fadeEndEdge
 import com.aakash.novafork.ui.common.startScrim
 import com.aakash.novafork.ui.model.AppActions
+import com.aakash.novafork.ui.model.Artwork
 import com.aakash.novafork.ui.model.DialogUi
 import com.aakash.novafork.ui.model.HeroTarget
 import com.aakash.novafork.ui.model.HeroUi
@@ -125,6 +129,7 @@ internal fun TabletHomeScreen(
 private fun HomeFeed(home: HomeUi, scan: ScanUi, permission: PermissionUi, layout: DeviceLayout, actions: AppActions) {
     val dims = LocalNovaDimens.current
     val listState = rememberLazyListState()
+    OnTabReselect { listState.animateScrollToItem(0) }
     val pagerState = rememberPagerState { home.hero.size }
     // Short clips play with sound; the hero's mute button silences them.
     var muted by rememberSaveable { mutableStateOf(false) }
@@ -237,25 +242,29 @@ private fun WatchlistRow(items: List<LibraryItemUi>, actions: AppActions) {
         horizontalArrangement = Arrangement.spacedBy(dims.rowSpacing),
     ) {
         items(items, key = { it.key }) { item ->
-            val open: () -> Unit = {
-                when (item) {
-                    is LibraryItemUi.Video -> actions.openVideo(item.card.id)
-                    is LibraryItemUi.Show -> actions.openShow(item.card.key)
+            // Press and hold: the title's menu (saved lists, Pin to Top of Home, Hide from Home), as on every other card.
+            when (item) {
+                is LibraryItemUi.Video -> VideoMenuBox(videoId = item.card.id, title = item.card.primaryLine(), actions = actions) { openMenu ->
+                    WatchlistCard(item.card.artwork, item.title, onClick = { actions.openVideo(item.card.id) }, onLongClick = openMenu)
+                }
+                is LibraryItemUi.Show -> ShowMenuBox(showKey = item.card.key, actions = actions) { openMenu ->
+                    WatchlistCard(item.card.artwork, item.title, onClick = { actions.openShow(item.card.key) }, onLongClick = openMenu)
                 }
             }
-            TabletStillCard(
-                artwork = when (item) {
-                    is LibraryItemUi.Video -> item.card.artwork
-                    is LibraryItemUi.Show -> item.card.artwork
-                },
-                title = item.title,
-                onClick = open,
-                onLongClick = open,
-                onClickLabel = "Details",
-                modifier = Modifier.width(dims.landscapeCardWidth),
-            )
         }
     }
+}
+
+@Composable
+private fun WatchlistCard(artwork: Artwork, title: String, onClick: () -> Unit, onLongClick: () -> Unit) {
+    TabletStillCard(
+        artwork = artwork,
+        title = title,
+        onClick = onClick,
+        onLongClick = onLongClick,
+        onClickLabel = "Details",
+        modifier = Modifier.width(LocalNovaDimens.current.landscapeCardWidth),
+    )
 }
 
 @Composable
@@ -270,7 +279,12 @@ private fun ContinueWatchingRow(cards: List<VideoCardUi>, actions: AppActions) {
         horizontalArrangement = Arrangement.spacedBy(dims.rowSpacing),
     ) {
         items(cards, key = { it.id }) { card ->
-            VideoMenuBox(videoId = card.id, title = card.primaryLine(), actions = actions) { openMenu ->
+            VideoMenuBox(
+                videoId = card.id,
+                title = card.primaryLine(),
+                actions = actions,
+                extraItems = { close -> RemoveFromContinueWatchingItem(card.id, actions, close) },
+            ) { openMenu ->
                 TabletLandscapeCard(
                     card = card,
                     onClick = { actions.play(card.id) },
