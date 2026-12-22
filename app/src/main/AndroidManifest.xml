@@ -127,6 +127,22 @@
                 <data android:scheme="udp" />
                 <data android:scheme="rtp" />
             </intent-filter>
+            <!-- A subtitle opened from a file manager joins the playing video (see SubtitleIntents). -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" />
+                <data android:scheme="file" />
+                <data android:mimeType="application/x-subrip" />
+                <data android:mimeType="application/srt" />
+                <data android:mimeType="text/srt" />
+                <data android:mimeType="text/x-srt" />
+                <data android:mimeType="text/vtt" />
+                <data android:mimeType="text/x-ssa" />
+                <data android:mimeType="text/x-ass" />
+                <data android:mimeType="application/x-ass" />
+                <data android:mimeType="application/x-ssa" />
+            </intent-filter>
         </activity>
 
         <!-- Owns the player; bound by PlayerActivity, in the foreground while the sound plays

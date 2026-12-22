@@ -41,7 +41,8 @@ import com.aakash.novafork.ui.theme.NovaColors
 
 /**
  * The playing video's bookmarks: "Add Bookmark" saves the position it is at, each saved spot
- * jumps there when tapped and is deleted by swiping it away.
+ * jumps there when tapped and is deleted by swiping it away. Under them, the last places jumped
+ * away from.
  */
 @Composable
 internal fun BookmarkOptions(state: PlayerUiState, actions: PlayerActions, onDismiss: () -> Unit) {
@@ -63,7 +64,7 @@ internal fun BookmarkOptions(state: PlayerUiState, actions: PlayerActions, onDis
                 style = MaterialTheme.typography.bodyLarge,
             )
         }
-        if (state.bookmarks.isEmpty()) {
+        if (state.bookmarks.isEmpty() && state.leftPlaces.isEmpty()) {
             Text(
                 text = "No bookmarks in this video yet.",
                 style = MaterialTheme.typography.bodyMedium,
@@ -84,6 +85,15 @@ internal fun BookmarkOptions(state: PlayerUiState, actions: PlayerActions, onDis
                         },
                         onDelete = { actions.removeBookmark(bookmark.positionMs) },
                     )
+                }
+                if (state.leftPlaces.isNotEmpty()) {
+                    item(key = "left-header") { OptionHeader("Jump back to") }
+                    items(state.leftPlaces, key = { "left:$it" }) { place ->
+                        LeftPlaceRow(place) {
+                            onDismiss()
+                            actions.seekTo(place)
+                        }
+                    }
                 }
             }
         }
@@ -146,5 +156,30 @@ private fun BookmarkRow(bookmark: BookmarkUi, onJump: () -> Unit, onDelete: () -
                 )
             }
         }
+    }
+}
+
+/** A place this video was left at by a jump. */
+@Composable
+private fun LeftPlaceRow(positionMs: Long, onJump: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 52.dp)
+            .clickable(onClickLabel = "Go back to ${Formats.clock(positionMs)}", role = Role.Button, onClick = onJump)
+            .padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            painterResource(R.drawable.ic_replay),
+            contentDescription = null,
+            tint = LocalContentColor.current.copy(alpha = 0.6f),
+            modifier = Modifier.size(18.dp),
+        )
+        Spacer(Modifier.width(12.dp))
+        Text(
+            text = Formats.clock(positionMs),
+            style = MaterialTheme.typography.bodyLarge.merge(TextStyle(fontFeatureSettings = "tnum")),
+        )
     }
 }

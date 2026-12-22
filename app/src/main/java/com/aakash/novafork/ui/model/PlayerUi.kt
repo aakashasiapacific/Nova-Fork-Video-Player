@@ -208,6 +208,8 @@ data class PlayerUiState(
     val sleepTimer: SleepTimerUi? = null,
     /** The playing video's bookmarks, earliest first. */
     val bookmarks: List<BookmarkUi> = emptyList(),
+    /** Where the last jumps in this video started, newest first (at most five). */
+    val leftPlaces: List<Long> = emptyList(),
     /** 0 to 1: how far the picture has dimmed as the sleep timer ran out; back to 0 on play. */
     val sleepDim: Float = 0f,
     /** "4.2 Mb/s · 0 dropped" while Preferences' Stream stats is on; null otherwise. */
@@ -236,6 +238,9 @@ interface PlayerActions {
 
     /** Ends a scrub gesture: lets the overlay fade. */
     fun endGesture()
+
+    /** One step louder or quieter (a mouse's wheel), shown by the player's own indicator. */
+    fun stepVolume(up: Boolean) {}
 
     fun selectAudioTrack(id: Int)
     fun selectSubtitleTrack(id: Int)

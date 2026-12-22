@@ -153,6 +153,7 @@ private fun TabletTopBar(
 
 @Composable
 private fun TabletTransportRow(state: PlayerUiState, actions: PlayerActions, modifier: Modifier = Modifier) {
+    val jump = rememberChapterJump(state, actions)
     // Previous/next keep both slots when either exists so play/pause stays centred.
     val showSkips = state.hasPrevious || state.hasNext
     Row(
@@ -166,6 +167,7 @@ private fun TabletTransportRow(state: PlayerUiState, actions: PlayerActions, mod
                     icon = R.drawable.ic_player_previous,
                     contentDescription = "Previous",
                     onClick = actions::playPrevious,
+                    onHold = jump?.let { { it(false) } },
                     buttonSize = TransportButtonSize,
                     iconSize = TransportIconSize,
                 )
@@ -202,6 +204,7 @@ private fun TabletTransportRow(state: PlayerUiState, actions: PlayerActions, mod
                     icon = R.drawable.ic_player_next,
                     contentDescription = "Next",
                     onClick = actions::playNext,
+                    onHold = jump?.let { { it(true) } },
                     buttonSize = TransportButtonSize,
                     iconSize = TransportIconSize,
                 )

@@ -1,7 +1,9 @@
 package com.aakash.novafork.ui.player
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -77,6 +79,7 @@ internal fun PhonePlayerControls(
             .background(Color.Black.copy(alpha = 0.3f)),
     ) {
         val portrait = maxHeight > maxWidth
+        val compact = isHalfScreen(maxWidth, maxHeight)
         Box(
             Modifier
                 .fillMaxSize()
@@ -84,6 +87,7 @@ internal fun PhonePlayerControls(
         ) {
             PhoneTopBar(
                 state = state,
+                compact = compact,
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .graphicsLayer { translationY = -(1f - shown()) * ControlsSlide.toPx() },
@@ -92,10 +96,10 @@ internal fun PhonePlayerControls(
                 // While seeking the buttons step back so the picture and the time lead.
                 val seeking = state.feedback is com.aakash.novafork.ui.model.GestureFeedback.Seek || state.scrubFrame != null
                 val dim by androidx.compose.animation.core.animateFloatAsState(if (seeking) 0.35f else 1f, label = "transportDim")
-                PhoneTransportRow(state = state, actions = actions, modifier = Modifier.align(Alignment.Center).graphicsLayer { alpha = dim })
+                PhoneTransportRow(state = state, actions = actions, compact = compact, modifier = Modifier.align(Alignment.Center).graphicsLayer { alpha = dim })
             }
             // Portrait: Samsung's Capture sits under the title, on the left.
-            if (portrait && state.castingTo == null && PlayerButton.CAPTURE.key !in state.hiddenButtons) {
+            if (portrait && !compact && state.castingTo == null && PlayerButton.CAPTURE.key !in state.hiddenButtons) {
                 PlayerIconButton(
                     icon = R.drawable.ic_player_capture,
                     contentDescription = "Capture",
@@ -110,6 +114,7 @@ internal fun PhonePlayerControls(
                 state = state,
                 actions = actions,
                 portrait = portrait,
+                compact = compact,
                 showRemaining = showRemaining,
                 onToggleRemaining = onToggleRemaining,
                 onOpenPanel = onOpenPanel,
@@ -135,24 +140,24 @@ private val EpisodeLineHeight = 20.dp
 private val EpisodeLine = Regex("^S\\d+ · E")
 
 @Composable
-private fun PhoneTopBar(state: PlayerUiState, modifier: Modifier = Modifier) {
+private fun PhoneTopBar(state: PlayerUiState, modifier: Modifier = Modifier, compact: Boolean = false) {
     // No back arrow, as in Samsung's player: the system back gesture closes it. What used to sit
     // beside the title (play mode, subtitles, cast) and in the ⋮ menu is under the seek bar now.
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(start = 20.dp, end = 20.dp, top = 12.dp),
+            .padding(start = if (compact) 16.dp else 20.dp, end = if (compact) 16.dp else 20.dp, top = if (compact) 6.dp else 12.dp),
     ) {
         Text(
             text = state.title,
-            style = MaterialTheme.typography.headlineSmall,
+            style = if (compact) MaterialTheme.typography.titleMedium else MaterialTheme.typography.headlineSmall,
             fontWeight = FontWeight.Bold,
             color = Color.White,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
         // An episode says which one, in grey under the show's name ("S2 · E3 · Who Is Alive?").
-        state.subtitle?.takeIf { EpisodeLine.containsMatchIn(it) }?.let { episode ->
+        state.subtitle?.takeIf { !compact && EpisodeLine.containsMatchIn(it) }?.let { episode ->
             Text(
                 text = episode,
                 style = MaterialTheme.typography.bodyMedium,
@@ -177,18 +182,22 @@ private fun EndsAt(state: PlayerUiState) {
 }
 
 @Composable
-private fun PhoneTransportRow(state: PlayerUiState, actions: PlayerActions, modifier: Modifier = Modifier) {
+private fun PhoneTransportRow(state: PlayerUiState, actions: PlayerActions, modifier: Modifier = Modifier, compact: Boolean = false) {
+    val jump = rememberChapterJump(state, actions)
+    val disc = if (compact) 36.dp else 42.dp
     Row(
         modifier = modifier,
         verticalAlignment = Alignment.CenterVertically,
         // Samsung's sizes: small discs either side of a larger play disc, 96dp centre to centre.
-        horizontalArrangement = Arrangement.spacedBy(40.dp),
+        horizontalArrangement = Arrangement.spacedBy(if (compact) 28.dp else 40.dp),
     ) {
         // With nothing before it, previous goes back to the start, as Samsung's does.
         DiscButton(
             icon = R.drawable.ic_player_previous,
             description = if (state.hasPrevious) "Previous" else "Start over",
             onClick = { if (state.hasPrevious) actions.playPrevious() else actions.seekTo(0L) },
+            onHold = jump?.let { { it(false) } },
+            size = disc,
         )
         val haptics = LocalHapticFeedback.current
         PlayPauseButton(
@@ -200,35 +209,53 @@ private fun PhoneTransportRow(state: PlayerUiState, actions: PlayerActions, modi
                 haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                 actions.togglePlay()
             },
-            size = 58.dp,
+            size = if (compact) 46.dp else 58.dp,
         )
         DiscButton(
             icon = R.drawable.ic_player_next,
             description = "Next",
             onClick = actions::playNext,
             enabled = state.hasNext,
+            onHold = jump?.let { { it(true) } },
+            size = disc,
         )
     }
 }
 
 /**
  * A white glyph on a dark see-through disc: Samsung's previous and next, in iOS 27's tinted glass
- * so they hold up over bright scenes.
+ * so they hold up over bright scenes. Held, it goes by chapter ([onHold]) in a file that has them.
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun DiscButton(icon: Int, description: String, onClick: () -> Unit, enabled: Boolean = true) {
+private fun DiscButton(
+    icon: Int,
+    description: String,
+    onClick: () -> Unit,
+    enabled: Boolean = true,
+    onHold: (() -> Unit)? = null,
+    size: Dp = 42.dp,
+) {
     Box(
         Modifier
-            .size(42.dp)
+            .size(size)
             .playerGlass(CircleShape)
-            .clickable(enabled = enabled, onClickLabel = description, role = Role.Button, onClick = onClick),
+            .combinedClickable(
+                // With nothing to skip to, holding still works.
+                enabled = enabled || onHold != null,
+                onClickLabel = description,
+                role = Role.Button,
+                onLongClickLabel = if (onHold != null) "$description chapter" else null,
+                onLongClick = onHold,
+                onClick = { if (enabled) onClick() },
+            ),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
             painterResource(icon),
             contentDescription = description,
             tint = Color.White.copy(alpha = if (enabled) 1f else 0.35f),
-            modifier = Modifier.size(20.dp),
+            modifier = Modifier.size(size * 0.48f),
         )
     }
 }
@@ -238,6 +265,7 @@ private fun PhoneBottomBar(
     state: PlayerUiState,
     actions: PlayerActions,
     portrait: Boolean,
+    compact: Boolean,
     showRemaining: Boolean,
     onToggleRemaining: () -> Unit,
     onOpenPanel: (PlayerPanel) -> Unit,
@@ -247,21 +275,22 @@ private fun PhoneBottomBar(
     Column(
         modifier
             .fillMaxWidth()
-            .padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
+            .padding(start = if (compact) 12.dp else 16.dp, end = if (compact) 12.dp else 16.dp, bottom = if (compact) 2.dp else 8.dp),
     ) {
         PlayerSeekBar(
             state = state,
             actions = actions,
             showRemaining = showRemaining,
             onToggleRemaining = onToggleRemaining,
-            stacked = portrait,
+            stacked = portrait && !compact,
             modifier = Modifier.fillMaxWidth(),
         )
-        Spacer(Modifier.height(if (portrait) 8.dp else 4.dp))
+        if (!compact) Spacer(Modifier.height(if (portrait) 8.dp else 4.dp))
         PlayerOptionRows(
             options = playerOptions(state, actions, onOpenPanel, onOpenSheet),
             // Landscape: Samsung's Capture at the far left of the row (portrait puts it under the title).
-            onCapture = if (!portrait && state.castingTo == null && PlayerButton.CAPTURE.key !in state.hiddenButtons) actions::captureFrame else null,
+            onCapture = if ((!portrait || compact) && state.castingTo == null && PlayerButton.CAPTURE.key !in state.hiddenButtons) actions::captureFrame else null,
+            compact = compact,
         )
     }
 }
@@ -339,13 +368,15 @@ private fun playerOptions(
  * thin, whatever number of options there are.
  */
 @Composable
-private fun PlayerOptionRows(options: List<PlayerOption>, onCapture: (() -> Unit)?, modifier: Modifier = Modifier) {
+private fun PlayerOptionRows(options: List<PlayerOption>, onCapture: (() -> Unit)?, modifier: Modifier = Modifier, compact: Boolean = false) {
+    val cellMin = if (compact) CompactCellMin else OptionCellMin
+    val height = if (compact) CompactOptionHeight else OptionHeight
     val capture = onCapture?.let { onClick ->
         PlayerOption { PlayerIconButton(R.drawable.ic_player_capture, "Capture", onClick, iconSize = OptionIcon) }
     }
     BoxWithConstraints(modifier.fillMaxWidth()) {
         val total = options.size + if (capture != null) 1 else 0
-        if (maxWidth / total >= OptionCellMin) {
+        if (maxWidth / total >= cellMin) {
             val capped = (maxWidth / total).coerceAtMost(OptionCellMax)
             // Capture stands apart at the left only when there is real room to set it apart; a
             // sliver of spare width would read as one uneven gap, so then every cell shares it.
@@ -353,15 +384,15 @@ private fun PlayerOptionRows(options: List<PlayerOption>, onCapture: (() -> Unit
             val cell = if (apart) capped else maxWidth / total
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 if (capture != null) {
-                    OptionCell(capture, cell)
+                    OptionCell(capture, cell, height)
                     if (apart) Spacer(Modifier.weight(1f))
                 }
-                options.forEach { OptionCell(it, cell) }
+                options.forEach { OptionCell(it, cell, height) }
             }
         } else {
             val all = listOfNotNull(capture) + options
             // Two rows, or three when two would squeeze the cells under OptionCellMin.
-            val fit = (maxWidth / OptionCellMin).toInt().coerceAtLeast(1)
+            val fit = (maxWidth / cellMin).toInt().coerceAtLeast(1)
             val rows = maxOf(2, (all.size + fit - 1) / fit)
             val perRow = (all.size + rows - 1) / rows
             val cell = (maxWidth / perRow).coerceAtMost(OptionCellMax)
@@ -372,7 +403,7 @@ private fun PlayerOptionRows(options: List<PlayerOption>, onCapture: (() -> Unit
                         horizontalArrangement = Arrangement.Center,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        rowOptions.forEach { OptionCell(it, cell) }
+                        rowOptions.forEach { OptionCell(it, cell, height) }
                     }
                 }
             }
@@ -381,8 +412,8 @@ private fun PlayerOptionRows(options: List<PlayerOption>, onCapture: (() -> Unit
 }
 
 @Composable
-private fun OptionCell(option: PlayerOption, width: Dp) {
-    Box(Modifier.width(width).height(OptionHeight), contentAlignment = Alignment.Center) { option.content() }
+private fun OptionCell(option: PlayerOption, width: Dp, height: Dp) {
+    Box(Modifier.width(width).height(height), contentAlignment = Alignment.Center) { option.content() }
 }
 
 private val OptionCellMin = 44.dp
@@ -390,6 +421,31 @@ private val OptionCellMax = 56.dp
 /** One glyph size for every control under the seek bar (owner: 28dp, evenly spaced). */
 private val OptionIcon = 28.dp
 private val OptionHeight = 48.dp
+
+/**
+ * The player has about half the screen (split screen): the same controls, smaller and closer, so
+ * the picture is still seen between them. A phone held sideways is never this low.
+ */
+internal fun isHalfScreen(width: Dp, height: Dp): Boolean = height < HalfScreenLow || (height < HalfScreenTall && width < HalfScreenTall)
+
+private val HalfScreenLow = 320.dp
+private val HalfScreenTall = 480.dp
+private val CompactCellMin = 38.dp
+private val CompactOptionHeight = 40.dp
+
+/** Goes a chapter on or back with a tick, for holding Next and Previous; null in a file without chapters. */
+@Composable
+internal fun rememberChapterJump(state: PlayerUiState, actions: PlayerActions): ((forward: Boolean) -> Unit)? {
+    val haptics = LocalHapticFeedback.current
+    val position = LocalPlayerPosition.current
+    if (state.chapters.size < 2 || !state.seekable) return null
+    return { forward ->
+        chapterJump(state.chapters, position(), forward)?.let { target ->
+            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+            actions.seekTo(target)
+        }
+    }
+}
 
 /** Samsung's speed button: the rate, "1.0x", small in a low grey pill, in a full-size touch target. */
 @Composable

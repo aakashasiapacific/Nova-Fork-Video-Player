@@ -14,8 +14,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.AwaitPointerEventScope
 import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.PointerInputScope
+import androidx.compose.ui.input.pointer.isShiftPressed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.input.pointer.util.VelocityTracker
@@ -153,6 +155,36 @@ internal fun Modifier.observeTouches(onTouchingChanged: (Boolean) -> Unit): Modi
         while (true) {
             val event = awaitPointerEvent(PointerEventPass.Initial)
             onTouchingChanged(event.changes.any { it.pressed })
+        }
+    }
+}
+
+/**
+ * A mouse's wheel (DeX, a tablet's mouse): up and down change the volume; a sideways wheel, one
+ * turned with Shift, or one turned over the seek bar ([seekBarHeight] from the bottom) seeks a step
+ * at a time. What a list under the pointer has scrolled with is left alone.
+ */
+@Composable
+internal fun Modifier.playerWheel(enabled: Boolean, seekBarHeight: () -> Int, onVolume: (up: Boolean) -> Unit, onSeek: (forward: Boolean) -> Unit): Modifier {
+    val volume by rememberUpdatedState(onVolume)
+    val seek by rememberUpdatedState(onSeek)
+    if (!enabled) return this
+    return pointerInput(Unit) {
+        awaitPointerEventScope {
+            while (true) {
+                val event = awaitPointerEvent()
+                if (event.type != PointerEventType.Scroll) continue
+                val change = event.changes.firstOrNull { !it.isConsumed } ?: continue
+                val by = change.scrollDelta
+                val overBar = seekBarHeight() > 0 && change.position.y > size.height - seekBarHeight()
+                when {
+                    by.x != 0f && abs(by.x) > abs(by.y) -> seek(by.x > 0f)
+                    by.y == 0f -> continue
+                    event.keyboardModifiers.isShiftPressed || overBar -> seek(by.y < 0f)
+                    else -> volume(by.y < 0f)
+                }
+                change.consume()
+            }
         }
     }
 }
