@@ -26,8 +26,11 @@ import java.net.UnknownHostException
  */
 internal class VlcShareBrowser(
     private val type: SourceType,
-    private val vlc: VlcBrowser,
+    /** Lists the folder at an MRL with libVLC media options, as [VlcBrowser.list] does. */
+    private val listFolder: suspend (mrl: String, options: List<String>) -> List<VlcItem>,
 ) : NetworkBrowser, SourceScanner, PlaybackOptions {
+
+    constructor(type: SourceType, vlc: VlcBrowser) : this(type, { mrl, options -> vlc.list(mrl, options) })
 
     init {
         require(type == SourceType.FTP || type == SourceType.SFTP || type == SourceType.NFS) { "Not a libVLC share type: $type" }
@@ -55,8 +58,11 @@ internal class VlcShareBrowser(
             withArtwork = false,
             onProgress = onProgress,
             onFolderFailure = { _, error ->
-                // A folder that can't be opened is skipped; a server that stopped answering ends the scan.
-                if (error is ServerUnreachableException) throw error
+                // A folder that can't be opened is skipped; a server that stopped answering, takes
+                // too long or no longer lets us in (listing its root throws) ends the scan, or the
+                // folder's videos would be hidden as if they had been deleted.
+                if (error is ServerUnreachableException || (error.cause as? VlcBrowseException)?.timedOut == true) throw error
+                listAll(source, "")
             },
         )
     }
@@ -69,7 +75,7 @@ internal class VlcShareBrowser(
         if (type == SourceType.SFTP && source.username.isNullOrBlank()) throw IOException("Enter the user name")
         val folder = location.child(path)
         val items = try {
-            vlc.list(folder.toUri(), VlcBrowserRules.loginOptions(source))
+            listFolder(folder.toUri(), VlcBrowserRules.loginOptions(source))
         } catch (e: VlcBrowseException) {
             throw failure(location, folder, e)
         }

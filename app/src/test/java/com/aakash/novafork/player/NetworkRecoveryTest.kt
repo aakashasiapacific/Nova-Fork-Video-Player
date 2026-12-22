@@ -4,6 +4,7 @@ import com.aakash.novafork.data.LinkChange
 import com.aakash.novafork.data.LinkTracker
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
@@ -47,9 +48,10 @@ class NetworkRecoveryTest {
     }
 
     private val changes = MutableSharedFlow<LinkChange>()
+    private val wifiOnly = MutableStateFlow(false)
 
     private fun TestScope.host() = FakeHost().also {
-        it.recovery = NetworkRecovery(backgroundScope, changes, it, now = { testScheduler.currentTime })
+        it.recovery = NetworkRecovery(backgroundScope, changes, it, now = { testScheduler.currentTime }, wifiOnly = wifiOnly)
         runCurrent()
     }
 
@@ -114,6 +116,22 @@ class NetworkRecoveryTest {
         changes.emit(LinkChange.BACK)
         advanceTimeBy(2_500)
         assertEquals(1, host.reopened)
+    }
+
+    /** Turned on while the video plays over mobile data (it goes on in a small window): it stops there too. */
+    @Test
+    fun turningWifiOnlyOnStopsItOnMobileData() = runTest {
+        val host = host()
+        val local = host().apply { playsNetworkVideo = false }
+        wifiOnly.value = true
+        runCurrent()
+        assertEquals("on Wi-Fi it plays on", 0, host.blocks)
+        wifiOnly.value = false
+        runCurrent()
+        listOf(host, local).forEach { it.blocked = true }
+        wifiOnly.value = true
+        runCurrent()
+        assertEquals(1 to 0, host.blocks to local.blocks)
     }
 
     @Test

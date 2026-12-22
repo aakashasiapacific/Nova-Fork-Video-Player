@@ -51,9 +51,10 @@ internal class WebDavSource(private val client: WebDavClient) : NetworkBrowser, 
             withArtwork = true,
             onProgress = onProgress,
             onFolderFailure = { _, error ->
-                // A folder gone or off limits is skipped; a login refused or a server gone ends the scan.
+                // A folder gone or off limits is skipped; a login refused, a server gone or too busy
+                // or half an answer (0) ends the scan, or the folder's videos would be hidden.
                 val status = (error as? WebDavException)?.status
-                if (status == null || status == 401 || status >= 500) throw error
+                if (status == null || status in SCAN_ENDING || status >= 500) throw error
             },
         )
     }
@@ -79,6 +80,11 @@ internal class WebDavSource(private val client: WebDavClient) : NetworkBrowser, 
         }
         return WebDavRules.entries(location, path, entries)
     }
+
+    private companion object {
+        /** No usable answer, login refused, request timeout, too many requests. */
+        val SCAN_ENDING = setOf(0, 401, 408, 429)
+    }
 }
 
 /** The pure part of [WebDavSource]: addresses, logins in URIs, listings, messages. */
@@ -94,8 +100,9 @@ internal object WebDavRules {
     /** The entries of the folder at [folderPath] below [location]; videos carry their URI. */
     fun entries(location: NetworkLocation, folderPath: String, entries: List<DavEntry>): List<RemoteEntry> =
         entries.mapNotNull { entry ->
-            val name = entry.name.trim()
-            if (name.isEmpty() || '/' in name) return@mapNotNull null
+            // As the server has it: a space at either end is part of the address.
+            val name = entry.name
+            if (name.isBlank() || '/' in name) return@mapNotNull null
             val path = if (folderPath.isEmpty()) name else "$folderPath/$name"
             RemoteEntry(
                 name = name,

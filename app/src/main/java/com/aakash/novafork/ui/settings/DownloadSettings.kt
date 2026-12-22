@@ -15,6 +15,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Shape
@@ -31,6 +32,7 @@ import com.aakash.novafork.ui.common.IosColors
 import com.aakash.novafork.ui.model.AppActions
 import com.aakash.novafork.ui.phone.downloadLabel
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** One video downloaded into Movies/Nova Fork. */
@@ -52,6 +54,7 @@ internal fun downloadsGroup(actions: AppActions): SettingsGroup = SettingsGroup(
 @Composable
 private fun DownloadsList(shape: Shape, actions: AppActions) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     var reload by remember { mutableIntStateOf(0) }
     val unfinished by VideoDownloads.items.collectAsStateWithLifecycle()
     // Read again when one is finished.
@@ -65,11 +68,14 @@ private fun DownloadsList(shape: Shape, actions: AppActions) {
         onToggle = { item -> if (item.active) VideoDownloads.pause(context, item.videoId) else VideoDownloads.start(context, item.videoId) },
         onCancel = { item -> VideoDownloads.cancel(context, item.videoId) },
         onRemove = { video ->
-            if (removeDownload(context, video.id)) {
-                reload++
-                actions.refreshQuietly()
-            } else {
-                actions.showMessage("Couldn't remove it — remove it from the Files app")
+            scope.launch {
+                // Deleting a film of several GB can take a second or more.
+                if (withContext(Dispatchers.IO) { removeDownload(context, video.id) }) {
+                    reload++
+                    actions.refreshQuietly()
+                } else {
+                    actions.showMessage("Couldn't remove it — remove it from the Files app")
+                }
             }
         },
     )
