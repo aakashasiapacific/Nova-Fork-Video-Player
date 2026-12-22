@@ -83,7 +83,7 @@ object NameParser {
             val season = (2..4).firstNotNullOfOrNull { m.groupValues[it].toIntOrNull() }
             // "Show (Season 1) S01E02" says its season twice.
             if ((marker.numberOnly && nameSeason == null) || (nameSeason != null && nameSeason == season)) {
-                title = m.groupValues[1].trim()
+                title = m.groupValues[1].trim().trimEnd('-', '–', '—').trimEnd()
                 nameSeason = season
             }
         }
