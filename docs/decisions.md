@@ -143,7 +143,7 @@ About 500 features are built across 286 builds; he picks new ones from numbered 
 - **libVLC 3.7.2 is pinned.** Version 3.7.3 and later need Kotlin 2.2.
 - **Nothing else may be added** (`docs/ARCHITECTURE.md`): no Hilt, no Navigation-Compose, no DataStore, no `material-icons-extended`, no Accompanist.
 - **Font:** Inter (regular, medium, semibold, bold).
-- **Database:** Room, now version 9. Every schema change needs a migration; his watch history must never be wiped.
+- **Database:** Room, now version 10 (own ratings, notes and details language in `title_notes`). Every schema change needs a migration; his watch history must never be wiped.
 - **Code conventions:** no wildcard imports; no `!!` on data from disk or network; always rethrow `CancellationException`; strings inline in English; contract files keep their public API.
 - **Heavy work off the main thread.** Stopping libVLC on the main thread caused the tab stutter; the app must feel "ultra fast and snappy".
 - **Online extras are opt-in** (lyrics from LRCLIB or Deezer, TMDB matching). The app must work offline from the phone's own files.

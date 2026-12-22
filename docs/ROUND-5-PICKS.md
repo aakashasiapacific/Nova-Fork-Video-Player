@@ -20,16 +20,16 @@ by type. He had not picked them in November; he has now approved them.
 - [x] 10. Play on a TV or monitor by cable, with the phone as the remote. (`d58cc91`; needs a real TV to confirm)
 
 ## Library
-- [x] 11. Your own star rating on any title.
-- [x] 12. A private note on any title.
-- [x] 13. Choose a title's backdrop, as you can its poster.
-- [x] 14. A different language for one title's details.
-- [x] 15. Original language on the title page.
-- [x] 16. Choose the country used for age ratings.
-- [x] 17. Import watched films from a Letterboxd or Trakt file.
-- [x] 18. Match several unmatched files in one go.
-- [x] 19. A help page showing which file names the app reads best.
-- [x] 20. Year in Review: your top titles and hours. Each video counts once, in the year it was last played: the app stores no other dates.
+- [x] 11. Your own star rating on any title. (`1c7101e`)
+- [x] 12. A private note on any title. (`1c7101e`)
+- [x] 13. Choose a title's backdrop, as you can its poster. (`1c7101e`)
+- [x] 14. A different language for one title's details. (`1c7101e`)
+- [x] 15. Original language on the title page. (`1c7101e`)
+- [x] 16. Choose the country used for age ratings. (`c5c6f08`)
+- [x] 17. Import watched films from a Letterboxd or Trakt file. (`a9762b4`)
+- [x] 18. Match several unmatched files in one go. (`25687db`)
+- [x] 19. A help page showing which file names the app reads best. (`a9762b4`)
+- [x] 20. Year in Review: your top titles and hours. Each video counts once, in the year it was last played: the app stores no other dates. (`25687db`)
 
 ## Network and downloads
 - [ ] 21. Load the start of the next episode early.
@@ -42,7 +42,7 @@ by type. He had not picked them in November; he has now approved them.
 - [ ] 28. Reopen recent stream links.
 - [ ] 29. Quality picker for .m3u8 streams.
 - [ ] 30. Play to DLNA smart TVs.
-- [x] 31. Restore only watch progress from a backup.
+- [x] 31. Restore only watch progress from a backup. (`25687db`)
 
 ## Music
 - [x] 32. Favourite albums and artists. (`7366560`)
