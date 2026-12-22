@@ -61,11 +61,15 @@ class SearchPhrase private constructor(
             "(under|below|less than|shorter than|max|over|above|more than|longer than|at least)\\s+(\\d+(?:\\.\\d+)?)\\s*" +
                 "(hours?|hrs?|h|minutes?|mins?|m)?",
         )
+        private val SPOKEN_NUMBERS = listOf("one", "two", "three", "four", "five", "six")
+        private val SPOKEN_LENGTH = Regex("\\b(" + SPOKEN_NUMBERS.joinToString("|") + ")\\s+(hours?|hrs?)\\b")
         private val YEAR_BOUND = Regex("(from|since|after|before|until|in)\\s+((?:19|20)\\d\\d)")
         private val DECADE = Regex("\\b((?:19|20)?\\d0)'?s\\b")
 
         fun parse(text: String): SearchPhrase? {
             var rest = " " + text.lowercase(Locale.ROOT).replace("science fiction", "sci-fi").trim() + " "
+            // The microphone writes small numbers as words ("under two hours").
+            rest = SPOKEN_LENGTH.replace(rest) { m -> "${SPOKEN_NUMBERS.indexOf(m.groupValues[1]) + 1} ${m.groupValues[2]}" }
             var recognised = false
 
             var maxMinutes: Int? = null

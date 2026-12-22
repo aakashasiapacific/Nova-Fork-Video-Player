@@ -1146,29 +1146,37 @@ object UiMappers {
         val songIds = found.songs.map { it.id }
         val entries = ArrayList<Entry>()
         val showKeys = LinkedHashSet<String>()
+        // What is typed as part of a title: always found, and ahead of what a phrase matched.
+        val named = HashSet<String>()
         // "comedies under 2 hours", "unwatched 4k": words that name a filter narrow the library.
         val phrase = SearchPhrase.parse(needle)
         for (video in index.videos) {
             if (video.id in index.extraIds) continue
+            val titled = video.title.contains(needle, ignoreCase = true) || video.showTitle?.contains(needle, ignoreCase = true) == true
             val matches = if (phrase != null) {
-                phraseMatches(video, phrase)
+                // "The Big Short" and "Scary Movie" are titles too, whatever their words filter by.
+                titled || phraseMatches(video, phrase)
             } else {
-                video.title.contains(needle, ignoreCase = true) ||
-                    video.showTitle?.contains(needle, ignoreCase = true) == true ||
-                    video.video.fileName.contains(needle, ignoreCase = true) ||
+                titled || video.video.fileName.contains(needle, ignoreCase = true) ||
                     creditsMatch(video.meta, needle) ||
                     genreMatch(video.meta, needle)
             }
             if (!matches) continue
             val showKey = video.showKey
             if (showKey != null) showKeys += showKey else entries += videoEntry(video)
+            if (titled) named += showKey?.let { "s:$it" } ?: "v:${video.id}"
         }
         // A matched show's TMDB name can differ from what its files are called.
-        index.shows.filter { phrase == null }.filter { it.title.contains(needle, ignoreCase = true) || creditsMatch(it.meta, needle) || genreMatch(it.meta, needle) }
-            .forEach { showKeys += it.key }
+        for (show in index.shows) {
+            val titled = show.title.contains(needle, ignoreCase = true)
+            if (titled) named += "s:${show.key}"
+            if (titled || (phrase == null && (creditsMatch(show.meta, needle) || genreMatch(show.meta, needle)))) showKeys += show.key
+        }
         showKeys.mapNotNullTo(entries) { key -> index.showsByKey[key]?.let(::showEntry) }
         val ranked = entries.sortedWith(
-            compareBy<Entry> { !it.item.title.startsWith(needle, ignoreCase = true) }.then(ENTRY_TITLE_ORDER),
+            compareBy<Entry> { phrase != null && it.item.key !in named }
+                .thenBy { !it.item.title.startsWith(needle, ignoreCase = true) }
+                .then(ENTRY_TITLE_ORDER),
         )
         return SearchUi(
             query = query,

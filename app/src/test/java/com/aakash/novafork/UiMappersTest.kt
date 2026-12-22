@@ -961,6 +961,35 @@ class UiMappersTest {
     }
 
     @Test
+    fun aTitleWhoseWordsNameAFilterIsStillFoundFirst() {
+        fun film(id: Long, title: String, genres: String, minutes: Long, year: Int) = VideoWithMeta(
+            video(id, DEVICE, "content://media/$id/$title.mkv", kind = VideoKind.MOVIE)
+                .copy(parsedTitle = title, metadataKey = "movie:$id", durationMs = minutes * 60_000),
+            MetadataEntity(key = "movie:$id", tmdbId = id.toInt(), type = "movie", title = title, year = year, genres = genres),
+        )
+        val seventies = episode(id = 9, season = 1, episode = 1).copy(showKey = "name:that 70s show", parsedTitle = "That '70s Show")
+        val films = LibraryIndex.build(
+            listOf(
+                film(1, "The Big Short", "Comedy, Drama", minutes = 130, year = 2015),
+                film(2, "Big", "Comedy", minutes = 80, year = 1988),
+                film(3, "Scary Movie", "Comedy", minutes = 88, year = 2000),
+                film(4, "Alien", "Horror, Science Fiction", minutes = 117, year = 1979),
+                row(seventies),
+            ),
+            listOf(device, nas),
+            preferLocalArtwork = false,
+        )
+        fun keys(query: String) = UiMappers.search(films, query).results.map { it.key }
+
+        assertEquals(listOf("v:1", "v:2"), keys("big short"))
+        assertEquals("v:1", keys("The Big Short").first())
+        assertEquals(listOf("v:3", "v:4"), keys("scary movie"))
+        assertEquals(listOf("s:name:that 70s show"), keys("That '70s Show"))
+        assertEquals("a phrase still filters", listOf("v:2", "v:3"), keys("comedies under 2 hours"))
+        assertEquals("said aloud", listOf("v:2", "v:3"), keys("comedies under two hours"))
+    }
+
+    @Test
     fun recentSearchesPutTheNewestFirstWithoutRepeats() {
         val recent = listOf("dune", "Queen", "beatles")
         assertEquals(listOf("queen", "dune", "beatles"), withRecentSearch(recent, " queen "))
