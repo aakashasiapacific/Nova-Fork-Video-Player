@@ -29,6 +29,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
@@ -46,6 +47,8 @@ import com.aakash.novafork.ui.audio.MiniPlayerHeight
 import com.aakash.novafork.ui.audio.ShellNowPlaying
 import com.aakash.novafork.ui.audio.rememberMusicShell
 import com.aakash.novafork.ui.common.LocalBottomBarSpace
+import com.aakash.novafork.ui.common.LocalTabReselect
+import com.aakash.novafork.ui.common.TabReselect
 import com.aakash.novafork.ui.common.swipeBetweenTabs
 import com.aakash.novafork.ui.common.Motion
 import com.aakash.novafork.ui.model.AppActions
@@ -66,9 +69,11 @@ import com.aakash.novafork.ui.settings.SettingsScreen
  */
 @Composable
 fun TabletApp(state: AppUiState, actions: AppActions, layout: DeviceLayout, modifier: Modifier = Modifier) {
+    val tabReselect = remember { TabReselect() }
     CompositionLocalProvider(
         LocalDeviceLayout provides layout,
         LocalNovaDimens provides dimensFor(layout),
+        LocalTabReselect provides tabReselect,
     ) {
         // Pages leave the composition when navigated away from; this keeps their scroll positions
         // for when the user comes back.
@@ -125,7 +130,9 @@ fun TabletApp(state: AppUiState, actions: AppActions, layout: DeviceLayout, modi
                 }
                 TabletSideBar(
                     selected = state.route.top,
-                    onSelect = actions::selectTab,
+                    // The chosen tab tapped again (iOS): from a page opened on it, back to its first
+                    // page; on its first page, up to the top.
+                    onSelect = { tab -> if (tab != state.route.top || state.route !in TabRoots) actions.selectTab(tab) else tabReselect.fire() },
                     modifier = Modifier
                         .align(Alignment.CenterEnd)
                         .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.End)),
@@ -155,6 +162,9 @@ fun TabletApp(state: AppUiState, actions: AppActions, layout: DeviceLayout, modi
         }
     }
 }
+
+/** The first page of each tab. */
+private val TabRoots = setOf(Route.Home, Route.Audio, Route.Settings, Route.Search)
 
 /** Browse, its folders and playlists share one page so the sources pane stays put while they change. */
 private fun Route.pageKey(): Any = when (this) {

@@ -99,11 +99,10 @@ import com.aakash.novafork.ui.common.IosFilledTonalButton
 import com.aakash.novafork.ui.common.LocalBottomBarSpace
 import com.aakash.novafork.ui.common.LocalHeroPreviewEnabled
 import com.aakash.novafork.ui.common.LocalSheetDepth
-import com.aakash.novafork.ui.common.NovaIcon
-import com.aakash.novafork.ui.common.NovaMenuItem
 import com.aakash.novafork.ui.common.OnTabReselect
 import com.aakash.novafork.ui.common.PictureStatusBar
 import com.aakash.novafork.ui.common.RatingPill
+import com.aakash.novafork.ui.common.RemoveFromContinueWatchingItem
 import com.aakash.novafork.ui.common.ScanBanner
 import com.aakash.novafork.ui.common.HomeSectionGap
 import com.aakash.novafork.ui.common.LocalHeroStyle
@@ -535,18 +534,7 @@ internal fun ContinueWatchingCard(
         title = card.displayTitle(),
         actions = actions,
         modifier = modifier,
-        // Apple TV's "Remove from Up Next": it forgets where it was left, so it leaves the row.
-        extraItems = { close ->
-            NovaMenuItem(
-                text = { Text("Remove from Continue Watching") },
-                destructive = true,
-                leadingIcon = { NovaIcon(R.drawable.ic_close, contentDescription = null) },
-                onClick = {
-                    close()
-                    actions.setWatched(card.id, false)
-                },
-            )
-        },
+        extraItems = { close -> RemoveFromContinueWatchingItem(card.id, actions, close) },
     ) { openMenu ->
         PhoneLandscapeCard(
             card = card,
