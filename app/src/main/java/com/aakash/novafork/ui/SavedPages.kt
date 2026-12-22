@@ -39,6 +39,7 @@ internal object SavedPages {
         is Route.Playlist -> "playlist:${route.playlistId}"
         is Route.SettingsPage -> "section:${route.section}"
         is Route.Person -> "person:${route.name}"
+        is Route.Genre -> "genre:${route.name}"
         is Route.Channels -> "channels:${route.url}"
     }
 
@@ -62,6 +63,7 @@ internal object SavedPages {
             "playlist" -> what.toLongOrNull()?.let { Route.Playlist(it) }
             "section" -> Route.SettingsPage(what)
             "person" -> Route.Person(what)
+            "genre" -> Route.Genre(what)
             "channels" -> Route.Channels(what)
             else -> null
         }

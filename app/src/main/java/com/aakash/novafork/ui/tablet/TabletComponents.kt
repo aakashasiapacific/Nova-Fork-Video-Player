@@ -5,6 +5,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.InteractionSource
@@ -87,6 +88,7 @@ import com.aakash.novafork.ui.common.ProgressStrip
 import com.aakash.novafork.ui.common.SourceDot
 import com.aakash.novafork.ui.common.WatchedBadge
 import com.aakash.novafork.ui.common.WatchedMark
+import com.aakash.novafork.ui.common.rightClick
 import com.aakash.novafork.ui.theme.Spacing
 import com.aakash.novafork.ui.common.bottomScrim
 import com.aakash.novafork.ui.common.iosOverscroll
@@ -220,12 +222,13 @@ internal fun TabletBackButton(onClick: () -> Unit, modifier: Modifier = Modifier
     }
 }
 
-/** Non-interactive genre tag (genres are labels, not filters). */
+/** A genre on a title page: tapping it opens that genre's titles. */
 @Composable
-internal fun TabletTag(text: String, modifier: Modifier = Modifier) {
+internal fun TabletTag(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val shape = RoundedCornerShape(8.dp)
     Surface(
-        modifier = modifier,
-        shape = RoundedCornerShape(8.dp),
+        modifier = modifier.clip(shape).clickable(onClickLabel = "Show $text", onClick = onClick),
+        shape = shape,
         color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.6f),
         contentColor = MaterialTheme.colorScheme.onSurface,
     ) {
@@ -315,6 +318,7 @@ internal fun TabletPosterCard(
                 scaleX = scale
                 scaleY = scale
             }
+            .rightClick(onLongClick)
             .combinedClickable(
                 interactionSource = interactionSource,
                 indication = null,
@@ -422,6 +426,7 @@ internal fun TabletLandscapeCard(
             }
             .aspectRatio(16f / 9f)
             .shadow(4.dp, shape)
+            .rightClick(onLongClick)
             .combinedClickable(
                 interactionSource = interactionSource,
                 indication = LocalIndication.current,
@@ -512,6 +517,7 @@ internal fun TabletStillCard(
                 scaleX = scale
                 scaleY = scale
             }
+            .rightClick(onLongClick)
             .combinedClickable(
                 interactionSource = interactionSource,
                 indication = null,

@@ -441,6 +441,8 @@ data class FolderUi(
     val videoCount: Int = 0,
     /** Shown instead of the video count when that isn't known (live listings): "Library", "Folder". */
     val note: String? = null,
+    /** Up to three posters of the library's titles in it, shown in place of the folder's icon. */
+    val posters: List<Artwork> = emptyList(),
 )
 
 @Immutable

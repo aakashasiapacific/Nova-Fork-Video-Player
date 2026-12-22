@@ -153,6 +153,7 @@ import com.aakash.novafork.ui.common.NovaTextField
 import com.aakash.novafork.ui.common.OnTabReselect
 import com.aakash.novafork.ui.common.iosScrollIndicator
 import com.aakash.novafork.ui.common.rememberRowSnap
+import com.aakash.novafork.ui.common.rightClick
 import com.aakash.novafork.ui.common.stretchWithPull
 import com.aakash.novafork.ui.theme.AudioTheme
 import com.aakash.novafork.ui.theme.NovaColors
@@ -1443,6 +1444,7 @@ private fun AlbumTileContent(album: Album, onClick: () -> Unit, onLongClick: () 
     Column(
         Modifier
             .padding(bottom = 18.dp)
+            .rightClick(onLongClick)
             .combinedClickable(interactionSource = press, indication = null, onClick = onClick, onLongClickLabel = "More", onLongClick = onLongClick),
     ) {
         Box(
@@ -1550,6 +1552,10 @@ private fun SongRow(song: SongEntity, ctx: PageContext, onClick: () -> Unit, onR
                                 )
                             }
                         }
+                        .rightClick {
+                            pressed = true
+                            menuOpen = true
+                        }
                         .combinedClickable(
                             interactionSource = touch,
                             indication = null,
@@ -1623,7 +1629,10 @@ private fun TrackRow(song: SongEntity, ctx: PageContext, onClick: () -> Unit) {
                 },
             ) {
                 Column(
-                    Modifier.combinedClickable(
+                    Modifier.rightClick {
+                        pressed = true
+                        menuOpen = true
+                    }.combinedClickable(
                         onClick = onClick,
                         onLongClickLabel = "More",
                         onLongClick = {

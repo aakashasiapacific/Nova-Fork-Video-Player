@@ -49,6 +49,9 @@ sealed interface Route {
     /** An actor's or director's page: the library's movies and shows with [name] in their credits. */
     data class Person(val name: String) : Route
 
+    /** The library's movies and shows of one genre, from its name on a title page. */
+    data class Genre(val name: String) : Route
+
     /** Preferences › Hidden Videos: what was hidden from the library, each with "Unhide". */
     data object HiddenVideos : Route
 
@@ -66,7 +69,7 @@ sealed interface Route {
 val Route.top: TopDestination
     get() = when (this) {
         Route.Home, Route.Library, Route.ContinueWatching, Route.UpNext, Route.History, is Route.VideoDetails, is Route.ShowDetails, is Route.Playlist,
-        is Route.Person, Route.Upcoming, is Route.Channels,
+        is Route.Person, is Route.Genre, Route.Upcoming, is Route.Channels,
         -> TopDestination.VIDEO
         // Sources are under Settings.
         Route.Browse, is Route.BrowseDir, Route.Settings, is Route.SettingsPage, Route.HiddenVideos, Route.LibraryHealth -> TopDestination.SETTINGS
@@ -310,6 +313,8 @@ data class AppUiState(
     val channels: ChannelsUi? = null,
     /** An actor's or director's page (route Person): the library's movies and shows they are credited in, newest first. */
     val person: List<LibraryItemUi> = emptyList(),
+    /** Set while route is [Route.Genre]: that genre's movies and shows, newest first. */
+    val genre: List<LibraryItemUi> = emptyList(),
     /** Hidden Videos (route HiddenVideos): what was hidden from the library. */
     val hidden: List<HiddenItemUi> = emptyList(),
     /** Library Health (route LibraryHealth). */
@@ -369,6 +374,7 @@ interface AppActions {
 
     /** Opens the page of an actor or director: the library's titles with [name] in their credits. */
     fun openPerson(name: String) = navigate(Route.Person(name))
+    fun openGenre(name: String) = navigate(Route.Genre(name))
 
     /** Hides a video from the library's screens (Browse still lists it); nothing is deleted. */
     fun hideVideo(videoId: Long) {}

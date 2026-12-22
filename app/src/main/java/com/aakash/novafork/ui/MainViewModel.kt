@@ -701,6 +701,7 @@ class MainViewModel(app: Application, private val savedState: SavedStateHandle) 
             upcoming = if (route == Route.Upcoming) upcomingOf(index) else emptyList(),
             channels = user.channels?.takeIf { route is Route.Channels && route.url == it.url },
             person = (route as? Route.Person)?.let { UiMappers.person(index, it.name) }.orEmpty(),
+            genre = (route as? Route.Genre)?.let { UiMappers.genre(index, it.name) }.orEmpty(),
             health = if (route == Route.LibraryHealth) UiMappers.libraryHealth(index) else LibraryHealthUi(),
             hidden = if (route == Route.HiddenVideos) UiMappers.hiddenVideos(index, hiddenVideoIds.value) else emptyList(),
             playlist = openPlaylist?.let { UiMappers.playlistDetails(index, it.id, it.name, lists.openVideoIds) },

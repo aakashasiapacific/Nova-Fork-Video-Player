@@ -5,8 +5,8 @@
      transfer to a new device. settings.xml holds API keys and the OpenSubtitles password, the
      database share passwords and server sign-ins.
      Only what is listed goes: the crash report, ui.xml ("asked for the storage permission
-     already"), media_servers.xml (the install id media servers know this device by) and
-     backup.xml (when a backup file was last saved here) stay with this install, and a new file
+     already"), media_servers.xml (the install id media servers know this device by),
+     backup.xml (when a backup file was last saved here) and app_lock.xml ("Lock Nova Fork") stay with this install, and a new file
      of the app's stays too until it is listed. The downloaded subtitles (filed under the
      database's video ids) and a restore's waiting entries belong to the database and travel with
      it. Android adds the database's -journal and -wal files to its entry itself.

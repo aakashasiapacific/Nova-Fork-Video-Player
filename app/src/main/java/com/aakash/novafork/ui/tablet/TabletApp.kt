@@ -233,6 +233,13 @@ private fun TabletPage(state: AppUiState, actions: AppActions, layout: DeviceLay
             actions = actions,
             modifier = pageModifier,
         )
+        // The same page as a person's: a name over the library's posters.
+        is Route.Genre -> PhonePersonScreen(
+            name = route.name,
+            items = state.genre,
+            actions = actions,
+            modifier = pageModifier,
+        )
         Route.HiddenVideos -> PhoneHiddenVideosScreen(
             items = state.hidden,
             actions = actions,

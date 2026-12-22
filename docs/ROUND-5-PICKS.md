@@ -56,9 +56,9 @@ by type. He had not picked them in November; he has now approved them.
 - [x] 40. Podcasts from a feed link. (`7366560`)
 
 ## Look and feel
-- [ ] 41. A small watched ring beside each season in the menu.
-- [ ] 42. Tap a genre to see that genre.
-- [ ] 43. Folder rows show their posters.
+- [x] 41. A small watched ring beside each season in the menu. (`bd525cc`)
+- [x] 42. Tap a genre to see that genre. (`abba716`)
+- [x] 43. Folder rows show their posters. (`d1ba5c0`)
 - [x] 44. Tablet: lyrics beside the cover in Now Playing. (`7366560`)
-- [ ] 45. DeX: right-click opens the "…" menu.
-- [ ] 46. Lock the whole app with your fingerprint.
+- [x] 45. DeX: right-click opens the "…" menu. (`6d4238f`)
+- [x] 46. Lock the whole app with your fingerprint. (`fa8271b`)

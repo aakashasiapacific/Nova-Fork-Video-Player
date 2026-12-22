@@ -115,7 +115,7 @@ internal fun TabletVideoDetailsScreen(
                             .weight(1f, fill = false)
                             .widthIn(max = 760.dp),
                     ) {
-                        VideoHeadline(details)
+                        VideoHeadline(details, actions)
                         Spacer(Modifier.height(28.dp))
                         VideoBody(details, actions)
                     }
@@ -126,7 +126,7 @@ internal fun TabletVideoDetailsScreen(
                         TabletDetailsPoster(details.artwork, details.title, CompactDetailPosterWidth)
                         Spacer(Modifier.width(28.dp))
                     }
-                    Column(Modifier.weight(1f)) { VideoHeadline(details) }
+                    Column(Modifier.weight(1f)) { VideoHeadline(details, actions) }
                 }
                 Spacer(Modifier.height(28.dp))
                 VideoBody(details, actions)
@@ -138,7 +138,7 @@ internal fun TabletVideoDetailsScreen(
 }
 
 @Composable
-private fun VideoHeadline(details: VideoDetailsUi) {
+private fun VideoHeadline(details: VideoDetailsUi, actions: AppActions) {
     Column {
         Text(
             text = details.title,
@@ -173,7 +173,7 @@ private fun VideoHeadline(details: VideoDetailsUi) {
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                details.genres.forEach { TabletTag(it) }
+                details.genres.forEach { TabletTag(it, onClick = { actions.openGenre(it) }) }
             }
         }
     }
