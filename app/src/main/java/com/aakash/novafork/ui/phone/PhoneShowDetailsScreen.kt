@@ -199,14 +199,16 @@ fun PhoneShowDetailsScreen(
             }
             item(key = "seasons") {
                 Column(Modifier.padding(top = dims.sectionSpacing)) {
-                    if (seasons.size > 1) {
-                        // Apple TV's season picker: "Season 1 ⌄" opening a menu of the seasons.
+                    val hasOptions = season != null && season.episodes.isNotEmpty()
+                    if (seasons.size > 1 || hasOptions) {
+                        // Apple TV's season picker: "Season 1 ⌄" opening a menu of the seasons, then
+                        // how their episodes are listed. A show with one season has only the latter.
                         var seasonMenu by remember { mutableStateOf(false) }
                         Box(Modifier.padding(horizontal = dims.gutter)) {
                             Row(
                                 Modifier
                                     .clip(RoundedCornerShape(8.dp))
-                                    .clickable(onClickLabel = "Choose a season") { seasonMenu = true }
+                                    .clickable(onClickLabel = if (seasons.size > 1) "Choose a season" else "Episode options") { seasonMenu = true }
                                     .padding(vertical = 6.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
@@ -225,19 +227,21 @@ fun PhoneShowDetailsScreen(
                                         .graphicsLayer { rotationZ = turn },
                                 )
                             }
-                            NovaDropdownMenu(expanded = seasonMenu, onDismissRequest = { seasonMenu = false }, title = "Seasons") {
-                                seasons.forEach { s ->
-                                    NovaMenuItem(
-                                        text = { Text("${s.title} · ${s.episodes.size}") },
-                                        checked = s.number == season?.number,
-                                        onClick = {
-                                            seasonMenu = false
-                                            selectedSeason = s.number
-                                        },
-                                    )
+                            NovaDropdownMenu(expanded = seasonMenu, onDismissRequest = { seasonMenu = false }, title = if (seasons.size > 1) "Seasons" else null) {
+                                if (seasons.size > 1) {
+                                    seasons.forEach { s ->
+                                        NovaMenuItem(
+                                            text = { Text("${s.title} · ${s.episodes.size}") },
+                                            checked = s.number == season?.number,
+                                            onClick = {
+                                                seasonMenu = false
+                                                selectedSeason = s.number
+                                            },
+                                        )
+                                    }
+                                    if (hasOptions) NovaMenuDivider()
                                 }
-                                if (season != null && season.episodes.isNotEmpty()) {
-                                    NovaMenuDivider()
+                                if (season != null && hasOptions) {
                                     SeasonOptionItems(season, actions, close = { seasonMenu = false })
                                 }
                             }
