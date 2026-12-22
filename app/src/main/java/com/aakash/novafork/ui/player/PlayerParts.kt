@@ -233,7 +233,7 @@ internal fun PlayerToggleButton(
                 Box(
                     Modifier
                         .align(Alignment.BottomCenter)
-                        .offset(y = 7.dp)
+                        .offset(y = 5.dp)
                         .size(4.dp)
                         .clip(CircleShape)
                         .background(accent),
