@@ -45,7 +45,7 @@ object WatchedMatcher {
         val missing = LinkedHashMap<String, Int?>()
         for (item in watched) {
             val found = (if (item.isShow) shows else movies).find(item)
-            val videos = if (item.isShow) found.filter { it.holds(item.season, item.episode) } else found
+            val videos = if (item.isShow) episodesOf(found, item) else found
             if (videos.isNotEmpty()) {
                 matched++
                 videos.mapTo(ids) { it.videoId }
@@ -58,6 +58,17 @@ object WatchedMatcher {
             if (episodes == null) name else "$name · $episodes ${if (episodes == 1) "episode" else "episodes"}"
         }
         return WatchedMatch(ids, matched, lines.sortedBy { it.lowercase() })
+    }
+
+    /**
+     * The files of [show] with the episode [wanted]. Files numbered through ("Frieren - 12", no
+     * season) are compared by that number, only when all the show's files are and one file has it.
+     */
+    private fun episodesOf(show: List<LibraryTitle>, wanted: WatchedTitle): List<LibraryTitle> {
+        val placed = show.filter { it.holds(wanted.season, wanted.episode) }
+        val number = wanted.absolute
+        if (placed.isNotEmpty() || number == null || show.any { it.season != null }) return placed
+        return show.filter { file -> file.episode?.let { number in it..(file.episodeEnd ?: it) } == true }.takeIf { it.size == 1 }.orEmpty()
     }
 
     private fun LibraryTitle.holds(wantedSeason: Int?, wantedEpisode: Int?): Boolean {
