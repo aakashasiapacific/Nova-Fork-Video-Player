@@ -1,5 +1,6 @@
 package com.aakash.novafork.sources.net
 
+import com.aakash.novafork.core.webdav.DavEntry
 import com.aakash.novafork.core.webdav.WebDavClient
 import com.aakash.novafork.data.NetworkLocation
 import com.aakash.novafork.data.db.SourceEntity
@@ -159,6 +160,19 @@ class WebDavSourceTest {
                 // As it should.
             }
         }
+    }
+
+    /** Names from a Mac or Linux may begin or end with a space: it belongs to the address. */
+    @Test
+    fun spacesAroundANameStayInItsAddress() {
+        val location = requireNotNull(NetworkLocation.parse("https://cloud.example.com/dav"))
+        val entries = WebDavRules.entries(
+            location,
+            "Movies",
+            listOf(DavEntry("Heat (1995) ", isCollection = true), DavEntry(" Up.mkv", isCollection = false)),
+        )
+        assertEquals(listOf("Movies/Heat (1995) ", "Movies/ Up.mkv"), entries.map { it.path })
+        assertEquals("https://cloud.example.com/dav/Movies/%20Up.mkv", entries[1].playUri)
     }
 
     @Test

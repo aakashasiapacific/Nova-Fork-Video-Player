@@ -100,8 +100,9 @@ internal object WebDavRules {
     /** The entries of the folder at [folderPath] below [location]; videos carry their URI. */
     fun entries(location: NetworkLocation, folderPath: String, entries: List<DavEntry>): List<RemoteEntry> =
         entries.mapNotNull { entry ->
-            val name = entry.name.trim()
-            if (name.isEmpty() || '/' in name) return@mapNotNull null
+            // As the server has it: a space at either end is part of the address.
+            val name = entry.name
+            if (name.isBlank() || '/' in name) return@mapNotNull null
             val path = if (folderPath.isEmpty()) name else "$folderPath/$name"
             RemoteEntry(
                 name = name,
