@@ -51,6 +51,8 @@ import com.aakash.novafork.ui.common.FolderBookmarks
 import com.aakash.novafork.ui.model.AppActions
 import com.aakash.novafork.ui.model.AppUiState
 import com.aakash.novafork.ui.model.BackupUi
+import com.aakash.novafork.ui.model.ImportWatchedUi
+import com.aakash.novafork.ui.model.MatchFilesUi
 import com.aakash.novafork.ui.model.TitlePersonalUi
 import com.aakash.novafork.ui.model.VideoCardUi
 import com.aakash.novafork.ui.model.HomeUi
@@ -535,7 +537,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app), AppActions {
             upcoming = if (route == Route.Upcoming) upcomingOf(index) else emptyList(),
             channels = user.channels?.takeIf { route is Route.Channels && route.url == it.url },
             person = (route as? Route.Person)?.let { UiMappers.person(index, it.name) }.orEmpty(),
-            health = if (route == Route.LibraryHealth) UiMappers.libraryHealth(index) else LibraryHealthUi(),
+            yearReviews = if (route == Route.YearInReview) yearReviews(index, graph.titleNotes.notes.value) else emptyList(),
+            health = if (route == Route.LibraryHealth || route == Route.MatchFiles) UiMappers.libraryHealth(index) else LibraryHealthUi(),
             hidden = if (route == Route.HiddenVideos) UiMappers.hiddenVideos(index, hiddenVideoIds.value) else emptyList(),
             playlist = openPlaylist?.let { UiMappers.playlistDetails(index, it.id, it.name, lists.openVideoIds) },
             search = searchMemo[Triple(index, user.query, music)].copy(recent = user.recentSearches),
@@ -1606,6 +1609,23 @@ class MainViewModel(app: Application) : AndroidViewModel(app), AppActions {
         }
     }
 
+    // Import Watched and Match Files (see LibraryTools)
+
+    private val tools: LibraryTools by lazy {
+        LibraryTools(graph.app.contentResolver, graph.database, graph.library, graph.appScope, { latestIndex }, ::tmdbErrorText, { it.toUi() }, { it.toSearchResult() })
+    }
+
+    override fun importWatchedState(): StateFlow<ImportWatchedUi> = tools.imported
+    override fun matchFilesState(): StateFlow<MatchFilesUi> = tools.matching
+    override fun openMatchFiles() = tools.openMatching()
+    override fun toggleMatch(key: String) = tools.toggle(key)
+    override fun selectAllMatches(selected: Boolean) = tools.selectAll(selected)
+    override fun chooseMatch(key: String, choice: IdentifyResultUi) = tools.choose(key, choice)
+    override fun matchSelected() = tools.matchSelected()
+
+    /** The file MainActivity's picker returned for Import Watched. */
+    fun readWatchedList(uri: Uri) = tools.importWatched(uri)
+
     private fun updateIdentifyDialog(transform: (DialogUi.Identify) -> DialogUi.Identify) {
         local.update { state ->
             val dialog = state.dialog as? DialogUi.Identify ?: return@update state
@@ -2008,7 +2028,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app), AppActions {
         }
     }
 
-    override fun confirmRestore() {
+    override fun confirmRestore(progressOnly: Boolean) {
         // The summary stays up meanwhile, so the restore can be confirmed again once the job is done.
         if (backup.value.working) {
             showMessage(BACKUP_BUSY)
@@ -2020,7 +2040,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app), AppActions {
         if (candidate == null) return
         // In the app's scope: leaving the screen must not stop a restore halfway.
         runBackupJob("Couldn't restore the backup", graph.appScope) {
-            val report = backups.restore(candidate)
+            val report = backups.restore(candidate, progressOnly)
             backup.update { it.copy(waiting = report.waiting.total) }
             showMessage(restoreMessage(report))
             if (report.addedSourceIds.isNotEmpty()) scanRestoredSources(report.addedSourceIds)

@@ -408,7 +408,11 @@ data class TitlePersonalUi(
 
 /** What the Library Health page lists: groups of things that need a look, each with its items. */
 @Immutable
-data class LibraryHealthUi(val groups: List<HealthGroupUi> = emptyList()) {
+data class LibraryHealthUi(
+    val groups: List<HealthGroupUi> = emptyList(),
+    /** Films and shows without details: what Match Files lists. */
+    val matchable: Int = 0,
+) {
     val problemCount: Int get() = groups.sumOf { it.items.size }
 }
 

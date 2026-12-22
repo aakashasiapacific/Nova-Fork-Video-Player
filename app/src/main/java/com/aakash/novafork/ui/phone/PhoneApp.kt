@@ -637,6 +637,8 @@ private fun PhonePage(state: AppUiState, actions: AppActions) {
             actions = actions,
             modifier = pageModifier,
         )
+        Route.MatchFiles, Route.ImportWatched, Route.NameHelp, Route.YearInReview ->
+            LibraryToolPage(state = state, actions = actions, modifier = pageModifier)
         is Route.Playlist -> PhonePlaylistScreen(
             playlist = state.playlist?.takeIf { it.id == route.playlistId },
             actions = actions,

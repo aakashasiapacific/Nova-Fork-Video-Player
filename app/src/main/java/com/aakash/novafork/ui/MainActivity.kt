@@ -95,6 +95,10 @@ class MainActivity : ComponentActivity() {
             if (uri != null) viewModel.writeLibraryCsv(uri)
         }
 
+    private val watchedOpener = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) viewModel.readWatchedList(uri)
+    }
+
     private val backupFolderPicker = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri != null) {
             try {
@@ -242,6 +246,15 @@ class MainActivity : ComponentActivity() {
                     librarySaver.launch("NovaFork-library-${LocalDate.now()}.csv")
                 } catch (e: ActivityNotFoundException) {
                     viewModel.showMessage("This device has no file picker to save with")
+                }
+            }
+
+            override fun importWatched() {
+                try {
+                    // File managers disagree on the types of .csv, .json and .zip files: any file may be picked, the reader says if it is not one.
+                    watchedOpener.launch(arrayOf("*/*"))
+                } catch (e: ActivityNotFoundException) {
+                    viewModel.showMessage("This device has no file picker to open a file with")
                 }
             }
 

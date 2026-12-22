@@ -40,6 +40,7 @@ import com.aakash.novafork.ui.adaptive.LocalNovaDimens
 import com.aakash.novafork.ui.adaptive.dimensFor
 import com.aakash.novafork.ui.adaptive.rememberDeviceLayout
 import com.aakash.novafork.ui.dialogs.NovaDialogs
+import com.aakash.novafork.ui.model.AppActions
 import com.aakash.novafork.ui.model.AppUiState
 import com.aakash.novafork.ui.model.NoOpAppActions
 import com.aakash.novafork.ui.phone.PhoneApp
@@ -216,8 +217,7 @@ private object ArtPainter {
  * model behind it. Reports the layout family it picked for the configuration under test.
  */
 @Composable
-fun AppUnderTest(state: AppUiState, onLayout: (DeviceLayout) -> Unit) {
-    val actions = remember { NoOpAppActions() }
+fun AppUnderTest(state: AppUiState, actions: AppActions = remember { NoOpAppActions() }, onLayout: (DeviceLayout) -> Unit) {
     val settings = state.settings.settings
     NovaTheme(settings.themeMode) {
         val layout = rememberDeviceLayout(settings.layoutMode)

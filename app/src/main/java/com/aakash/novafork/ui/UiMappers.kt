@@ -788,7 +788,7 @@ object UiMappers {
             }
             .sortedWith(compareBy(NaturalOrder) { it.title })
         if (unparsed.isNotEmpty()) groups += HealthGroupUi(HealthKind.UNPARSED_EPISODES, unparsed)
-        return LibraryHealthUi(groups)
+        return LibraryHealthUi(groups, matchable = unmatchedRows(index).size)
     }
 
     /**
