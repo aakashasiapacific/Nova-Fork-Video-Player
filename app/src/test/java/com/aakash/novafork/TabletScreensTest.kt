@@ -271,7 +271,10 @@ class TabletScreensTest {
 
     @Test fun homeContinueMenu() = captureAfter("tablet_home_continue_menu", FakeScreens.home()) {
         compose.onAllNodes(hasClickLabel("Play") and hasLongClickAction()).onFirst().performSemanticsAction(SemanticsActions.OnLongClick)
-        compose.mainClock.advanceTimeBy(800)
+        repeat(4) {
+            compose.mainClock.advanceTimeBy(200)
+            compose.waitForIdle()
+        }
         compose.onNodeWithText("Remove from Continue Watching").assertExists()
     }
 
