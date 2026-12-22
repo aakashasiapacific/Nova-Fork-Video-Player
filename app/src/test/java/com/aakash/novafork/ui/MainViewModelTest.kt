@@ -234,4 +234,32 @@ class MainViewModelTest {
         assertEquals(null, SavedPages.decode(listOf("audio")))
         assertEquals(null, SavedPages.decode(null))
     }
+
+    /** A folder on a share that couldn't be listed is listed again when the Wi-Fi is back (25). */
+    @Test
+    fun aFailedFolderReloadsWhenTheNetworkReturns() {
+        com.aakash.novafork.TestFileServer(ByteArray(0)).use { server ->
+            server.status = 500
+            val location = server.url.substringBeforeLast('/')
+            val dav = com.aakash.novafork.data.db.SourceEntity(id = 77, type = com.aakash.novafork.data.db.SourceType.WEBDAV, name = "NAS", location = location)
+            runBlocking(kotlinx.coroutines.Dispatchers.IO) { graph.database.sourceDao().insert(dav) }
+            val vm = started()
+            vm.navigate(Route.BrowseDir(77, ""))
+            waitUntil("an error") { vm.state.value.browseDir?.error != null }
+            pass(300)
+            val before = server.ranges.size
+            val callbacks = shadowOf(app.getSystemService(android.net.ConnectivityManager::class.java)).networkCallbacks.toList()
+            val wifi = org.robolectric.shadows.ShadowNetworkCapabilities.newInstance()
+            shadowOf(wifi).addTransportType(android.net.NetworkCapabilities.TRANSPORT_WIFI)
+            for ((id, lost) in listOf(5 to true, 6 to false)) callbacks.forEach {
+                val network = org.robolectric.shadows.ShadowNetwork.newInstance(id)
+                it.onCapabilitiesChanged(network, wifi)
+                if (lost) it.onLost(network)
+            }
+            waitUntil("another try") {
+                shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(100))
+                server.ranges.size > before
+            }
+        }
+    }
 }

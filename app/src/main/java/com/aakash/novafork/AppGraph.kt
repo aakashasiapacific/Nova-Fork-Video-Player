@@ -9,6 +9,7 @@ import com.aakash.novafork.data.LibraryRepository
 import com.aakash.novafork.data.LibraryRepositoryImpl
 import com.aakash.novafork.data.Network
 import com.aakash.novafork.data.NetworkBrowser
+import com.aakash.novafork.data.NetworkWatch
 import com.aakash.novafork.data.PlaybackOptions
 import com.aakash.novafork.data.PrefsSettingsStore
 import com.aakash.novafork.data.RemoteProgressReporter
@@ -87,6 +88,9 @@ class AppGraph(val app: Application) {
     val smb: SmbBrowser by lazy {
         SmbBrowserImpl(credentialsFor = { host, share -> library.smbCredentials(host, share) })
     }
+
+    /** The network coming and going. */
+    val network: NetworkWatch by lazy { NetworkWatch(app) }
 
     /**
      * FTP, SFTP, NFS, UPnP and WebDAV (sources/net), and Jellyfin, Emby and Plex (sources/media):

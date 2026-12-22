@@ -23,6 +23,7 @@ import com.aakash.novafork.core.tmdb.TmdbDisabledException
 import com.aakash.novafork.core.tmdb.TmdbException
 import com.aakash.novafork.data.IdentifyType
 import com.aakash.novafork.data.LibraryDiagnostics
+import com.aakash.novafork.data.LinkChange
 import com.aakash.novafork.data.NetworkLocation
 import com.aakash.novafork.data.NetworkSourceInput
 import com.aakash.novafork.data.NetworkSources
@@ -42,6 +43,7 @@ import com.aakash.novafork.data.backup.RestoreReport
 import com.aakash.novafork.data.db.ArtworkChoiceEntity
 import com.aakash.novafork.data.db.SourceEntity
 import com.aakash.novafork.data.db.SourceType
+import com.aakash.novafork.download.VideoDownloads
 import com.aakash.novafork.data.db.VideoKind
 import com.aakash.novafork.data.db.VideoWithMeta
 import com.aakash.novafork.data.music.MusicLibraryData
@@ -613,6 +615,9 @@ class MainViewModel(app: Application, private val savedState: SavedStateHandle) 
                 .collect { route -> if (route != null) openListing(route.sourceId, route.path, refresh = false) }
         }
         viewModelScope.launch {
+            graph.network.changes.collect { change -> if (change == LinkChange.BACK) onNetworkBack() }
+        }
+        viewModelScope.launch {
             // Bookmarks left behind by sources removed before that cleaned up after itself.
             try {
                 for (id in FolderBookmarks.all.map { it.sourceId }.distinct()) {
@@ -919,6 +924,25 @@ class MainViewModel(app: Application, private val savedState: SavedStateHandle) 
     fun onAppReturned() {
         graph.onMainScreenCreated()
         refreshQuietly()
+    }
+
+    /** The Wi-Fi returned: a folder that couldn't be listed is listed again, and what failed to scan or download goes on. */
+    private suspend fun onNetworkBack() {
+        delay(NETWORK_SETTLES_MS)
+        if (graph.startedActivities.value > 0) VideoDownloads.onAppOpened(getApplication<Application>())
+        val open = local.value.backStack.lastOrNull() as? Route.BrowseDir
+        if (open != null && local.value.listings[ListingKey(open.sourceId, open.path)]?.error != null) {
+            openListing(open.sourceId, open.path, refresh = true)
+        }
+        try {
+            library.observeSources().first()
+                .filter { it.lastError != null && it.type !in LOCAL_TYPES }
+                .forEach { library.scanSource(it.id) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "Scanning after the network returned failed", e)
+        }
     }
 
     override fun rescanSource(sourceId: Long) {
@@ -2335,6 +2359,10 @@ class MainViewModel(app: Application, private val savedState: SavedStateHandle) 
     }
 
     private companion object {
+        /** A share takes a moment to be found once the Wi-Fi is back. */
+        const val NETWORK_SETTLES_MS = 1_500L
+        val LOCAL_TYPES = setOf(SourceType.DEVICE, SourceType.FOLDER, SourceType.STREAM)
+
         /** Lyrics search: the first read waits for start-up, later ones for a burst of changes. */
         const val LYRICS_FIRST_INDEX_MS = 4_000L
         const val HOME_SNAPSHOT_DELAY_MS = 3_000L

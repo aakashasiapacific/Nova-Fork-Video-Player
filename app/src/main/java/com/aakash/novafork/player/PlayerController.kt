@@ -490,6 +490,26 @@ class PlayerController(
         }
     }
 
+    /** Goes on with a network video when the Wi-Fi is back. */
+    private val recovery = NetworkRecovery(
+        scope,
+        graph.network.changes,
+        object : NetworkRecovery.Host {
+            override val playsNetworkVideo get() = !released && !isCasting && nowPlaying?.kind?.isLocal == false
+            override val wantsToPlay get() = this@PlayerController.wantsToPlay
+            override val failed get() = _state.value.error != null
+            override val positionMs get() = _position.value
+
+            override fun reopen() {
+                val request = lastRequest ?: return
+                // Ending early at this place again would be the connection again, not a cut-off file.
+                earlyEnd = null
+                val position = _position.value.takeIf { playbackStarted && it > 0 } ?: request.startPositionMs
+                openSession(request.copy(startPositionMs = position), carriedChoices())
+            }
+        },
+    )
+
     /** Current position for the activity's saved state. */
     val positionMs: Long get() = if (released) _position.value else currentPositionMs()
 
@@ -668,6 +688,7 @@ class PlayerController(
     private fun openSession(request: PlayRequest, carry: CarriedChoices?) {
         if (released) return
         saveProgress()
+        recovery.onOpened()
         pauseAfterReopen = false
         openJob?.cancel()
         subtitleJob?.cancel()
@@ -2250,6 +2271,7 @@ class PlayerController(
         val castingTo = _state.value.castingTo
         val message = if (castingTo != null) castErrorMessage(castingTo) else errorMessage(kind)
         audio.unregisterNoisyReceiver()
+        recovery.onFailed(wanted = _playRequested.value)
         _playRequested.value = false
         _state.update { it.copy(isPlaying = false, isBuffering = false, error = message) }
         mediaPlayer.stop()
@@ -3026,6 +3048,7 @@ class PlayerController(
     }
 
     private fun showError(message: String) {
+        recovery.onFailed(wanted = _playRequested.value)
         _playRequested.value = false
         audio.unregisterNoisyReceiver()
         _state.update { it.copy(error = message, isPlaying = false, isBuffering = false) }
