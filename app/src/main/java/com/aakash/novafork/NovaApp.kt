@@ -9,6 +9,7 @@ import coil.ImageLoaderFactory
 import com.aakash.novafork.ui.MainActivity
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 class NovaApp : Application(), ImageLoaderFactory {
@@ -37,13 +38,17 @@ class NovaApp : Application(), ImageLoaderFactory {
             if (activity is MainActivity) graph.onMainScreenCreated()
         }
 
-        override fun onActivityStarted(activity: Activity) = Unit
+        override fun onActivityStarted(activity: Activity) {
+            graph.startedActivities.update { it + 1 }
+        }
 
         override fun onActivityResumed(activity: Activity) = Unit
 
         override fun onActivityPaused(activity: Activity) = Unit
 
-        override fun onActivityStopped(activity: Activity) = Unit
+        override fun onActivityStopped(activity: Activity) {
+            graph.startedActivities.update { it - 1 }
+        }
 
         override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) = Unit
 

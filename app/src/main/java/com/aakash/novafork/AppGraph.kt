@@ -37,6 +37,7 @@ import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import okhttp3.OkHttpClient
@@ -53,6 +54,9 @@ class AppGraph(val app: Application) {
             CrashReporter.log("Background work failed", error)
         },
     )
+
+    /** How many of the app's screens are started: 0 once the whole app has been left (NovaApp counts them). */
+    val startedActivities = MutableStateFlow(0)
 
     val settings: SettingsStore by lazy { PrefsSettingsStore(app) }
 

@@ -110,6 +110,9 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
@@ -201,13 +204,51 @@ class MainViewModel(app: Application) : AndroidViewModel(app), AppActions {
         ),
     )
 
+    /** When a source last finished scanning. */
+    private val lastScanAt: Flow<Long?> = library.observeSources()
+        .map { all -> all.mapNotNull { it.lastScanAt }.maxOrNull() }
+        .distinctUntilChanged()
+
     /** Every folder with videos and how many (hidden folders too), for Preferences › Hidden Folders. */
     @Volatile
     private var allVideoFolders: List<Pair<String, Int>> = emptyList()
 
-    private val libraryIndex = combine(
-        library.observeVideos(),
-        library.observeSources(),
+    /** Whether the library is on screen: from the start until MainActivity stops, and again once it is back. */
+    private val onScreen = MutableStateFlow(true)
+
+    /** MainActivity started or stopped (the player, another app or the launcher covers it). */
+    fun onShown(on: Boolean) {
+        onScreen.value = on
+    }
+
+    /**
+     * The library's videos, followed while the library is on screen. While the player is in front
+     * nothing is: it saves its position every ten seconds, and each save would build every screen
+     * again behind it. Coming back reads the videos at once. Leaving the app altogether reads them
+     * one last time, so the Home page kept for the next start is up to date.
+     */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val videosOnScreen: Flow<List<VideoWithMeta>> = combine(onScreen, graph.startedActivities) { on, started -> on to (started > 0) }
+        .distinctUntilChanged { old, new -> old.first == new.first && (new.first || old.second == new.second) }
+        .transformLatest { (on, inPlayer) ->
+            when {
+                on -> emitAll(library.observeVideos().paced())
+                inPlayer -> Unit
+                else -> {
+                    // The player's last save lands a moment after its screen is gone.
+                    delay(LEFT_SETTLE_MS)
+                    emit(library.observeVideos().first())
+                }
+            }
+        }
+        .distinctUntilChanged(::sameLibrary)
+
+    private val libraryIndex = indexOf(videosOnScreen)
+
+    private fun indexOf(videos: Flow<List<VideoWithMeta>>): Flow<LibraryIndex> = combine(
+        videos,
+        // A finished scan writes its time even when it found nothing new; that alone changes no screen.
+        library.observeSources().map { all -> all.map { it.copy(lastScanAt = null) } }.distinctUntilChanged(),
         settingsStore.settings.map { it.preferLocalArtwork to it.hiddenFolders }.distinctUntilChanged(),
         graph.database.metadataDao().observeArtworkChoices(),
         combine(hiddenVideoIds, graph.titleOverrides.titles) { hidden, titles -> hidden to titles },
@@ -251,6 +292,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app), AppActions {
 
     /** The library as last shown, for what a long-press menu saves (an episode saves its show). */
     @Volatile private var latestIndex: LibraryIndex? = null
+
+    /** The library read afresh, for a file written just after coming back from the system's file picker. */
+    private suspend fun currentIndex(): LibraryIndex = indexOf(library.observeVideos()).flowOn(Dispatchers.Default).first()
 
     /**
      * The Watchlist and Favorites in the sort picked for the library: by title, year or rating;
@@ -347,8 +391,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app), AppActions {
             PlaylistsState(all = all, open = open, openVideoIds = if (open != null) playlistVideoIds(open.id) else emptyList())
         }
 
-    val state: StateFlow<AppUiState> = combine(
-        libraryIndex,
+    /** The newest of everything the screens are made of. */
+    private val inputs: Flow<Inputs> = combine(
+        combine(libraryIndex, lastScanAt) { index, scannedAt -> index to scannedAt },
         library.scanState,
         settingsStore.settings,
         local,
@@ -356,9 +401,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app), AppActions {
         combine(playlists, musicLibrary, watchlist, videoFavorites, graph.titleExtras.changes) { lists, music, saved, starred, _ ->
             Saved(lists, music, saved, starred)
         },
-    ) { index, scan, settings, user, extra ->
-        assemble(index, scan, settings, user, extra.lists, extra.music, extra.watchlist, extra.favorites)
-    }
+    ) { (index, scannedAt), scan, settings, user, extra -> Inputs(index, scannedAt, scan, settings, user, extra) }
+
+    val state: StateFlow<AppUiState> = combine(inputs, onScreen) { input, on -> input to on }
+        // Behind the player only a changed library is worth it; the rest is caught up on coming back.
+        .filter { (input, on) -> on || input.index !== latestIndex }
+        .map { (input, _) -> assemble(input) }
         .flowOn(Dispatchers.Default)
         // Seeded with the real settings so the first frame already has the right theme and layout,
         // and with the last Home page, so the app opens on something at once (see HomeSnapshot).
@@ -428,7 +476,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app), AppActions {
         viewModelScope.launch {
             // Keep the latest Home on disk for the next start (a few seconds after it settles).
             state.map { it.home }.distinctUntilChanged().collectLatest { home ->
-                delay(HOME_SNAPSHOT_DELAY_MS)
+                // Left the app: nothing more to wait for, and it may not run much longer.
+                if (onScreen.value) delay(HOME_SNAPSHOT_DELAY_MS)
                 withContext(Dispatchers.IO) { HomeSnapshot.write(getApplication<Application>().filesDir, home) }
             }
         }
@@ -459,16 +508,25 @@ class MainViewModel(app: Application) : AndroidViewModel(app), AppActions {
         }
     }
 
-    private fun assemble(
-        index: LibraryIndex,
-        scan: ScanState,
-        settings: Settings,
-        user: LocalState,
-        lists: PlaylistsState,
-        music: MusicLibraryData,
-        saved: List<String>,
-        starred: List<String>,
-    ): AppUiState {
+    /** What [assemble] works from. */
+    private class Inputs(
+        val index: LibraryIndex,
+        val lastScanAt: Long?,
+        val scan: ScanState,
+        val settings: Settings,
+        val user: LocalState,
+        val extra: Saved,
+    )
+
+    private fun assemble(input: Inputs): AppUiState {
+        val index = input.index
+        val scan = input.scan
+        val settings = input.settings
+        val user = input.user
+        val lists = input.extra.lists
+        val music = input.extra.music
+        val saved = input.extra.watchlist
+        val starred = input.extra.favorites
         latestIndex = index
         val route = user.backStack.lastOrNull() ?: Route.Home
         val previewKey = user.previewKey
@@ -538,7 +596,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app), AppActions {
                 duplicateBytes = if (stats != null) duplicateBytesMemo[index] else 0L,
                 videoCount = index.allVideos.size,
                 songCount = music.songs.size,
-                lastScanAt = index.sources.mapNotNull { it.lastScanAt }.maxOrNull(),
+                lastScanAt = input.lastScanAt,
                 videoFolders = if (stats != null) allVideoFolders else emptyList(),
             ),
             scan = UiMappers.scan(scan),
@@ -1921,9 +1979,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app), AppActions {
      */
     /** Preferences › Library › Export Library: every title as a CSV row (the files are untouched). */
     fun writeLibraryCsv(uri: Uri) {
-        val index = latestIndex ?: return
         val resolver = getApplication<Application>().contentResolver
         launchSafely("Couldn't save the library list") {
+            val index = currentIndex()
             val rows = index.allVideos.sortedWith(compareBy({ it.kind.name }, { (it.showTitle ?: it.title).lowercase() }, { it.video.season ?: 0 }, { it.video.episode ?: 0 }))
             val text = buildString {
                 appendLine("Kind,Title,Year,Show,Season,Episode,Length (min),Watched,Source,File")
@@ -1953,9 +2011,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app), AppActions {
     }
 
     fun writeHistoryCsv(uri: Uri) {
-        val index = latestIndex ?: return
         val resolver = getApplication<Application>().contentResolver
         launchSafely("Couldn't save the history") {
+            val index = currentIndex()
             val rows = index.allVideos
                 .filter { it.video.lastPlayedAt != null || it.video.playCount > 0 }
                 .sortedByDescending { it.video.lastPlayedAt ?: 0L }
@@ -2192,6 +2250,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app), AppActions {
         /** Lyrics search: the first read waits for start-up, later ones for a burst of changes. */
         const val LYRICS_FIRST_INDEX_MS = 4_000L
         const val HOME_SNAPSHOT_DELAY_MS = 3_000L
+
+        /** After the app was left, how long until the library is read one last time. */
+        const val LEFT_SETTLE_MS = 1_000L
         const val MUSIC_LOAD_DELAY_MS = 2_000L
         const val SEEN_DOTS_PREFS = "seen_new_dots"
         const val SEEN_DOTS_KEY = "ids"
