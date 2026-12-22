@@ -5,7 +5,7 @@ separate phone and tablet UIs. This file is for a new Claude session picking the
 
 ## Update, 22 December 2026 (read first)
 
-- **State:** build 294 holds everything. Of the 46 features the owner picked on 22 December
+- **State:** build 294 held all of it; builds 298 and later add a second bug hunt and detail pass (pull request #4). Of the 46 features the owner picked on 22 December
   (`docs/ROUND-5-PICKS.md`), 45 are built; the other (how much of a network video has loaded) is not
   possible with libVLC 3.7.2. All of it was merged into `main` that day.
 - **Not confirmed:** nothing since build 241 has been confirmed on the owner's phone. Ask what looks or
