@@ -6,6 +6,8 @@ import android.content.ContentProvider
 import android.content.ContentValues
 import android.content.Intent
 import android.database.Cursor
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.net.Uri
 import android.os.Looper
 import android.os.ParcelFileDescriptor
@@ -17,6 +19,7 @@ import com.aakash.novafork.data.db.SourceEntity
 import com.aakash.novafork.data.db.SourceType
 import com.aakash.novafork.data.db.VideoEntity
 import java.io.File
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
@@ -30,7 +33,9 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.android.controller.ServiceController
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowNetworkCapabilities
 import org.robolectric.shadows.ShadowPowerManager
+import org.robolectric.shadows.ShadowSystemClock
 
 /** The download service with a stand-in for MediaStore: pause, resume, and going on after the app was closed (23). */
 @RunWith(RobolectricTestRunner::class)
@@ -191,6 +196,28 @@ class DownloadServiceTest {
         send(DownloadService.ACTION_PAUSE, ids[0])
         waitFor("a pause") { VideoDownloads.item(ids[0])?.state == DownloadState.PAUSED }
         waitFor("sleep") { lock?.isHeld == false }
+    }
+
+    @Test
+    fun wifiOnlyTurnedOnStopsADownloadOnMobileData() {
+        val manager = app.getSystemService(ConnectivityManager::class.java)
+        val before = manager.getNetworkCapabilities(manager.activeNetwork)
+        val mobile = ShadowNetworkCapabilities.newInstance()
+        shadowOf(mobile).addTransportType(NetworkCapabilities.TRANSPORT_CELLULAR)
+        shadowOf(manager).setNetworkCapabilities(manager.activeNetwork, mobile)
+        val settings = NovaApp.graph(app).settings
+        try {
+            server.delayMs = 100
+            send(DownloadService.ACTION_START, ids[0])
+            waitFor("some of it") { (VideoDownloads.item(ids[0])?.copied ?: 0) > 200_000 }
+            settings.update { it.copy(networkWifiOnly = true) }
+            ShadowSystemClock.advanceBy(2, TimeUnit.SECONDS)
+            waitFor("a stop") { VideoDownloads.item(ids[0])?.active != true }
+            assertEquals("Waiting for Wi-Fi", VideoDownloads.item(ids[0])?.note)
+        } finally {
+            settings.update { it.copy(networkWifiOnly = false) }
+            shadowOf(manager).setNetworkCapabilities(manager.activeNetwork, before)
+        }
     }
 
     @Test

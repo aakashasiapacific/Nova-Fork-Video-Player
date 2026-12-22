@@ -40,6 +40,7 @@ Status words: **Confirmed** means he said it works on his phone. **Fixed (untest
 | 22 Dec | A download paused while it was reconnecting said "Paused · Reconnecting…" until it was resumed | The note of the running try was kept with the pause and in the saved list | Fixed (untested): not confirmed on his phone |
 | 22 Dec | A download whose unfinished file was deleted from another app ended with "Downloaded" and no video | Android writes on to a deleted file without an error; finishing it now checks that it is still there (`MediaStorePartial.publish`) | Fixed (untested): not confirmed on his phone |
 | 22 Dec | Downloads crawled or stalled with the screen off | The download service held no wake or Wi-Fi lock, and a foreground service alone lets the phone sleep. It now holds both while something downloads | Fixed (untested): not confirmed on his phone |
+| 22 Dec | Turning on Wi-Fi Only while a download ran over mobile data didn't stop it | The rule was only asked when a file was opened; now once a second as well | Fixed (untested): not confirmed on his phone |
 
 **Earlier fixes, 16 Oct to 26 Oct** (from the full read):
 

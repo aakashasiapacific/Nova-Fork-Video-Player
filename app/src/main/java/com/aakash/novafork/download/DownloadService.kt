@@ -334,6 +334,8 @@ class DownloadService : Service() {
         }
         if (now - lastPostAt < POST_INTERVAL_MS) return
         lastPostAt = now
+        // "Wi-Fi Only" can be turned on while it runs over mobile data.
+        NovaApp.graph(this).wifiOnly.check()
         post()
     }
 
