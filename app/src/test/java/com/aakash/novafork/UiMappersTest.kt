@@ -58,6 +58,8 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.Instant
+import java.time.ZoneId
 
 class UiMappersTest {
     private val index = FakeLibrary.index()
@@ -987,6 +989,20 @@ class UiMappersTest {
         assertEquals(listOf("s:name:that 70s show"), keys("That '70s Show"))
         assertEquals("a phrase still filters", listOf("v:2", "v:3"), keys("comedies under 2 hours"))
         assertEquals("said aloud", listOf("v:2", "v:3"), keys("comedies under two hours"))
+    }
+
+    @Test
+    fun aPlayDatedAheadOfTheClockDoesNotMakeASecondToday() {
+        val zone = ZoneId.of("UTC")
+        val now = Instant.parse("2026-12-22T12:00:00Z").toEpochMilli()
+        val day = 24 * 60 * 60 * 1000L
+        val rows = listOf(now + 3 * day, now + day, now, now - day, now - 10 * day, now - 400 * day).mapIndexed { i, at ->
+            row(video(i + 1L, DEVICE, "content://media/${i + 1}/$i.mkv").copy(lastPlayedAt = at))
+        }
+        val days = UiMappers.history(LibraryIndex.build(rows, listOf(device), preferLocalArtwork = false), emptyMap(), now, zone)
+        assertEquals("the titles are the list's keys", days.size, days.map { it.title }.distinct().size)
+        assertEquals("Today", days.first().title)
+        assertEquals(listOf(1L, 2L, 3L), days.first().entries.map { it.card.id })
     }
 
     @Test

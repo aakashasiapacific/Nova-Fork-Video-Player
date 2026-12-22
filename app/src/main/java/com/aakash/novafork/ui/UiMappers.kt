@@ -823,7 +823,8 @@ object UiMappers {
                 if (hidden[video.id]?.let { at <= it } == true) null else HistoryEntryUi(video.card, at)
             }
             .sortedByDescending { it.playedAt }
-            .groupBy { Instant.ofEpochMilli(it.playedAt).atZone(zone).toLocalDate() }
+            // A play dated ahead (the phone's clock was) counts as today: one "Today", as titles are list keys.
+            .groupBy { minOf(Instant.ofEpochMilli(it.playedAt).atZone(zone).toLocalDate(), today) }
             .map { (day, entries) -> HistoryDayUi(arrivedLabel(day, today), entries) }
     }
 
