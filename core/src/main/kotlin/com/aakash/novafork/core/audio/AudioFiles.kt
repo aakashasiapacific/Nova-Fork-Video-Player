@@ -28,9 +28,11 @@ object AudioFiles {
     /**
      * The album cover among the images of a song's folder: "cover", "folder", "front", "album",
      * "albumart" (any case, jpg before png), then Windows' "AlbumArt_{…}_Large", then the only
-     * image of a folder that has just one. Null when there is none.
+     * image of a folder that has just one. Null when there is none. In a folder of [severalAlbums]
+     * (Download) an image not named as a cover belongs to none of them: each song keeps the picture
+     * embedded in it.
      */
-    fun coverOf(folderImageNames: List<String>): String? {
+    fun coverOf(folderImageNames: List<String>, severalAlbums: Boolean = false): String? {
         val images = folderImageNames.filter(::isImage)
         if (images.isEmpty()) return null
         val byStem = images.groupBy { baseName(it).lowercase(Locale.ROOT) }
@@ -40,8 +42,12 @@ object AudioFiles {
             val stem = baseName(it).lowercase(Locale.ROOT)
             stem.startsWith("albumart_") && stem.endsWith("_large")
         }.minOrNull()?.let { return it }
-        return images.singleOrNull()
+        return if (severalAlbums) null else images.singleOrNull()
     }
+
+    /** Whether songs with these album tags come from more than one album; a missing tag doesn't tell. */
+    fun severalAlbums(albums: Collection<String?>): Boolean =
+        albums.mapNotNull(::cleanTag).distinctBy(MusicKeys::normalize).size > 1
 
     /** The .lrc file with the song's name ("01 Song.lrc" for "01 Song.flac"), any case; null when there is none. */
     fun lyricsFileFor(songFileName: String, siblingNames: Collection<String>): String? {

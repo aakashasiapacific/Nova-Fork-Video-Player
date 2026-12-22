@@ -103,7 +103,7 @@ class MusicRepositoryTest {
         repository.rescan()
 
         // The scanner was told what the library has, so it could skip reading the tags.
-        assertEquals(KnownSong(10, 5), folder.lastKnown.values.single())
+        assertEquals(KnownSong(10, 5, "Album"), folder.lastKnown.values.single())
         val stored = repository.observeLibrary().first().songs.single()
         assertEquals("Tagged", stored.title)
         assertEquals("Band", stored.artist)

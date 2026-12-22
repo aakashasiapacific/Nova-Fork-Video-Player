@@ -163,7 +163,7 @@ class MusicRepository(
 
     private suspend fun scanSource(source: SourceEntity, errors: MutableList<String>): List<ScannedSong>? {
         val scanner = scanners[source.type] ?: return null
-        val known = songDao.bySource(source.id).associate { it.uri to KnownSong(it.sizeBytes, it.dateModified) }
+        val known = songDao.bySource(source.id).associate { it.uri to KnownSong(it.sizeBytes, it.dateModified, it.album) }
         val timeout = if (source.type == SourceType.DEVICE) DEVICE_TIMEOUT_MS else FOLDER_TIMEOUT_MS
         return try {
             withTimeoutOrNull(timeout) { scanner.scan(source, known) }
