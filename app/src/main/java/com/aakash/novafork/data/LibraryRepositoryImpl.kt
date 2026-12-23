@@ -519,9 +519,12 @@ class LibraryRepositoryImpl(
                     }
                 }
                 // A row that lost its URI to another file can only be found again this way, so it
-                // stays a candidate; any other hidden row comes back with its URI.
-                val lost = existing.values.filter { (it.present && it.uri !in seen) || it.uri in displaced || it.uri.startsWith(GONE_URI) }
-                val known = MovedVideos.match(source.type, unknown, lost)
+                // stays a candidate. Any other hidden row comes back with its URI, or with its name
+                // and size where that changed meanwhile (a card put back, a rebuilt media list).
+                val (lost, others) = existing.values.partition { (it.present && it.uri !in seen) || it.uri in displaced || it.uri.startsWith(GONE_URI) }
+                val stillThere = MovedVideos.match(source.type, unknown, lost)
+                val known = stillThere +
+                    MovedVideos.returned(unknown.filter { it.uri !in stillThere }, others.filter { !it.present && it.uri !in seen })
                 for (file in unknown) {
                     val old = known[file.uri]
                     if (old == null) {
@@ -543,6 +546,10 @@ class LibraryRepositoryImpl(
             for ((copy, twin) in copies) handOver(copy, twin.id)
             for (chunk in missing.chunked(SQL_CHUNK)) videoDao.markMissing(chunk)
             if (source.type == SourceType.DEVICE) hideFolderCopies()
+            if (source.type == SourceType.FOLDER && onDevice == null) {
+                val shownBefore = existing.values.filter { it.present }.mapTo(HashSet()) { it.uri }
+                takeOverFromDevice(source.id, scanned.map { it.uri }.filter { it !in shownBefore })
+            }
             storeServerMetadata(source.id, scanned, now)
             val before = existing.values.associateBy { it.id }
             savedItems.followShows(updates.map { before[it.id]?.showKey to it.showKey })
@@ -593,11 +600,29 @@ class LibraryRepositoryImpl(
         }
     }
 
-    /** Gives the device's row [twinId] what the user did with the folder's [copy], where it has nothing of its own. */
+    /**
+     * Device storage is off (or can't be read) and the picked folder [sourceId] lists [uris], which
+     * it did not before: what was watched on the device's rows of those files goes on here.
+     */
+    private suspend fun takeOverFromDevice(sourceId: Long, uris: List<String>) {
+        if (uris.isEmpty()) return
+        val device = sourceDao.device() ?: return
+        val onDevice = DeviceFiles(videoDao.bySource(device.id))
+        for (video in uris.chunked(SQL_CHUNK).flatMap { videoDao.byUris(it) }) {
+            if (video.sourceId != sourceId) continue
+            onDevice.twinOf(video.fileName, video.sizeBytes, video.folder)?.let { handOver(it, video.id) }
+        }
+    }
+
+    /**
+     * Gives the device's row [twinId] what the user did with the folder's [copy] (or the other way
+     * round), where it has nothing of its own or nothing as recent.
+     */
     private suspend fun handOver(copy: VideoEntity, twinId: Long) {
         val twin = videoDao.byId(twinId) ?: return
         val untouched = twin.positionMs == 0L && !twin.watched && twin.lastPlayedAt == null && twin.playCount == 0
-        var updated = if (untouched) {
+        val outdated = (copy.lastPlayedAt ?: 0L) > (twin.lastPlayedAt ?: 0L)
+        var updated = if (untouched || outdated) {
             twin.copy(
                 positionMs = copy.positionMs,
                 watched = copy.watched,
