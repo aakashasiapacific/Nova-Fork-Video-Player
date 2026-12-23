@@ -278,6 +278,15 @@ private fun TabletBottomBar(
                     buttonSize = 56.dp,
                     iconSize = 26.dp,
                 )
+                if (state.castingTo == null && PlayerButton.CAPTURE.key !in state.hiddenButtons) {
+                    PlayerIconButton(
+                        icon = R.drawable.ic_player_capture,
+                        contentDescription = "Capture",
+                        onClick = actions::captureFrame,
+                        buttonSize = 56.dp,
+                        iconSize = 26.dp,
+                    )
+                }
                 if (PlayerButton.REPEAT.key !in state.hiddenButtons) PlayerIconButton(
                     icon = state.repeatMode.iconRes(),
                     contentDescription = state.repeatMode.label,
