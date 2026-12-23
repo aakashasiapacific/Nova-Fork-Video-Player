@@ -443,7 +443,7 @@ class LibraryRepositoryImpl(
     private suspend fun recordFailure(source: SourceEntity, e: Throwable, startedAt: Long, clock: Long) {
         Log.w(TAG, "Scanning ${source.name} failed", e)
         CrashReporter.log("Scanning a ${source.type.name} source failed", e)
-        val message = e.message?.takeIf { it.isNotBlank() } ?: e.javaClass.simpleName
+        val message = e.plainMessage("The scan was interrupted")
         scanSummaries[source.id] = ScanSummary(
             startedAt = startedAt,
             durationMs = SystemClock.elapsedRealtime() - clock,

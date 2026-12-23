@@ -1707,6 +1707,9 @@ class PlayerController(
 
     override fun endGesture() {
         scrubStartMs = null
+        // The preview picture goes too: with it the controls would stay dimmed.
+        frameJob?.cancel()
+        if (_state.value.scrubFrame != null) _state.update { it.copy(scrubFrame = null) }
         if (_state.value.feedback != null) hideFeedbackAfter(GESTURE_FEEDBACK_MS)
     }
 
@@ -1763,6 +1766,10 @@ class PlayerController(
 
     override fun holdSpeed(on: Boolean) {
         if (released) return
+        if (tv != null) {
+            if (on) showLabel("A TV plays at its own speed")
+            return
+        }
         // Not the chosen speed: nothing is saved, and letting go puts the chosen one back.
         mediaPlayer.setRate(if (on) HOLD_RATE else _state.value.rate)
         if (on) showLabel("2× speed")
@@ -1866,7 +1873,8 @@ class PlayerController(
             _playRequested.value = false
             audio.unregisterNoisyReceiver()
         }
-        _state.update { it.copy(upNext = null) }
+        // As when nothing follows: the last frame stays, with Replay in the middle.
+        _state.update { it.copy(upNext = null, finished = it.finished || ended) }
     }
 
     override fun toggleShuffle() {

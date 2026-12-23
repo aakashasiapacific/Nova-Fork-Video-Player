@@ -33,6 +33,7 @@ import com.aakash.novafork.data.Settings
 import com.aakash.novafork.data.SmbCredentials
 import com.aakash.novafork.data.StoragePermissions
 import com.aakash.novafork.data.TmdbSearchResult
+import com.aakash.novafork.data.plainMessage
 import com.aakash.novafork.data.setAllWatched
 import com.aakash.novafork.data.WifiOnlyException
 import com.aakash.novafork.data.backup.AutoBackup
@@ -1030,7 +1031,7 @@ class MainViewModel(app: Application, private val savedState: SavedStateHandle) 
             } catch (e: WifiOnlyException) {
                 ChannelsUi(url, loading = false, error = e.message)
             } catch (e: Exception) {
-                ChannelsUi(url, loading = false, error = "Couldn't read the list: ${e.message ?: e.javaClass.simpleName}")
+                ChannelsUi(url, loading = false, error = "Couldn't read the list: ${e.plainMessage("the address may be wrong")}")
             }
             local.update { state -> if (state.channels?.url == url) state.copy(channels = result) else state }
         }
@@ -1960,7 +1961,7 @@ class MainViewModel(app: Application, private val savedState: SavedStateHandle) 
                 throw e
             } catch (e: Exception) {
                 Log.w(TAG, "Library diagnostics failed", e)
-                "Library diagnostics failed: ${e.message.nonBlank() ?: e.javaClass.simpleName}"
+                "Library diagnostics failed: ${e.plainMessage("the library couldn't be read")}"
             }
             local.update { state ->
                 if (state.dialog is DialogUi.LibraryDiagnostics) state.copy(dialog = DialogUi.LibraryDiagnostics(report)) else state

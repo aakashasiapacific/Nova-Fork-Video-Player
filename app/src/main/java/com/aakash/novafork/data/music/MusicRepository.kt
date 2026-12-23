@@ -22,6 +22,7 @@ import com.aakash.novafork.data.db.SourceEntity
 import com.aakash.novafork.data.db.SourceType
 import com.aakash.novafork.data.db.VideoFavoriteEntity
 import com.aakash.novafork.data.db.WatchlistEntity
+import com.aakash.novafork.data.plainMessage
 import java.io.IOException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -153,7 +154,7 @@ class MusicRepository(
                 throw e
             } catch (e: Exception) {
                 Log.w(TAG, "Music scan failed", e)
-                errors += e.message ?: e.javaClass.simpleName
+                errors += e.plainMessage("The music couldn't be read")
             } finally {
                 _scanState.value = MusicScanState(scanning = false, lastScanAt = now(), error = errors.firstOrNull())
             }
@@ -180,7 +181,7 @@ class MusicRepository(
         } catch (e: CancellationException) {
             throw e
         } catch (e: IOException) {
-            errors += e.message ?: "Couldn't read ${source.name}"
+            errors += e.plainMessage("Couldn't read ${source.name}")
             null
         } catch (e: Exception) {
             Log.w(TAG, "Music scan of a ${source.type} source failed", e)

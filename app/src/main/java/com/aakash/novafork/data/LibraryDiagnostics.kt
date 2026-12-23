@@ -273,5 +273,5 @@ object LibraryDiagnostics {
     /** "2.3 s". */
     private fun seconds(ms: Long): String = String.format(Locale.US, "%.1f s", ms / 1000.0)
 
-    private fun describe(e: Exception): String = e.message?.takeIf { it.isNotBlank() } ?: e.javaClass.simpleName
+    private fun describe(e: Exception): String = e.plainMessage("couldn't be read")
 }

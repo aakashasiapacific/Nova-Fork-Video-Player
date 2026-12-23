@@ -20,6 +20,7 @@ import com.aakash.novafork.data.WifiOnlyException
 import com.aakash.novafork.data.db.SourceEntity
 import com.aakash.novafork.data.db.VideoEntity
 import com.aakash.novafork.data.db.VideoWithMeta
+import com.aakash.novafork.data.plainMessage
 import com.aakash.novafork.player.PlaybackLocks
 import com.aakash.novafork.sources.RemoteRefusedException
 import com.aakash.novafork.sources.SmbPathException
@@ -193,7 +194,7 @@ class DownloadService : Service() {
                 null
             } catch (e: Exception) {
                 Log.w(TAG, "Download failed", e)
-                Outcome.Failed(e.message ?: e.javaClass.simpleName)
+                Outcome.Failed(e.plainMessage("The file can't be read"))
             }
             withContext(NonCancellable) { settle(id, outcome) }
             VideoDownloads.save(this@DownloadService)
@@ -290,7 +291,7 @@ class DownloadService : Service() {
                 return Outcome.Stopped(DownloadState.INTERRUPTED, "Waiting for Wi-Fi")
             } catch (e: IOException) {
                 if (e is SmbPathException || (e is RemoteRefusedException && e.code in 400..499)) {
-                    return Outcome.Failed(e.message ?: "The file can't be read")
+                    return Outcome.Failed(e.plainMessage("The file can't be read"))
                 }
                 Log.w(TAG, "A download broke off", e)
                 // Something arrived: the connection works, so it gets all its tries again.
