@@ -3,6 +3,7 @@ package com.aakash.novafork.sources.net
 import com.aakash.novafork.data.NetworkBrowser
 import com.aakash.novafork.data.NetworkLocation
 import com.aakash.novafork.data.NetworkSources
+import com.aakash.novafork.data.PartialScan
 import com.aakash.novafork.data.PlaybackOptions
 import com.aakash.novafork.data.RemoteEntry
 import com.aakash.novafork.data.ScannedVideo
@@ -51,20 +52,23 @@ internal class VlcShareBrowser(
 
     override suspend fun scan(source: SourceEntity, onProgress: (found: Int) -> Unit): List<ScannedVideo> {
         val location = location(source)
-        return RemoteFolderWalk.scan(
+        val unread = LinkedHashSet<String>()
+        val found = RemoteFolderWalk.scan(
             rootSegments = location.path.split('/').filter { it.isNotEmpty() },
             list = { path -> listAll(source, path) },
             uriOf = { path -> location.child(path).toUri() },
             withArtwork = false,
             onProgress = onProgress,
-            onFolderFailure = { _, error ->
-                // A folder that can't be opened is skipped; a server that stopped answering, takes
-                // too long or no longer lets us in (listing its root throws) ends the scan, or the
-                // folder's videos would be hidden as if they had been deleted.
-                if (error is ServerUnreachableException || (error.cause as? VlcBrowseException)?.timedOut == true) throw error
+            onFolderFailure = { path, error ->
+                // A folder that can't be opened is skipped, one that takes too long is reported as
+                // unread. A server that stopped answering or no longer lets us in (listing its root
+                // throws) ends the scan, or its videos would be hidden as if they had been deleted.
+                if (error is ServerUnreachableException) throw error
                 listAll(source, "")
+                if ((error.cause as? VlcBrowseException)?.timedOut == true) unread += path
             },
         )
+        return if (unread.isEmpty()) found else PartialScan(found, unread)
     }
 
     override suspend fun mediaOptions(source: SourceEntity, uri: String): List<String> = VlcBrowserRules.loginOptions(source)

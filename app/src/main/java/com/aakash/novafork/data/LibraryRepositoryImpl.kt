@@ -467,6 +467,8 @@ class LibraryRepositoryImpl(
             // The source may have been removed while its scan was running.
             if (sourceDao.byId(source.id) == null) return@withTransaction MergeCounts(0, 0, 0)
             val existing = videoDao.bySource(source.id).associateBy { it.uri }
+            // In a folder that couldn't be read: neither gone nor moved, as far as anyone knows.
+            fun missed(video: VideoEntity) = scanned is PartialScan && scanned.missed(video.folder)
             // What device storage shows already is not listed again from a picked folder.
             val onDevice = if (source.type == SourceType.FOLDER) deviceFiles() else null
             val seen = HashSet<String>(scanned.size * 2)
@@ -521,10 +523,10 @@ class LibraryRepositoryImpl(
                 // A row that lost its URI to another file can only be found again this way, so it
                 // stays a candidate. Any other hidden row comes back with its URI, or with its name
                 // and size where that changed meanwhile (a card put back, a rebuilt media list).
-                val (lost, others) = existing.values.partition { (it.present && it.uri !in seen) || it.uri in displaced || it.uri.startsWith(GONE_URI) }
+                val (lost, others) = existing.values.partition { (it.present && it.uri !in seen && !missed(it)) || it.uri in displaced || it.uri.startsWith(GONE_URI) }
                 val stillThere = MovedVideos.match(source.type, unknown, lost)
                 val known = stillThere +
-                    MovedVideos.returned(unknown.filter { it.uri !in stillThere }, others.filter { !it.present && it.uri !in seen })
+                    MovedVideos.returned(unknown.filter { it.uri !in stillThere }, others.filter { !it.present && it.uri !in seen && !missed(it) })
                 for (file in unknown) {
                     val old = known[file.uri]
                     if (old == null) {
@@ -542,7 +544,7 @@ class LibraryRepositoryImpl(
             updates += moved
             if (updates.isNotEmpty()) videoDao.updateAll(updates)
             if (inserts.isNotEmpty()) videoDao.insertAll(inserts)
-            val missing = (existing.values.filter { it.present && it.uri !in seen && it.id !in movedIds } + gone.filter { it.present }).map { it.id }
+            val missing = (existing.values.filter { it.present && it.uri !in seen && it.id !in movedIds && !missed(it) } + gone.filter { it.present }).map { it.id }
             for ((copy, twin) in copies) handOver(copy, twin.id)
             for (chunk in missing.chunked(SQL_CHUNK)) videoDao.markMissing(chunk)
             if (source.type == SourceType.DEVICE) hideFolderCopies()

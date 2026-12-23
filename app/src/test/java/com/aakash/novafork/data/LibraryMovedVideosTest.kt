@@ -138,6 +138,28 @@ class LibraryMovedVideosTest {
         assertTrue(moved.present)
     }
 
+    /** One folder that always times out: its videos stay as they are, and the rest is up to date. */
+    @Test
+    fun aFolderThatCouldNotBeReadKeepsItsVideos() = runTest {
+        val source = saveShare(null, "nas.local")
+        val root = SmbUris.build("nas.local", "media")
+        val slow = onShare("nas.local", "Slow/Deep/Alien (1979).mkv", 1_000L)
+        val heat = onShare("nas.local", HEAT, 2_000L)
+        fx.shares.serve(root, slow, heat, onShare("nas.local", RONIN, 3_000L))
+        repo.scanSource(source)
+        val id = fx.videoAt(slow.uri).id
+
+        val collateral = onShare("nas.local", "Movies/Collateral (2004).mkv", 4_000L)
+        // The same film elsewhere: a copy, for all this scan knows.
+        val copy = onShare("nas.local", "Movies/Alien (1979).mkv", 1_000L)
+        fx.shares.servePartly(root, setOf("Slow"), heat, collateral, copy)
+        repo.scanSource(source)
+
+        assertEquals(setOf(slow.uri, heat.uri, collateral.uri, copy.uri), shownUris())
+        assertEquals(id, fx.videoAt(slow.uri).id)
+        assertNotEquals(id, fx.videoAt(copy.uri).id)
+    }
+
     @Test
     fun aFileThatFitsTwoLostOnesIsNew() = runTest {
         val source = saveShare(null, "nas.local")

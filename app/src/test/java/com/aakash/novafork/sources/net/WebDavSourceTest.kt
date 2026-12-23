@@ -3,6 +3,7 @@ package com.aakash.novafork.sources.net
 import com.aakash.novafork.core.webdav.DavEntry
 import com.aakash.novafork.core.webdav.WebDavClient
 import com.aakash.novafork.data.NetworkLocation
+import com.aakash.novafork.data.PartialScan
 import com.aakash.novafork.data.db.SourceEntity
 import com.aakash.novafork.data.db.SourceType
 import kotlinx.coroutines.test.runTest
@@ -148,17 +149,36 @@ class WebDavSourceTest {
         }
     }
 
-    /** "Too many requests" (Nextcloud, a proxy) or a sign-in page half way: nothing there is gone. */
+    /** "Too many requests" (Nextcloud, a proxy), or the server giving out half way: nothing there is gone. */
     @Test
     fun aBusyServerEndsTheScan() = runTest {
-        for (code in listOf(408, 429, 200)) {
-            val webDav = WebDavSource(WebDavClient(server { if (it.url.encodedPath.startsWith("/dav/TV/")) code else 207 }))
+        for (code in listOf(429, 408, 500, 200)) {
+            var failing = false
+            val webDav = WebDavSource(
+                WebDavClient(
+                    server {
+                        if (it.url.encodedPath.startsWith("/dav/TV/")) failing = true
+                        if (failing) code else 207
+                    },
+                ),
+            )
             try {
                 webDav.scan(source) {}
                 throw AssertionError("HTTP $code must fail the scan")
             } catch (e: IOException) {
                 // As it should.
             }
+        }
+    }
+
+    /** One folder the server always chokes on, or answers with something that is no listing. */
+    @Test
+    fun aFolderWithABadAnswerIsReportedUnread() = runTest {
+        for (code in listOf(408, 500, 200)) {
+            val webDav = WebDavSource(WebDavClient(server { if (it.url.encodedPath.startsWith("/dav/TV/")) code else 207 }))
+            val found = webDav.scan(source) {}
+            assertEquals(setOf("Amélie (2001).mkv", "Up (2009).mp4", "Heat (1995).mkv"), found.map { it.fileName }.toSet())
+            assertTrue((found as PartialScan).missed("TV/Severance"))
         }
     }
 

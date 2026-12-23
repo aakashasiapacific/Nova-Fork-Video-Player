@@ -217,6 +217,11 @@ internal class FakeScanner : SourceScanner {
         files[location] = videos.toList()
     }
 
+    /** [videos] are what could be read; the folders [unread] could not. */
+    fun servePartly(location: String, unread: Set<String>, vararg videos: ScannedVideo) {
+        files[location] = PartialScan(videos.toList(), unread)
+    }
+
     /** Scans of [location] wait from now on until the returned gate is opened. */
     fun hold(location: String): Gate = Gate().also { gates[location] = it }
 

@@ -115,11 +115,20 @@ data class ServerMetadata(
     }
 }
 
+/**
+ * What a scan found on a source that answers but for some folders: [unread] (as in
+ * [ScannedVideo.folder]) couldn't be listed, so nothing is known of the videos in and below them.
+ */
+class PartialScan(videos: List<ScannedVideo>, private val unread: Set<String>) : List<ScannedVideo> by videos {
+    fun missed(folder: String): Boolean = unread.any { folder == it || folder.startsWith("$it/") }
+}
+
 interface SourceScanner {
     /**
      * Walks [source] and returns every video in it. Runs on a background dispatcher, is cancellable,
      * skips core VideoFiles.isIgnoredFolder / isSample, never follows more than 12 folder levels.
-     * Throws on a source-level failure (permission revoked, server unreachable, bad login).
+     * Throws on a source-level failure (permission revoked, server unreachable, bad login); a
+     * [PartialScan] tells of single folders that couldn't be read.
      */
     suspend fun scan(source: SourceEntity, onProgress: (found: Int) -> Unit = {}): List<ScannedVideo>
 }
