@@ -376,6 +376,7 @@ class MusicPlayer(
         silentRuns.reset()
         learnAlbums(songIds)
         pendingSeekMs = 0L
+        catchUpSleepTimer()
         _state.update { it.copy(active = true, isBuffering = true, playRequested = true, shuffle = shuffle, restored = false) }
         MusicService.start(appContext)
         startCurrent()
@@ -384,6 +385,7 @@ class MusicPlayer(
     fun play() {
         if (!hasContent) return
         pausedByUnplugAt = 0L
+        catchUpSleepTimer()
         if (loading) {
             // Paused while the song was loading, and now played after all: it starts once loaded.
             holdNextStart = false
@@ -458,12 +460,29 @@ class MusicPlayer(
             else -> {
                 val length = minutes * 60_000L
                 _state.update { it.copy(sleep = SleepTimer.At(SystemClock.elapsedRealtime() + length, minutes)) }
-                sleepJob = scope.launch {
-                    delay((length - SleepTimer.SLEEP_FADE_MS).coerceAtLeast(0L))
-                    fallAsleep()
-                }
+                sleepIn(length)
             }
         }
+    }
+
+    private fun sleepIn(leftMs: Long) {
+        sleepJob?.cancel()
+        sleepJob = scope.launch {
+            delay((leftMs - SleepTimer.SLEEP_FADE_MS).coerceAtLeast(0L))
+            fallAsleep()
+        }
+    }
+
+    /**
+     * The music is about to play after a pause, in which the phone may have slept, and the timer's
+     * wait with it: it waits only for what is left by the clock, and is over if its time has passed
+     * (else last night's timer would stop the music this morning).
+     */
+    private fun catchUpSleepTimer() {
+        val sleep = _state.value.sleep as? SleepTimer.At ?: return
+        if (_state.value.playRequested) return
+        val leftMs = sleep.endsAt - SystemClock.elapsedRealtime()
+        if (leftMs > 0L) sleepIn(leftMs) else setSleepTimer(0)
     }
 
     /** The timer is up: the music fades out over a few seconds, then pauses. */
@@ -629,6 +648,7 @@ class MusicPlayer(
 
     /** Another song picked; it plays, also from a pause that the service may not have lasted through (see [play]). */
     private fun moveByHand(position: Int) {
+        catchUpSleepTimer()
         if (!_state.value.playRequested) MusicService.start(appContext)
         silentRuns.reset()
         moveTo(position)

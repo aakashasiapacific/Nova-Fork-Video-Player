@@ -28,6 +28,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowLooper
+import org.robolectric.shadows.ShadowSystemClock
 
 /** The music queue around the player: what is kept, and when it gives up. Nothing here reaches libVLC. */
 @RunWith(RobolectricTestRunner::class)
@@ -138,6 +139,7 @@ class MusicPlayerQueueTest {
         assertTrue(player.state.value.playRequested)
     }
 
+<<<<<<< HEAD
     /** An album whose files are gone, played to its end, says nothing about the next one. */
     @Test
     fun aNewQueueStartsItsOwnCountOfMissingSongs() {
@@ -156,5 +158,36 @@ class MusicPlayerQueueTest {
         playToTheEnd(player, listOf(901, 902, 903))
         player.skipTo(0)
         assertTrue(triesTheSecond(player))
+=======
+    /** Paused with the screen off the phone sleeps, and the timer's wait with it. */
+    @Test
+    fun aSleepTimerThatRanOutWhileThePhoneSleptIsOverWhenTheMusicPlaysAgain() {
+        songsKept()
+        val player = MusicPlayer(app, music, scope)
+        run(500)
+        player.setSleepTimer(30)
+        run(100)
+        ShadowSystemClock.simulateDeepSleep(Duration.ofHours(8))
+        assertNotNull(player.state.value.sleep)
+        // Gone meanwhile, so that nothing gets as far as libVLC, which ends a test's process.
+        database.clearAllTables()
+        player.play()
+        assertNull("last night's timer", player.state.value.sleep)
+    }
+
+    @Test
+    fun aSleepTimerStillRunningAfterThePhoneSleptEndsOnTime() {
+        songsKept()
+        val player = MusicPlayer(app, music, scope)
+        run(500)
+        player.setSleepTimer(30)
+        run(100)
+        ShadowSystemClock.simulateDeepSleep(Duration.ofMinutes(25))
+        database.clearAllTables()
+        player.play()
+        assertNotNull(player.state.value.sleep)
+        shadowOf(app.mainLooper).idleFor(Duration.ofMinutes(5))
+        assertNull("30 minutes are over", player.state.value.sleep)
+>>>>>>> hunt-battery
     }
 }

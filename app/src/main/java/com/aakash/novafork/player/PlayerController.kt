@@ -74,6 +74,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -486,6 +487,8 @@ class PlayerController(
             if (!graph.settings.settings.value.showStreamStats) {
                 lastBytes = -1L
                 if (_state.value.streamStats != null) _state.update { it.copy(streamStats = null) }
+                // Off, as it usually is: nothing wakes up every second to find that out again.
+                graph.settings.settings.first { it.showStreamStats }
                 continue
             }
             val media = mediaPlayer.media ?: continue

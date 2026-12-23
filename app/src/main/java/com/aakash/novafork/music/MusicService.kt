@@ -17,7 +17,9 @@ import android.util.Log
 import androidx.annotation.RequiresApi
 import com.aakash.novafork.NovaApp
 import com.aakash.novafork.R
+import com.aakash.novafork.data.music.WebAudio
 import com.aakash.novafork.player.PlaybackArtwork
+import com.aakash.novafork.player.PlaybackLocks
 import com.aakash.novafork.player.PlaybackSession
 import com.aakash.novafork.ui.model.Artwork
 import com.aakash.novafork.ui.model.PlayerUiState
@@ -56,6 +58,7 @@ class MusicService : Service() {
     private lateinit var session: PlaybackSession
     private lateinit var notificationManager: NotificationManager
     private lateinit var artworkLoader: PlaybackArtwork
+    private lateinit var locks: PlaybackLocks
 
     private var foreground = false
 
@@ -100,6 +103,7 @@ class MusicService : Service() {
         player = graph.musicPlayer
         notificationManager = checkNotNull(getSystemService(NotificationManager::class.java))
         artworkLoader = PlaybackArtwork(this, graph.imageLoader)
+        locks = PlaybackLocks(this)
         createChannel()
         session = PlaybackSession(this, openAppIntent, controls, seekButtons = false)
         // The home-screen Now Playing widget follows the player while the service runs.
@@ -155,6 +159,7 @@ class MusicService : Service() {
         // Stops, but keeps the queue: the next start shows it paused on the Audio tab.
         player.close(forget = false)
         detachJob?.cancel()
+        locks.release()
         if (foreground) stopForeground(STOP_FOREGROUND_REMOVE)
         foreground = false
         notificationManager.cancel(NOTIFICATION_ID)
@@ -167,6 +172,7 @@ class MusicService : Service() {
         destroyed = true
         artworkJob?.cancel()
         scope.cancel()
+        locks.release()
         session.release()
         if (foreground) stopForeground(STOP_FOREGROUND_REMOVE)
         foreground = false
@@ -190,6 +196,12 @@ class MusicService : Service() {
             artwork = artwork,
         )
         syncSleepUpdate(state)
+        // Android keeps the phone awake only while sound comes out: not while the next song loads or
+        // a failed one is skipped, nor (its Wi-Fi) while a radio stream or podcast buffers.
+        locks.update(
+            awake = state.active && state.playRequested && (state.isPlaying || state.isBuffering || state.error != null),
+            network = now != null && WebAudio.isWeb(now.songId),
+        )
         if (!state.active || state.playRequested) {
             detachJob?.cancel()
             detachJob = null
@@ -405,8 +417,8 @@ class MusicService : Service() {
     companion object {
         private const val TAG = "MusicService"
         private const val CHANNEL_ID = "music"
-        private const val NOTIFICATION_ID = 1002
-        private const val SLEEP_NOTIFICATION_ID = 1003
+        internal const val NOTIFICATION_ID = 1002
+        internal const val SLEEP_NOTIFICATION_ID = 1004
 
         /** The sleep timer's progress bar's length, in steps. */
         private const val SLEEP_PROGRESS_STEPS = 1_000
