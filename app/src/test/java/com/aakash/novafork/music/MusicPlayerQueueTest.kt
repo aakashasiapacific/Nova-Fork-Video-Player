@@ -139,7 +139,6 @@ class MusicPlayerQueueTest {
         assertTrue(player.state.value.playRequested)
     }
 
-<<<<<<< HEAD
     /** An album whose files are gone, played to its end, says nothing about the next one. */
     @Test
     fun aNewQueueStartsItsOwnCountOfMissingSongs() {
@@ -158,7 +157,8 @@ class MusicPlayerQueueTest {
         playToTheEnd(player, listOf(901, 902, 903))
         player.skipTo(0)
         assertTrue(triesTheSecond(player))
-=======
+    }
+
     /** Paused with the screen off the phone sleeps, and the timer's wait with it. */
     @Test
     fun aSleepTimerThatRanOutWhileThePhoneSleptIsOverWhenTheMusicPlaysAgain() {
@@ -188,6 +188,5 @@ class MusicPlayerQueueTest {
         assertNotNull(player.state.value.sleep)
         shadowOf(app.mainLooper).idleFor(Duration.ofMinutes(5))
         assertNull("30 minutes are over", player.state.value.sleep)
->>>>>>> hunt-battery
     }
 }
