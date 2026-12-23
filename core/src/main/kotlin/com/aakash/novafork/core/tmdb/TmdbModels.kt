@@ -189,3 +189,28 @@ data class TmdbCredits(
 
     val directors: List<String> get() = crew.filter { it.job == "Director" }.map { it.name }.filter { it.isNotBlank() }.distinct()
 }
+
+/** A movie's or show's names in other countries ("alternative_titles") and languages ("translations"). */
+@Serializable
+internal data class TmdbOtherTitles(
+    @SerialName("alternative_titles") val alternative: Alternative = Alternative(),
+    val translations: Translations = Translations(),
+) {
+    val all: List<String>
+        get() = (alternative.titles.map { it.title } + alternative.results.map { it.title } +
+            translations.translations.flatMap { listOf(it.data.title, it.data.name) })
+            .filterNotNull().filter { it.isNotBlank() }
+
+    /** [titles] for a movie, [results] for a show. */
+    @Serializable
+    data class Alternative(val titles: List<Name> = emptyList(), val results: List<Name> = emptyList())
+
+    @Serializable
+    data class Translations(val translations: List<Translation> = emptyList())
+
+    @Serializable
+    data class Translation(val data: Name = Name())
+
+    @Serializable
+    data class Name(val title: String? = null, val name: String? = null)
+}

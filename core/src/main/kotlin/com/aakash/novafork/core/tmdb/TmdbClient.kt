@@ -154,55 +154,85 @@ class TmdbClient(
 
     /**
      * Search + [com.aakash.novafork.core.match.TitleMatcher.best] + details for a parsed movie.
-     * Retries without the year when the year-filtered search finds nothing. Null = no confident match.
+     * Asks again without the year when the year-filtered search finds nothing, or only a similar
+     * name. Null = no confident match.
      */
     suspend fun findMovie(parsed: ParsedName): TmdbMovieDetails? {
-        for (query in searchQueries(parsed.title)) {
-            for (year in yearAttempts(parsed.year)) {
-                val results = searchMovie(query.text, year)
-                val match = bestOf(parsed, query.text, results) { candidates, wanted ->
-                    TitleMatcher.best(
-                        query = wanted,
-                        year = parsed.year,
-                        candidates = candidates,
-                        title = { it.title },
-                        originalTitle = { it.originalTitle },
-                        candidateYear = { it.year },
-                        popularity = { it.popularity },
-                    )
-                }
-                if (match != null) return movie(match.id)
-            }
-        }
-        return null
+        val id = findId(
+            parsed = parsed,
+            search = { query, year -> searchMovie(query, year).map { Hit(it.id, it.title, it.originalTitle, it.year, it.popularity) } },
+            otherTitles = { otherTitles("movie/$it") },
+        )
+        return id?.let { movie(it) }
     }
 
     /** Same as [findMovie] for the show of a parsed episode (uses parsed.title / parsed.year). */
     suspend fun findShow(parsed: ParsedName): TmdbTvDetails? {
+        val id = findId(
+            parsed = parsed,
+            search = { query, year ->
+                searchTvHits(query, year).map { (show, countries) ->
+                    Hit(show.id, show.name, show.originalName, show.year, show.popularity, countries)
+                }
+            },
+            otherTitles = { otherTitles("tv/$it") },
+        )
+        return id?.let { tv(it) }
+    }
+
+    /** A movie or show in a search result. */
+    private class Hit(
+        val id: Int,
+        val title: String,
+        val originalTitle: String?,
+        val year: Int?,
+        val popularity: Double,
+        val originCountries: List<String> = emptyList(),
+    )
+
+    private suspend fun findId(
+        parsed: ParsedName,
+        search: suspend (query: String, year: Int?) -> List<Hit>,
+        otherTitles: suspend (id: Int) -> List<String>,
+    ): Int? {
+        val refused = LinkedHashMap<Int, Hit>()
         for (query in searchQueries(parsed.title)) {
+            var similar: Hit? = null
             for (year in yearAttempts(parsed.year)) {
-                val hits = searchTvHits(query.text, year)
+                val hits = search(query.text, year)
                 // "The Office UK" and "The Office US" share a name: prefer the show from that country.
                 val preferred = query.country
                     ?.let { country -> hits.filter { country in it.originCountries } }
                     ?.takeIf { it.isNotEmpty() }
                     ?: hits
-                val match = bestOf(parsed, query.text, preferred) { candidates, wanted ->
-                    TitleMatcher.best(
-                        query = wanted,
-                        year = parsed.year,
-                        candidates = candidates,
-                        title = { it.summary.name },
-                        originalTitle = { it.summary.originalName },
-                        candidateYear = { it.summary.year },
-                        popularity = { it.summary.popularity },
-                    )
+                val match = bestOf(parsed, query.text, preferred)
+                val named = match != null && match.isNamed(parsed.title, query.text)
+                if (similar != null) {
+                    // TMDB's year filter hides the title itself when the file's year is one off.
+                    return if (match != null && named && TitleMatcher.isNearYear(parsed.year, match.year)) match.id else similar.id
                 }
-                if (match != null) return tv(match.summary.id)
+                if (match != null && (named || year == null)) return match.id
+                similar = match
+                if (match == null) for (hit in hits) refused.putIfAbsent(hit.id, hit)
             }
         }
-        return null
+        // Nothing by its main or original name, all a result carries: TMDB also finds titles by
+        // what they are called elsewhere ("Shingeki no Kyojin"), so ask the first few for that.
+        return refused.values.filter { TitleMatcher.isNearYear(parsed.year, it.year) }.take(OTHER_TITLE_LOOKUPS)
+            .firstOrNull { hit -> otherTitles(hit.id).any { TitleMatcher.isSameTitle(it, parsed.title) } }?.id
     }
+
+    private fun Hit.isNamed(vararg names: String): Boolean =
+        names.any { name -> TitleMatcher.isSameTitle(name, title) || originalTitle?.let { TitleMatcher.isSameTitle(name, it) } == true }
+
+    /** What a movie or show is called in other countries and languages; empty when TMDB no longer has it. */
+    private suspend fun otherTitles(path: String): List<String> =
+        try {
+            get(path, listOf("append_to_response" to "alternative_titles,translations"), TmdbOtherTitles.serializer()).all
+        } catch (e: TmdbException) {
+            if (e.code != HTTP_NOT_FOUND) throw e
+            emptyList()
+        }
 
     /** Calls /configuration; success means the key works. */
     suspend fun testCredentials(): Result<Unit> =
@@ -215,7 +245,7 @@ class TmdbClient(
 
     private class SearchQuery(val text: String, /** ISO 3166 code when a country suffix was dropped. */ val country: String?)
 
-    private class TvHit(val summary: TmdbTvSummary, val originCountries: List<String>)
+    private data class TvHit(val summary: TmdbTvSummary, val originCountries: List<String>)
 
     /**
      * The parsed title, then shortened forms: without a trailing country code ("The Office US")
@@ -241,15 +271,19 @@ class TmdbClient(
 
     private fun yearAttempts(year: Int?): List<Int?> = if (year != null) listOf(year, null) else listOf(null)
 
-    /** Matches against the full parsed title first, then against the shortened query that found [candidates]. */
-    private fun <T> bestOf(
-        parsed: ParsedName,
-        queryText: String,
-        candidates: List<T>,
-        pick: (List<T>, String) -> T?,
-    ): T? {
-        if (candidates.isEmpty()) return null
-        return pick(candidates, parsed.title) ?: if (queryText != parsed.title.trim()) pick(candidates, queryText) else null
+    /** Matches against the full parsed title first, then against the shortened query that found [hits]. */
+    private fun bestOf(parsed: ParsedName, queryText: String, hits: List<Hit>): Hit? {
+        fun pick(wanted: String): Hit? = TitleMatcher.best(
+            query = wanted,
+            year = parsed.year,
+            candidates = hits,
+            title = { it.title },
+            originalTitle = { it.originalTitle },
+            candidateYear = { it.year },
+            popularity = { it.popularity },
+        )
+        if (hits.isEmpty()) return null
+        return pick(parsed.title) ?: if (queryText != parsed.title.trim()) pick(queryText) else null
     }
 
     private suspend fun searchTvHits(query: String, year: Int?): List<TvHit> {
@@ -401,6 +435,10 @@ class TmdbClient(
         const val RATE_LIMIT_REQUESTS = 40
         const val RATE_LIMIT_WINDOW_MS = 10_000L
 
+        /** Results asked for their other titles when none matches by name. */
+        private const val OTHER_TITLE_LOOKUPS = 3
+
+        private const val HTTP_NOT_FOUND = 404
         private const val HTTP_TOO_MANY_REQUESTS = 429
         private const val DEFAULT_RETRY_AFTER_SECONDS = 2L
         private const val MAX_RETRY_AFTER_SECONDS = 10L
