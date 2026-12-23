@@ -8,6 +8,11 @@ internal class SilentRuns {
     private var played = false
     private var inRow = 0
 
+    /** Something was picked by hand: what failed before it says nothing about it. */
+    fun reset() {
+        inRow = 0
+    }
+
     /** A file is being opened. */
     fun onStart() {
         played = false

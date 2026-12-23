@@ -76,4 +76,14 @@ class PlaybackAudioTest {
         audio.release()
         assertNotNull(system.lastAbandonedAudioFocusRequest)
     }
+
+    /** The video player is used again for the next video, which would otherwise start quietly. */
+    @Test
+    fun lettingGoWhileTurnedDownLeavesTheVolumeFull() {
+        audio.requestFocus()
+        lastRequest().listener.onAudioFocusChange(AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK)
+        assertEquals(true, ducked)
+        audio.release()
+        assertEquals(false, ducked)
+    }
 }
