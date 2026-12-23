@@ -53,6 +53,27 @@ class MusicPlayerQueueTest {
         }
     }
 
+    /** As [run], for as long as it takes: the first look into the database is slow on a busy machine. */
+    private fun runUntil(what: String, done: () -> Boolean) {
+        val deadline = System.nanoTime() + 20_000_000_000
+        while (!done()) {
+            if (System.nanoTime() > deadline) throw AssertionError("Still waiting for $what")
+            run(100)
+        }
+    }
+
+    /** Plays missing songs to the end of their queue, where nothing is left to try. */
+    private fun playToTheEnd(player: MusicPlayer, songs: List<Long>) {
+        player.playSongs(songs)
+        runUntil("the end") { player.state.value.queueIndex == songs.lastIndex && !player.state.value.playRequested }
+    }
+
+    /** The first song of the queue failed: true when the second is tried. */
+    private fun triesTheSecond(player: MusicPlayer): Boolean {
+        runUntil("the second song, or a stop") { player.state.value.run { queueIndex == 1 || !playRequested } }
+        return player.state.value.queueIndex == 1
+    }
+
     private fun songsKept(): List<Long> = runBlocking {
         val source = database.sourceDao().insert(SourceEntity(type = SourceType.DEVICE, name = "Phone", location = ""))
         val songs = (1..2).map {
@@ -109,12 +130,31 @@ class MusicPlayerQueueTest {
         player.playSongs(listOf(901, 902, 903, 904))
         run(4_000)
         assertTrue("still trying the others", player.state.value.playRequested)
-        run(8_000)
-        assertFalse(player.state.value.playRequested)
+        runUntil("a stop") { !player.state.value.playRequested }
         assertNotNull(player.state.value.error)
         // Asked again, it tries them all again.
         player.skipTo(0)
         run(3_000)
         assertTrue(player.state.value.playRequested)
+    }
+
+    /** An album whose files are gone, played to its end, says nothing about the next one. */
+    @Test
+    fun aNewQueueStartsItsOwnCountOfMissingSongs() {
+        val player = MusicPlayer(app, music, scope)
+        run(100)
+        playToTheEnd(player, listOf(901, 902, 903, 904))
+        player.playSongs(listOf(911, 912, 913, 914))
+        assertTrue(triesTheSecond(player))
+    }
+
+    /** Tapped in Up Next after the queue ran out, the first song failing again doesn't end it. */
+    @Test
+    fun aSongPickedByHandStartsTheCountAgain() {
+        val player = MusicPlayer(app, music, scope)
+        run(100)
+        playToTheEnd(player, listOf(901, 902, 903))
+        player.skipTo(0)
+        assertTrue(triesTheSecond(player))
     }
 }

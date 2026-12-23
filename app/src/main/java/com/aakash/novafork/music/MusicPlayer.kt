@@ -373,6 +373,7 @@ class MusicPlayer(
         if (songIds.isEmpty()) return
         autoplayIds.clear()
         queue.set(songIds, startIndex, shuffle)
+        silentRuns.reset()
         learnAlbums(songIds)
         pendingSeekMs = 0L
         _state.update { it.copy(active = true, isBuffering = true, playRequested = true, shuffle = shuffle, restored = false) }
@@ -629,6 +630,7 @@ class MusicPlayer(
     /** Another song picked; it plays, also from a pause that the service may not have lasted through (see [play]). */
     private fun moveByHand(position: Int) {
         if (!_state.value.playRequested) MusicService.start(appContext)
+        silentRuns.reset()
         moveTo(position)
     }
 
