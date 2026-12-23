@@ -10,6 +10,7 @@ internal class FolderInfo(
     val hasJunk: Boolean,
     /** Library roots like "TV Shows" or "Downloads": never a show or movie title. */
     val isGeneric: Boolean,
+    val yearFirst: YearFirst? = null,
 )
 
 /** The show a file belongs to, read from its folders nearest-first. */
@@ -64,6 +65,7 @@ internal object FolderNames {
             season = seasonMatch?.let { (it.groupValues[1].ifEmpty { it.groupValues[2] }).toIntOrNull() },
             hasJunk = analyzed.hasJunk || prepared.bracketJunk,
             isGeneric = trimmed.lowercase(Locale.ROOT) in GENERIC,
+            yearFirst = analyzed.yearFirst,
         )
     }
 

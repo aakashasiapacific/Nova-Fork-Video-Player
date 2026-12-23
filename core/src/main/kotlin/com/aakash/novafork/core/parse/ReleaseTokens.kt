@@ -44,7 +44,16 @@ internal class Prepared(
 )
 
 /** Title, year and junk found in one name segment (no episode marker inside). */
-internal class TitleInfo(val title: String, val year: Int?, val hasJunk: Boolean)
+internal class TitleInfo(
+    val title: String,
+    val year: Int?,
+    val hasJunk: Boolean,
+    /** "1999 - The Matrix", "(1999) The Matrix" read as a year and a title; [title] still has it all. */
+    val yearFirst: YearFirst? = null,
+)
+
+/** A name that begins with its year; a home video of that year is named the same way. */
+internal class YearFirst(val year: Int, val title: String)
 
 /** Tokenizer and title rules shared by file and folder parsing. */
 internal object ReleaseTokens {
@@ -104,6 +113,15 @@ internal object ReleaseTokens {
     private val PARENS = Regex("\\(([^()]*)\\)")
     private val SPACES = Regex("\\s+")
     private val GROUP_SUFFIX = Regex("^(.{2,}?)-([A-Z0-9]{2,})$")
+
+    /** "(500) Days of Summer": a number the title begins with, not an index like "(01)". */
+    private val LEADING_PAREN_NUMBER = Regex("[1-9]\\d{2}")
+
+    /** What follows a year up to the end of a name: how good the copy is, or which cut. */
+    private val AFTER_YEAR = Regex("[ ._-]*(?:(?:full[ ._-]?)?hd|fhd|3d|(?:the[ ._])?final[ ._]cut|redux|restored)", RegexOption.IGNORE_CASE)
+
+    /** Words a year belongs to when it follows them: "Class of 1999", "Summer of 1993". */
+    private val LEADS_TO_YEAR = setOf("of", "in", "since", "from", "to", "until")
 
     /** "[05]" / "[12v2]": an anime episode number in brackets, kept as " - 05 ". */
     private val BRACKET_EPISODE = Regex("\\d{1,3}(?:v\\d)?")
@@ -171,6 +189,7 @@ internal object ReleaseTokens {
             when {
                 isYearText(inner) -> " ($inner) "
                 inner in COUNTRY_CODES -> " $inner "
+                match.range.first == 0 && LEADING_PAREN_NUMBER.matches(inner) -> "$inner "
                 keepsMarker(inner, withoutBrackets.substring(0, match.range.first)) -> " $inner "
                 else -> {
                     if (containsJunk(inner)) junk = true
@@ -308,10 +327,26 @@ internal object ReleaseTokens {
             val followedOk = if (next < 0) yearAtEnd else junk[next]
             if (token.paren || (i < firstStrong && followedOk)) yearIndex = i
         }
+        // "Druk.2020.NORDiC.1080p", "Blade.Runner.1982.The.Final.Cut.1080p": tags nobody can list
+        // completely stand between the year and the release junk.
+        if (yearIndex < 0) yearIndex = yearBeforeTags(tokens, first, firstStrong, text)
         val firstJunk = (first + 1 until tokens.size).firstOrNull { junk[it] } ?: -1
         val cut = listOf(yearIndex, firstJunk).filter { it >= 0 }.minOrNull() ?: tokens.size
         val title = format(tokens.subList(0, cut), stripGroup = cut == tokens.size && ' ' !in text)
-        return TitleInfo(title, tokens.getOrNull(yearIndex)?.year, firstJunk >= 0)
+        val leading = tokens[first].takeIf { yearIndex < 0 && (it.paren || tokens.getOrNull(first + 1)?.type == TokenType.DASH) }
+        val yearFirst = leading?.year?.let { year ->
+            YearFirst(year, format(tokens.subList(first + 1, cut), stripGroup = false)).takeIf { y -> y.title.any { it.isLetter() } }
+        }
+        return TitleInfo(title, tokens.getOrNull(yearIndex)?.year, firstJunk >= 0, yearFirst)
+    }
+
+    /** The last year that only tags separate from the release junk (or the end), or -1. */
+    private fun yearBeforeTags(tokens: List<Token>, first: Int, firstStrong: Int, text: String): Int {
+        val index = (firstStrong - 1 downTo first + 1).firstOrNull { tokens[it].type == TokenType.YEAR } ?: return -1
+        if (tokens.getOrNull(index - 1)?.text?.lowercase(Locale.ROOT) in LEADS_TO_YEAR) return -1
+        if (firstStrong < tokens.size) return index
+        val after = text.substring(text.lastIndexOf(tokens[index].text) + tokens[index].text.length)
+        return if (AFTER_YEAR.matches(after)) index else -1
     }
 
     /** Episode title after a marker: cut at the first junk or year token, null when nothing is left. */
@@ -366,6 +401,9 @@ internal object ReleaseTokens {
                     token.text.lowercase(Locale.ROOT) in ABBREVIATIONS -> token.text + "."
                 stripGroup && isLast && k > from && token.type == TokenType.WORD ->
                     GROUP_SUFFIX.matchEntire(token.text)?.groupValues?.get(1) ?: token.text
+                // "2019-05-04 Wedding" keeps its date whole.
+                token.dashBefore && token.text[0].isDigit() && parts.isNotEmpty() && tokens[k - 1].type == TokenType.YEAR ->
+                    parts.removeAt(parts.size - 1) + "-" + token.text
                 else -> token.text
             }
             k++

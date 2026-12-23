@@ -26,9 +26,12 @@ internal object EpisodeMarkers {
     private const val A = "(?![\\p{L}\\p{N}])"
     private val I = RegexOption.IGNORE_CASE
 
-    /** S01E02, s1e2, S01.E02, S01E01E02, S01E01-E02, S01E01-02, and year-numbered seasons (S2024E05). */
-    private val SXXEYY = Regex("${B}s(\\d{1,2}|(?:19|20)\\d{2})[ ._-]?e(\\d{1,4})(?!\\d)((?:(?:[ ._-]?e|-e?)\\d{1,4}(?=$|[^\\p{L}\\p{N}]|e\\d))*)", I)
+    /** S01E02, s1e2, S01.E02, "S01 - E02", S01E01E02, S01E01-E02, S01E01-02, and year-numbered seasons (S2024E05). */
+    private val SXXEYY = Regex("${B}s(\\d{1,2}|(?:19|20)\\d{2})[ ._,-]{0,3}e(\\d{1,4})(?!\\d)((?:(?:[ ._-]?e|-e?)\\d{1,4}(?=$|[^\\p{L}\\p{N}]|e\\d))*)", I)
     private val CHAIN_PART = Regex("(?:[ ._-]?e|-e?)(\\d{1,4})", I)
+
+    /** What may follow a marker for the next episode of the same file: "-S01E02", " & E02", "S01E02", " - 1x02". */
+    private val NEXT_EPISODE = Regex("^[ ._]*[-+&,]?[ ._]*(?:(?:s(\\d{1,2})[ ._]?)?e(\\d{1,4})|(\\d{1,2})x(\\d{2,3}))$A", I)
 
     /** "Season 1 Episode 2", "Series 1 Ep 2". */
     private val WORDS = Regex(
@@ -44,10 +47,10 @@ internal object EpisodeMarkers {
     private val DAILY_DMY = Regex("$B(\\d{2})[ ._-](\\d{2})[ ._-](\\d{4})(?!\\d)")
 
     /** "Episode 5", "Ep 05", "Ep.05", "EP05", "E05", "E05-E06". */
-    private val EPISODE_ONLY = Regex("$B(?:(?:episode|ep)\\.?[ ._-]?|e)(\\d{1,4})(?:v\\d)?(?:-e?(\\d{1,4}))?$A", I)
+    private val EPISODE_ONLY = Regex("$B(?:(?:episode|episodio|[ée]pisode|folge|ep)\\.?[ ._-]?|e)(\\d{1,4})(?:v\\d)?(?:-e?(\\d{1,4}))?$A", I)
 
-    /** Anime absolute numbering: "Title - 12", "Title - 12v2". Needs the spaced dash. */
-    private val DASH_NUMBER = Regex("(?<=\\s)[-–—]\\s*(\\d{1,4})(?:v\\d{1,2})?(?=\\s|$)")
+    /** Anime absolute numbering: "Title - 12", "Title - 12v2", "Title - 01-02". Needs the spaced dash. */
+    private val DASH_NUMBER = Regex("(?<=\\s)[-–—]\\s*(\\d{1,4})(?:v\\d{1,2}|-(\\d{2,4}))?(?=\\s|$)")
 
     /** "05", "05 - Pilot", "05. Pilot", "05 Pilot" at the start of the name. */
     private val LEADING_NUMBER = Regex("^(\\d{1,3})(?:v\\d)?(?=$|[\\s._-])")
@@ -90,7 +93,24 @@ internal object EpisodeMarkers {
                 EpisodeMarker(m.range.first, m.range.last + 1, m.groupValues[1].toInt(), episode, endOf(episode, last))
             },
         )
-        return candidates.minByOrNull { it.start }
+        return candidates.minByOrNull { it.start }?.let { withNextEpisodes(text, it) }
+    }
+
+    /** Takes in the episodes named one after the other behind [marker]: "S01E01-S01E02", "S01E01 & E02". */
+    private fun withNextEpisodes(text: String, marker: EpisodeMarker): EpisodeMarker {
+        val first = marker.episode ?: return marker
+        var last = marker.episodeEnd ?: first
+        var end = marker.end
+        while (true) {
+            val m = NEXT_EPISODE.find(text.substring(end)) ?: break
+            val season = m.groupValues[1].ifEmpty { m.groupValues[3] }.toIntOrNull()
+            val episode = m.groupValues[2].ifEmpty { m.groupValues[4] }.toInt()
+            if ((season != null && season != marker.season) || episode <= last || endOf(first, episode) == null) break
+            last = episode
+            end += m.value.length
+        }
+        if (end == marker.end) return marker
+        return EpisodeMarker(marker.start, end, marker.season, first, last)
     }
 
     private fun daily(text: String): EpisodeMarker? {
@@ -131,7 +151,11 @@ internal object EpisodeMarkers {
             val number = m.groupValues[1]
             val after = text.substring(m.range.last + 1)
             if (ReleaseTokens.isYearText(number) || ReleaseTokens.startsWithYear(after)) return@firstNotNullOfOrNull null
-            EpisodeMarker(m.range.first, m.range.last + 1, episode = number.toInt(), numberOnly = true)
+            val end = m.groupValues[2].toIntOrNull()?.let {
+                // "Match - 03-02" counts nothing.
+                endOf(number.toInt(), it) ?: return@firstNotNullOfOrNull null
+            }
+            EpisodeMarker(m.range.first, m.range.last + 1, episode = number.toInt(), episodeEnd = end, numberOnly = true)
         }
 
     private fun leadingNumber(text: String, hasSeasonContext: Boolean): EpisodeMarker? {

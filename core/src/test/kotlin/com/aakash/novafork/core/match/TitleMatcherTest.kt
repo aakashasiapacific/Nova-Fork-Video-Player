@@ -163,4 +163,38 @@ class TitleMatcherTest {
     fun bestKeepsAnExactTitleEvenWhenTheYearIsWrong() {
         assertEquals(7, best("Inception", 2012, Candidate(7, "Inception", year = 2010))?.id)
     }
+
+    @Test
+    fun sequelsWithRomanNumbersAreTheSameTitle() {
+        val second = Candidate(1, "Rocky II", year = 1979, popularity = 90.0)
+        val fourth = Candidate(2, "Rocky IV", year = 1985, popularity = 20.0)
+        assertEquals(fourth, best("Rocky 4", null, second, fourth))
+        assertEquals(second, best("Rocky 2", null, fourth, second))
+        assertEquals(5, best("Saw 10", null, Candidate(4, "Saw", year = 2004), Candidate(5, "Saw X", year = 2023))?.id)
+        assertEquals(6, best("Malcolm X", null, Candidate(6, "Malcolm X", year = 1992))?.id)
+    }
+
+    @Test
+    fun anotherPartOfASeriesIsNotTheFilm() {
+        val parts = arrayOf(Candidate(1, "Bad Boys", year = 1995), Candidate(2, "Bad Boys II", year = 2003))
+        assertNull(best("Bad Boys 4", 2024, *parts))
+        assertNull(best("Bad Boys 4", null, *parts))
+        assertNull(best("Apollo 13", null, Candidate(3, "Apollo 11", year = 2019)))
+        // The first film is often numbered by whoever names the file.
+        assertEquals(1, best("Bad Boys 1", null, *parts)?.id)
+        assertEquals(4, best("John Wick 2", 2017, Candidate(4, "John Wick: Chapter 2", year = 2017))?.id)
+    }
+
+    @Test
+    fun theNameBeforeTheSubtitleIsEnough() {
+        assertEquals(1, best("Rogue One", 2016, Candidate(1, "Rogue One: A Star Wars Story", year = 2016))?.id)
+        assertEquals(2, best("Birdman", 2014, Candidate(2, "Birdman or (The Unexpected Virtue of Ignorance)", year = 2014))?.id)
+        assertEquals(3, best("Demon Slayer", null, Candidate(3, "Demon Slayer: Kimetsu no Yaiba", year = 2019))?.id)
+        val old = Candidate(4, "Cosmos", year = 1980)
+        assertEquals(5, best("Cosmos", 2014, old, Candidate(5, "Cosmos: A Spacetime Odyssey", year = 2014))?.id)
+        // The plain title still wins, another year says it is something else, and two of them say nothing.
+        assertEquals(old, best("Cosmos", null, old, Candidate(5, "Cosmos: A Spacetime Odyssey", year = 2014, popularity = 900.0)))
+        assertNull(best("Rogue One", 1999, Candidate(1, "Rogue One: A Star Wars Story", year = 2016)))
+        assertNull(best("CSI", null, Candidate(6, "CSI: Crime Scene Investigation"), Candidate(7, "CSI: Miami")))
+    }
 }
