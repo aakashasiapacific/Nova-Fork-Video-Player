@@ -35,3 +35,8 @@
 
 # Crash reports read better with real line numbers.
 -keepattributes SourceFile, LineNumberTable
+
+# Saved screen state (rememberSaveable) holds these by class name, and Android gives it back after
+# an update: a name that changes from one build to the next can crash the first opening.
+-keepnames class * implements android.os.Parcelable
+-keepnames enum com.aakash.novafork.** { *; }
