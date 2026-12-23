@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.aakash.novafork.player.PlayerControlsTest" tests="10" skipped="0" failures="0" errors="0" timestamp="2026-12-23T03:28:25.569Z" hostname="runnervmee2he" time="2.513">
+  <properties/>
+  <testcase name="a drag the system takes for its back swipe does not seek" classname="com.aakash.novafork.player.PlayerControlsTest" time="0.756"/>
+  <testcase name="every tap of a quick series on one side is a step" classname="com.aakash.novafork.player.PlayerControlsTest" time="0.293"/>
+  <testcase name="a pull down closes the player only when the finger lifts" classname="com.aakash.novafork.player.PlayerControlsTest" time="0.189"/>
+  <testcase name="the speed button names the speed that plays" classname="com.aakash.novafork.player.PlayerControlsTest" time="0.137"/>
+  <testcase name="a sideways drag seeks when the finger lifts" classname="com.aakash.novafork.player.PlayerControlsTest" time="0.138"/>
+  <testcase name="a tablet has Capture too, unless it is switched off" classname="com.aakash.novafork.player.PlayerControlsTest" time="0.191"/>
+  <testcase name="a thumb drifting while it holds 2x neither seeks nor closes" classname="com.aakash.novafork.player.PlayerControlsTest" time="0.166"/>
+  <testcase name="the controls hide again after the sleep timer's menu was used" classname="com.aakash.novafork.player.PlayerControlsTest" time="0.368"/>
+  <testcase name="the seek bar let go of by Pop-Up Play ends its preview" classname="com.aakash.novafork.player.PlayerControlsTest" time="0.162"/>
+  <testcase name="a second finger turns a drag into a pinch without seeking" classname="com.aakash.novafork.player.PlayerControlsTest" time="0.113"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

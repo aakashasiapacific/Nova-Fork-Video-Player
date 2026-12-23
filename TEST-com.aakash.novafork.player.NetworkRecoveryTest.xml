@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.aakash.novafork.player.NetworkRecoveryTest" tests="7" skipped="0" failures="0" errors="0" timestamp="2026-12-23T03:28:25.127Z" hostname="runnervmee2he" time="0.022">
+  <properties/>
+  <testcase name="aStalledOneOpensAgainAndAPlayingOneIsLeftAlone" classname="com.aakash.novafork.player.NetworkRecoveryTest" time="0.011"/>
+  <testcase name="aFailedVideoOpensAgain" classname="com.aakash.novafork.player.NetworkRecoveryTest" time="0.002"/>
+  <testcase name="mobileDataStopsItUntilTheWifiIsBack" classname="com.aakash.novafork.player.NetworkRecoveryTest" time="0.002"/>
+  <testcase name="triesAFewTimesWhileTheShareIsStillAway" classname="com.aakash.novafork.player.NetworkRecoveryTest" time="0.001"/>
+  <testcase name="onlyRealChangesOfTheNetworkCount" classname="com.aakash.novafork.player.NetworkRecoveryTest" time="0.001"/>
+  <testcase name="pausedLocalAndLongForgottenOnesStay" classname="com.aakash.novafork.player.NetworkRecoveryTest" time="0.004"/>
+  <testcase name="turningWifiOnlyOnStopsItOnMobileData" classname="com.aakash.novafork.player.NetworkRecoveryTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

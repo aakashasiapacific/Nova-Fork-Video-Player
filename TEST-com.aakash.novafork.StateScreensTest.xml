@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.aakash.novafork.StateScreensTest" tests="11" skipped="0" failures="0" errors="0" timestamp="2026-12-23T03:27:24.218Z" hostname="runnervmee2he" time="15.16">
+  <properties/>
+  <testcase name="phoneSideways" classname="com.aakash.novafork.StateScreensTest" time="2.237"/>
+  <testcase name="nothingInTheLibrary" classname="com.aakash.novafork.StateScreensTest" time="1.212"/>
+  <testcase name="nothingInTheTabletsLibrary" classname="com.aakash.novafork.StateScreensTest" time="0.938"/>
+  <testcase name="smallTablet" classname="com.aakash.novafork.StateScreensTest" time="1.662"/>
+  <testcase name="nothingFoundOnTheTablet" classname="com.aakash.novafork.StateScreensTest" time="0.219"/>
+  <testcase name="outOfReachAndBusy" classname="com.aakash.novafork.StateScreensTest" time="1.888"/>
+  <testcase name="foldable" classname="com.aakash.novafork.StateScreensTest" time="2.423"/>
+  <testcase name="smallPhone" classname="com.aakash.novafork.StateScreensTest" time="1.514"/>
+  <testcase name="longAndBareOnTheTablet" classname="com.aakash.novafork.StateScreensTest" time="0.781"/>
+  <testcase name="longAndBare" classname="com.aakash.novafork.StateScreensTest" time="0.75"/>
+  <testcase name="splitScreen" classname="com.aakash.novafork.StateScreensTest" time="1.536"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.aakash.novafork.data.DeviceAccessTest" tests="10" skipped="0" failures="0" errors="0" timestamp="2026-12-23T03:27:57.203Z" hostname="runnervmee2he" time="1.535">
+  <properties/>
+  <testcase name="allFilesAccessCountsAsAccessToEveryVideo" classname="com.aakash.novafork.data.DeviceAccessTest" time="0.05"/>
+  <testcase name="aScanThatNeverFinishesIsGivenUpAndTheLibraryMovesOn" classname="com.aakash.novafork.data.DeviceAccessTest" time="0.344"/>
+  <testcase name="limitedAccessScansTheVideosThatWerePicked" classname="com.aakash.novafork.data.DeviceAccessTest" time="0.026"/>
+  <testcase name="aScannersOwnTimeOutFailsOnlyItsSource" classname="com.aakash.novafork.data.DeviceAccessTest" time="0.031"/>
+  <testcase name="allFilesAccessAloneScansDeviceStorage" classname="com.aakash.novafork.data.DeviceAccessTest" time="0.03"/>
+  <testcase name="pullToRefreshDuringARefreshScansDeviceStorageAgain" classname="com.aakash.novafork.data.DeviceAccessTest" time="0.04"/>
+  <testcase name="accessGrantedWhileTheAppRunsScansDeviceStorageInTheBackground" classname="com.aakash.novafork.data.DeviceAccessTest" time="0.91"/>
+  <testcase name="libraryStatsCountEachSourceAndWhatTheLastScanDid" classname="com.aakash.novafork.data.DeviceAccessTest" time="0.036"/>
+  <testcase name="allFilesAccessGrantedWhileTheAppRunsScansDeviceStorage" classname="com.aakash.novafork.data.DeviceAccessTest" time="0.049"/>
+  <testcase name="limitedAccessAndTheVideoPermission" classname="com.aakash.novafork.data.DeviceAccessTest" time="0.018"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

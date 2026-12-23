@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.aakash.novafork.download.ResumableCopyTest" tests="7" skipped="0" failures="0" errors="0" timestamp="2026-12-23T03:28:22.816Z" hostname="runnervmee2he" time="0.961">
+  <properties/>
+  <testcase name="aFileChangedInBetweenIsCopiedAfresh" classname="com.aakash.novafork.download.ResumableCopyTest" time="0.1"/>
+  <testcase name="aCancelDoesNotWaitForTheServer" classname="com.aakash.novafork.download.ResumableCopyTest" time="0.412"/>
+  <testcase name="aServerWithoutRangesStartsAgain" classname="com.aakash.novafork.download.ResumableCopyTest" time="0.101"/>
+  <testcase name="goesOnWhereItStopped" classname="com.aakash.novafork.download.ResumableCopyTest" time="0.017"/>
+  <testcase name="aWholeFileIsNotAskedForAgain" classname="com.aakash.novafork.download.ResumableCopyTest" time="0.015"/>
+  <testcase name="aRefusalSaysWhy" classname="com.aakash.novafork.download.ResumableCopyTest" time="0.007"/>
+  <testcase name="aCancelDoesNotWaitForTheFirstAnswer" classname="com.aakash.novafork.download.ResumableCopyTest" time="0.308"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.aakash.novafork.music.MusicPlayerQueueTest" tests="7" skipped="0" failures="0" errors="0" timestamp="2026-12-23T03:28:23.787Z" hostname="runnervmee2he" time="0.656">
+  <properties/>
+  <testcase name="aSongPickedByHandStartsTheCountAgain" classname="com.aakash.novafork.music.MusicPlayerQueueTest" time="0.15"/>
+  <testcase name="previousOnAQueueThatWaitedBringsTheControlsBack" classname="com.aakash.novafork.music.MusicPlayerQueueTest" time="0.034"/>
+  <testcase name="aQueueClearedFromRecentsIsBackWhileTheAppStillRuns" classname="com.aakash.novafork.music.MusicPlayerQueueTest" time="0.064"/>
+  <testcase name="aNewQueueStartsItsOwnCountOfMissingSongs" classname="com.aakash.novafork.music.MusicPlayerQueueTest" time="0.152"/>
+  <testcase name="aSleepTimerStillRunningAfterThePhoneSleptEndsOnTime" classname="com.aakash.novafork.music.MusicPlayerQueueTest" time="0.041"/>
+  <testcase name="aRepeatedQueueOfMissingSongsStops" classname="com.aakash.novafork.music.MusicPlayerQueueTest" time="0.181"/>
+  <testcase name="aSleepTimerThatRanOutWhileThePhoneSleptIsOverWhenTheMusicPlaysAgain" classname="com.aakash.novafork.music.MusicPlayerQueueTest" time="0.034"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

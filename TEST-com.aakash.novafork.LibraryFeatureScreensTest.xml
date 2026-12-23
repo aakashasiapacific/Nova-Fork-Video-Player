@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.aakash.novafork.LibraryFeatureScreensTest" tests="18" skipped="0" failures="0" errors="0" timestamp="2026-12-23T03:26:50.742Z" hostname="runnervmee2he" time="8.427">
+  <properties/>
+  <testcase name="ratedShowTablet" classname="com.aakash.novafork.LibraryFeatureScreensTest" time="0.765"/>
+  <testcase name="matchFilesTablet" classname="com.aakash.novafork.LibraryFeatureScreensTest" time="0.355"/>
+  <testcase name="ratedMovie" classname="com.aakash.novafork.LibraryFeatureScreensTest" time="0.911"/>
+  <testcase name="restoreChoice" classname="com.aakash.novafork.LibraryFeatureScreensTest" time="0.248"/>
+  <testcase name="importWatchedTablet" classname="com.aakash.novafork.LibraryFeatureScreensTest" time="0.253"/>
+  <testcase name="yearInReviewTablet" classname="com.aakash.novafork.LibraryFeatureScreensTest" time="0.365"/>
+  <testcase name="yearInReview" classname="com.aakash.novafork.LibraryFeatureScreensTest" time="0.317"/>
+  <testcase name="languageSheet" classname="com.aakash.novafork.LibraryFeatureScreensTest" time="0.896"/>
+  <testcase name="importWatched" classname="com.aakash.novafork.LibraryFeatureScreensTest" time="0.246"/>
+  <testcase name="healthRow" classname="com.aakash.novafork.LibraryFeatureScreensTest" time="0.218"/>
+  <testcase name="ratedShow" classname="com.aakash.novafork.LibraryFeatureScreensTest" time="0.676"/>
+  <testcase name="ratedMovieTablet" classname="com.aakash.novafork.LibraryFeatureScreensTest" time="0.475"/>
+  <testcase name="nameHelpTablet" classname="com.aakash.novafork.LibraryFeatureScreensTest" time="0.283"/>
+  <testcase name="noteSheetTablet" classname="com.aakash.novafork.LibraryFeatureScreensTest" time="0.845"/>
+  <testcase name="matchChoice" classname="com.aakash.novafork.LibraryFeatureScreensTest" time="0.387"/>
+  <testcase name="noteSheet" classname="com.aakash.novafork.LibraryFeatureScreensTest" time="0.769"/>
+  <testcase name="nameHelp" classname="com.aakash.novafork.LibraryFeatureScreensTest" time="0.195"/>
+  <testcase name="matchFiles" classname="com.aakash.novafork.LibraryFeatureScreensTest" time="0.222"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

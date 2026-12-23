@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.aakash.novafork.data.LibraryMatchingTest" tests="10" skipped="0" failures="0" errors="0" timestamp="2026-12-23T03:28:10.498Z" hostname="runnervmee2he" time="2.209">
+  <properties/>
+  <testcase name="clearingMetadataFetchesManualMatchesAgain" classname="com.aakash.novafork.data.LibraryMatchingTest" time="0.081"/>
+  <testcase name="newMetadataLanguageFetchesEverythingAgain" classname="com.aakash.novafork.data.LibraryMatchingTest" time="0.101"/>
+  <testcase name="rejectedKeyStopsThePassUntilMatchingIsRetried" classname="com.aakash.novafork.data.LibraryMatchingTest" time="0.084"/>
+  <testcase name="offlinePassWaitsForTheNetwork" classname="com.aakash.novafork.data.LibraryMatchingTest" time="1.06"/>
+  <testcase name="automaticMatchPlacesAbsoluteEpisodesIntoSeasons" classname="com.aakash.novafork.data.LibraryMatchingTest" time="0.06"/>
+  <testcase name="filesOfAnIdentifiedShowAddedLaterJoinIt" classname="com.aakash.novafork.data.LibraryMatchingTest" time="0.088"/>
+  <testcase name="oneTitleTmdbFailsOnDoesNotHoldUpTheOthers" classname="com.aakash.novafork.data.LibraryMatchingTest" time="0.541"/>
+  <testcase name="unreachableTmdbStopsThePassUntilTheNextRefresh" classname="com.aakash.novafork.data.LibraryMatchingTest" time="0.081"/>
+  <testcase name="aRememberedTitleTmdbRemovedIsLookedUpAgain" classname="com.aakash.novafork.data.LibraryMatchingTest" time="0.054"/>
+  <testcase name="titleTmdbDoesNotKnowIsMarkedUnmatched" classname="com.aakash.novafork.data.LibraryMatchingTest" time="0.058"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

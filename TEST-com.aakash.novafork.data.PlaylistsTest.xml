@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.aakash.novafork.data.PlaylistsTest" tests="7" skipped="0" failures="0" errors="0" timestamp="2026-12-23T03:28:15.307Z" hostname="runnervmee2he" time="0.27">
+  <properties/>
+  <testcase name="removingAVideoClosesTheGap" classname="com.aakash.novafork.data.PlaylistsTest" time="0.041"/>
+  <testcase name="addingKeepsTheGivenOrderAndSkipsWhatIsThere" classname="com.aakash.novafork.data.PlaylistsTest" time="0.033"/>
+  <testcase name="recentlyChangedPlaylistsComeFirst" classname="com.aakash.novafork.data.PlaylistsTest" time="0.033"/>
+  <testcase name="missingFilesStayInThePlaylistButAreLeftOut" classname="com.aakash.novafork.data.PlaylistsTest" time="0.064"/>
+  <testcase name="movingAnItemShiftsTheOthers" classname="com.aakash.novafork.data.PlaylistsTest" time="0.033"/>
+  <testcase name="removingASourceTakesItsVideosOutOfPlaylists" classname="com.aakash.novafork.data.PlaylistsTest" time="0.03"/>
+  <testcase name="playlistsAreCreatedRenamedAndDeleted" classname="com.aakash.novafork.data.PlaylistsTest" time="0.035"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

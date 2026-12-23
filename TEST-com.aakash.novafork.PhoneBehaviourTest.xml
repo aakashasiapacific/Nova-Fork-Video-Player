@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.aakash.novafork.PhoneBehaviourTest" tests="8" skipped="0" failures="0" errors="0" timestamp="2026-12-23T03:27:07.740Z" hostname="runnervmee2he" time="2.148">
+  <properties/>
+  <testcase name="listRowsAreTickedWhileSelectingAndBackEndsThat" classname="com.aakash.novafork.PhoneBehaviourTest" time="0.222"/>
+  <testcase name="aPageKeepsItsPlaceUntilItIsClosed" classname="com.aakash.novafork.PhoneBehaviourTest" time="0.379"/>
+  <testcase name="aHomeRowIsDraggedPastTwoOthersInOneGo" classname="com.aakash.novafork.PhoneBehaviourTest" time="0.157"/>
+  <testcase name="watchlistVideosHaveTheHoldMenu" classname="com.aakash.novafork.PhoneBehaviourTest" time="0.212"/>
+  <testcase name="leftClickStillOpensTheTitle" classname="com.aakash.novafork.PhoneBehaviourTest" time="0.155"/>
+  <testcase name="aShowWithOneSeasonOffersTheEpisodeOptions" classname="com.aakash.novafork.PhoneBehaviourTest" time="0.46"/>
+  <testcase name="rightClickOpensTheMenu" classname="com.aakash.novafork.PhoneBehaviourTest" time="0.194"/>
+  <testcase name="aGenreOnATitlePageOpensThatGenre" classname="com.aakash.novafork.PhoneBehaviourTest" time="0.368"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

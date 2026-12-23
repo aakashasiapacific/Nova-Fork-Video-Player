@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.aakash.novafork.player.PlayerPicksTest" tests="6" skipped="0" failures="0" errors="0" timestamp="2026-12-23T03:28:28.084Z" hostname="runnervmee2he" time="0.004">
+  <properties/>
+  <testcase name="subtitlesRiseOnlyWhereTheControlsCoverThePicture" classname="com.aakash.novafork.player.PlayerPicksTest" time="0.0"/>
+  <testcase name="theLastFivePlacesAreKeptPerVideo" classname="com.aakash.novafork.player.PlayerPicksTest" time="0.001"/>
+  <testcase name="twoTapsMoveTheSubtitles" classname="com.aakash.novafork.player.PlayerPicksTest" time="0.0"/>
+  <testcase name="aSubtitleFileIsKnownByItsNameOrType" classname="com.aakash.novafork.player.PlayerPicksTest" time="0.001"/>
+  <testcase name="halfAScreenIsNeitherAPhoneHeldEitherWay" classname="com.aakash.novafork.player.PlayerPicksTest" time="0.002"/>
+  <testcase name="holdingNextAndPreviousGoesByChapter" classname="com.aakash.novafork.player.PlayerPicksTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

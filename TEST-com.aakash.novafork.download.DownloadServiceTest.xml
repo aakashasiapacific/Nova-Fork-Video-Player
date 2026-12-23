@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.aakash.novafork.download.DownloadServiceTest" tests="9" skipped="0" failures="0" errors="0" timestamp="2026-12-23T03:28:18.804Z" hostname="runnervmee2he" time="4.011">
+  <properties/>
+  <testcase name="aPauseWhileReconnectingDoesNotSayItStillReconnects" classname="com.aakash.novafork.download.DownloadServiceTest" time="0.294"/>
+  <testcase name="wifiOnlyTurnedOnStopsADownloadOnMobileData" classname="com.aakash.novafork.download.DownloadServiceTest" time="0.694"/>
+  <testcase name="aMissingFileFailsAndLeavesNothing" classname="com.aakash.novafork.download.DownloadServiceTest" time="0.032"/>
+  <testcase name="cancellingAPausedOneTakesItsNotificationAway" classname="com.aakash.novafork.download.DownloadServiceTest" time="0.182"/>
+  <testcase name="pausesAndResumesThroughARestart" classname="com.aakash.novafork.download.DownloadServiceTest" time="0.453"/>
+  <testcase name="cancelRemovesThePart" classname="com.aakash.novafork.download.DownloadServiceTest" time="0.25"/>
+  <testcase name="aFileRemovedWhileItDownloadsIsNotCalledDownloaded" classname="com.aakash.novafork.download.DownloadServiceTest" time="1.372"/>
+  <testcase name="anInterruptedOneGoesOnWhenTheAppOpens" classname="com.aakash.novafork.download.DownloadServiceTest" time="0.567"/>
+  <testcase name="keepsThePhoneAwakeWhileItDownloadsOnly" classname="com.aakash.novafork.download.DownloadServiceTest" time="0.167"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

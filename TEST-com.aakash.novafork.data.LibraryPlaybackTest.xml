@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.aakash.novafork.data.LibraryPlaybackTest" tests="8" skipped="0" failures="0" errors="0" timestamp="2026-12-23T03:28:13.910Z" hostname="runnervmee2he" time="0.247">
+  <properties/>
+  <testcase name="aShowsEpisodesAndAQueueAreReadOnTheirOwn" classname="com.aakash.novafork.data.LibraryPlaybackTest" time="0.053"/>
+  <testcase name="unknownDurationNeverMarksWatched" classname="com.aakash.novafork.data.LibraryPlaybackTest" time="0.023"/>
+  <testcase name="aWholeSeasonIsMarkedWatchedAtOnce" classname="com.aakash.novafork.data.LibraryPlaybackTest" time="0.028"/>
+  <testcase name="shortVideoIsWatchedWithinNinetySecondsOfTheEnd" classname="com.aakash.novafork.data.LibraryPlaybackTest" time="0.028"/>
+  <testcase name="longVideoIsWatchedWithinThreePercentOfTheEnd" classname="com.aakash.novafork.data.LibraryPlaybackTest" time="0.029"/>
+  <testcase name="nextEpisodeFollowsSeasonAndEpisodeOrder" classname="com.aakash.novafork.data.LibraryPlaybackTest" time="0.033"/>
+  <testcase name="setWatchedStartsOverEitherWay" classname="com.aakash.novafork.data.LibraryPlaybackTest" time="0.025"/>
+  <testcase name="clipShorterThanNinetySecondsNeedsHalfOfItPlayed" classname="com.aakash.novafork.data.LibraryPlaybackTest" time="0.028"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

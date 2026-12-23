@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.aakash.novafork.data.music.MusicRepositoryTest" tests="15" skipped="0" failures="0" errors="0" timestamp="2026-12-23T03:28:18.292Z" hostname="runnervmee2he" time="0.383">
+  <properties/>
+  <testcase name="aFixedNameShowsInPlaylistsToo" classname="com.aakash.novafork.data.music.MusicRepositoryTest" time="0.04"/>
+  <testcase name="aPlaylistRowNamesTheFirstSongOfItsFirstFourAlbums" classname="com.aakash.novafork.data.music.MusicRepositoryTest" time="0.024"/>
+  <testcase name="aScanGroupsSongsIntoAlbumsAndArtists" classname="com.aakash.novafork.data.music.MusicRepositoryTest" time="0.024"/>
+  <testcase name="aSourceTurnedOffIsNotScannedAndHidden" classname="com.aakash.novafork.data.music.MusicRepositoryTest" time="0.027"/>
+  <testcase name="anUnchangedFileKeepsItsTags" classname="com.aakash.novafork.data.music.MusicRepositoryTest" time="0.021"/>
+  <testcase name="songsOfARemovedSourceGo" classname="com.aakash.novafork.data.music.MusicRepositoryTest" time="0.021"/>
+  <testcase name="lyricsComeFromTheLrcFile" classname="com.aakash.novafork.data.music.MusicRepositoryTest" time="0.034"/>
+  <testcase name="aFolderCopyOfADeviceSongIsKeptOnce" classname="com.aakash.novafork.data.music.MusicRepositoryTest" time="0.024"/>
+  <testcase name="aSourceThatFailsKeepsItsSongs" classname="com.aakash.novafork.data.music.MusicRepositoryTest" time="0.023"/>
+  <testcase name="playlistsKeepTheirOrderAndEachSongOnce" classname="com.aakash.novafork.data.music.MusicRepositoryTest" time="0.029"/>
+  <testcase name="shortestSongKeepsClipsOutOfTheLibraryAndAutoplay" classname="com.aakash.novafork.data.music.MusicRepositoryTest" time="0.024"/>
+  <testcase name="aRescanKeepsPlayCountsAndHidesFilesThatAreGone" classname="com.aakash.novafork.data.music.MusicRepositoryTest" time="0.029"/>
+  <testcase name="theWatchlistKeepsTheFirstDate" classname="com.aakash.novafork.data.music.MusicRepositoryTest" time="0.019"/>
+  <testcase name="aRestoreIsAppliedAfterEachScan" classname="com.aakash.novafork.data.music.MusicRepositoryTest" time="0.02"/>
+  <testcase name="diagnosticsCountSongsPerSource" classname="com.aakash.novafork.data.music.MusicRepositoryTest" time="0.022"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

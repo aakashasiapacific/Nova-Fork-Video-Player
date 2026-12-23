@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.aakash.novafork.data.QueueBuildersTest" tests="6" skipped="0" failures="0" errors="0" timestamp="2026-12-23T03:28:15.582Z" hostname="runnervmee2he" time="0.183">
+  <properties/>
+  <testcase name="episodesWithoutASeasonAreListedInSeasonOne" classname="com.aakash.novafork.data.QueueBuildersTest" time="0.029"/>
+  <testcase name="nextUpQueuePlaysTheRestOfTheShow" classname="com.aakash.novafork.data.QueueBuildersTest" time="0.032"/>
+  <testcase name="folderQueueOnAShareStartsBelowTheSharesFolder" classname="com.aakash.novafork.data.QueueBuildersTest" time="0.031"/>
+  <testcase name="folderQueueListsOneFolderWithNumbersInOrder" classname="com.aakash.novafork.data.QueueBuildersTest" time="0.036"/>
+  <testcase name="seasonQueueFollowsSeasonsAndEpisodes" classname="com.aakash.novafork.data.QueueBuildersTest" time="0.035"/>
+  <testcase name="browseFoldersAreRelativeToTheSourceRoot" classname="com.aakash.novafork.data.QueueBuildersTest" time="0.02"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.aakash.novafork.data.TitleNotesTest" tests="7" skipped="0" failures="0" errors="0" timestamp="2026-12-23T03:28:16.255Z" hostname="runnervmee2he" time="0.508">
+  <properties/>
+  <testcase name="aNoteFromBeforeTheMatchMovesToTheTitle" classname="com.aakash.novafork.data.TitleNotesTest" time="0.024"/>
+  <testcase name="identifyTakesTheNoteToTheNewTitle" classname="com.aakash.novafork.data.TitleNotesTest" time="0.032"/>
+  <testcase name="aRowWithNothingLeftIsRemoved" classname="com.aakash.novafork.data.TitleNotesTest" time="0.02"/>
+  <testcase name="aMovieIsShownInItsOwnLanguage" classname="com.aakash.novafork.data.TitleNotesTest" time="0.027"/>
+  <testcase name="aRefreshUnderWayDoesNotBringTheOldLanguageBack" classname="com.aakash.novafork.data.TitleNotesTest" time="0.352"/>
+  <testcase name="aFailedFetchChangesNothing" classname="com.aakash.novafork.data.TitleNotesTest" time="0.025"/>
+  <testcase name="aShowsEpisodesFollowItsLanguage" classname="com.aakash.novafork.data.TitleNotesTest" time="0.027"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

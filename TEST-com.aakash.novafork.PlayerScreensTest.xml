@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.aakash.novafork.PlayerScreensTest" tests="15" skipped="0" failures="0" errors="0" timestamp="2026-12-23T03:27:18.592Z" hostname="runnervmee2he" time="4.034">
+  <properties/>
+  <testcase name="tabletUpNext" classname="com.aakash.novafork.PlayerScreensTest" time="0.427"/>
+  <testcase name="phoneError" classname="com.aakash.novafork.PlayerScreensTest" time="0.232"/>
+  <testcase name="phoneQueue" classname="com.aakash.novafork.PlayerScreensTest" time="0.261"/>
+  <testcase name="tabletSeek" classname="com.aakash.novafork.PlayerScreensTest" time="0.331"/>
+  <testcase name="phonePaused" classname="com.aakash.novafork.PlayerScreensTest" time="0.267"/>
+  <testcase name="phoneSeek" classname="com.aakash.novafork.PlayerScreensTest" time="0.269"/>
+  <testcase name="phoneUpNext" classname="com.aakash.novafork.PlayerScreensTest" time="0.285"/>
+  <testcase name="phoneIsTheRemoteForATv" classname="com.aakash.novafork.PlayerScreensTest" time="0.171"/>
+  <testcase name="phoneCasting" classname="com.aakash.novafork.PlayerScreensTest" time="0.197"/>
+  <testcase name="phoneHalfTop" classname="com.aakash.novafork.PlayerScreensTest" time="0.154"/>
+  <testcase name="phonePortraitQueue" classname="com.aakash.novafork.PlayerScreensTest" time="0.203"/>
+  <testcase name="tabletError" classname="com.aakash.novafork.PlayerScreensTest" time="0.392"/>
+  <testcase name="tabletQueue" classname="com.aakash.novafork.PlayerScreensTest" time="0.373"/>
+  <testcase name="tabletPaused" classname="com.aakash.novafork.PlayerScreensTest" time="0.328"/>
+  <testcase name="phoneHalfSide" classname="com.aakash.novafork.PlayerScreensTest" time="0.143"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

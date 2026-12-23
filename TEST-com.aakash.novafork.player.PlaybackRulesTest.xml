@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.aakash.novafork.player.PlaybackRulesTest" tests="8" skipped="0" failures="0" errors="0" timestamp="2026-12-23T03:28:25.561Z" hostname="runnervmee2he" time="0.002">
+  <properties/>
+  <testcase name="a length holds while it only moves by rounding" classname="com.aakash.novafork.player.PlaybackRulesTest" time="0.001"/>
+  <testcase name="files on the phone, live streams and guessed lengths always end" classname="com.aakash.novafork.player.PlaybackRulesTest" time="0.0"/>
+  <testcase name="what played on in the background wins over an older note" classname="com.aakash.novafork.player.PlaybackRulesTest" time="0.0"/>
+  <testcase name="the note stands when nothing played after it" classname="com.aakash.novafork.player.PlaybackRulesTest" time="0.001"/>
+  <testcase name="a network video that stops in the middle lost its connection" classname="com.aakash.novafork.player.PlaybackRulesTest" time="0.0"/>
+  <testcase name="a file cut off at that place ends there the second time" classname="com.aakash.novafork.player.PlaybackRulesTest" time="0.0"/>
+  <testcase name="the phone stays awake only for a cast or background play that is on" classname="com.aakash.novafork.player.PlaybackRulesTest" time="0.0"/>
+  <testcase name="a video a little shorter than its length says did end" classname="com.aakash.novafork.player.PlaybackRulesTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

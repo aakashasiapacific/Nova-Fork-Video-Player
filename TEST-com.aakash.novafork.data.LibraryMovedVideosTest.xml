@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.aakash.novafork.data.LibraryMovedVideosTest" tests="18" skipped="0" failures="0" errors="0" timestamp="2026-12-23T03:28:13.202Z" hostname="runnervmee2he" time="0.705">
+  <properties/>
+  <testcase name="aFolderThatCouldNotBeReadKeepsItsVideos" classname="com.aakash.novafork.data.LibraryMovedVideosTest" time="0.037"/>
+  <testcase name="rowsWhoseIdsWereSwappedFollowTheirFiles" classname="com.aakash.novafork.data.LibraryMovedVideosTest" time="0.05"/>
+  <testcase name="videosThatComeBackUnderNewIdsKeepTheirHistory" classname="com.aakash.novafork.data.LibraryMovedVideosTest" time="0.043"/>
+  <testcase name="videosWithoutAMatchAreReadAgainByANewerVersion" classname="com.aakash.novafork.data.LibraryMovedVideosTest" time="0.026"/>
+  <testcase name="aShareAtAnotherAddressKeepsEverything" classname="com.aakash.novafork.data.LibraryMovedVideosTest" time="0.042"/>
+  <testcase name="turningDeviceStorageOffListsTheFoldersCopiesAgain" classname="com.aakash.novafork.data.LibraryMovedVideosTest" time="0.052"/>
+  <testcase name="aFileMovedIntoItsShowsFolderIsReadAgain" classname="com.aakash.novafork.data.LibraryMovedVideosTest" time="0.036"/>
+  <testcase name="aFileThatFitsTwoLostOnesIsNew" classname="com.aakash.novafork.data.LibraryMovedVideosTest" time="0.035"/>
+  <testcase name="theDevicesRowTakesOverWhatTheFoldersHad" classname="com.aakash.novafork.data.LibraryMovedVideosTest" time="0.045"/>
+  <testcase name="aPickedFolderDoesNotListDeviceVideosTwice" classname="com.aakash.novafork.data.LibraryMovedVideosTest" time="0.037"/>
+  <testcase name="aFileMovedOnTheShareIsFoundByNameAndSize" classname="com.aakash.novafork.data.LibraryMovedVideosTest" time="0.027"/>
+  <testcase name="aRenamedFileInAPickedFolderIsStillItself" classname="com.aakash.novafork.data.LibraryMovedVideosTest" time="0.039"/>
+  <testcase name="aShareScannedFromAnotherFolderLeavesItsUrisAlone" classname="com.aakash.novafork.data.LibraryMovedVideosTest" time="0.026"/>
+  <testcase name="aSavedShowFollowsItsFirstMatchAndClearedMetadata" classname="com.aakash.novafork.data.LibraryMovedVideosTest" time="0.07"/>
+  <testcase name="aRenamedDeviceFileIsStillItself" classname="com.aakash.novafork.data.LibraryMovedVideosTest" time="0.027"/>
+  <testcase name="aSavedShowFollowsItsIdentify" classname="com.aakash.novafork.data.LibraryMovedVideosTest" time="0.037"/>
+  <testcase name="anotherFileUnderAKnownIdStartsFresh" classname="com.aakash.novafork.data.LibraryMovedVideosTest" time="0.043"/>
+  <testcase name="anAddressWhoseUriIsTakenLeavesThatRowAlone" classname="com.aakash.novafork.data.LibraryMovedVideosTest" time="0.031"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.aakash.novafork.player.dlna.DlnaTest" tests="11" skipped="0" failures="0" errors="0" timestamp="2026-12-23T03:28:28.890Z" hostname="runnervmee2he" time="23.12">
+  <properties/>
+  <testcase name="pausedWhileTheTvGetsReady" classname="com.aakash.novafork.player.dlna.DlnaTest" time="1.059"/>
+  <testcase name="playsFromThePlacePausesSeeksAndStops" classname="com.aakash.novafork.player.dlna.DlnaTest" time="7.41"/>
+  <testcase name="aDescriptionCantPointElsewhereOrReadFiles" classname="com.aakash.novafork.player.dlna.DlnaTest" time="0.019"/>
+  <testcase name="timesAsTvsWriteThem" classname="com.aakash.novafork.player.dlna.DlnaTest" time="0.016"/>
+  <testcase name="aFileOfThePhoneIsReadFromAnyPlace" classname="com.aakash.novafork.player.dlna.DlnaTest" time="0.03"/>
+  <testcase name="findsTheTvAndOnlyBelievesItsOwnAddress" classname="com.aakash.novafork.player.dlna.DlnaTest" time="0.322"/>
+  <testcase name="stoppedWithTheRemoteOrSwitchedOff" classname="com.aakash.novafork.player.dlna.DlnaTest" time="9.068"/>
+  <testcase name="tryAgainWorksAfterTheWifiCameBack" classname="com.aakash.novafork.player.dlna.DlnaTest" time="1.066"/>
+  <testcase name="aSavedStreamLinkIsSentLikeOneTypedIn" classname="com.aakash.novafork.player.dlna.DlnaTest" time="0.049"/>
+  <testcase name="saysWhenTheTvCantPlayTheFormat" classname="com.aakash.novafork.player.dlna.DlnaTest" time="0.038"/>
+  <testcase name="aTvThatDoesNotTellTheLengthStillReachesTheEnd" classname="com.aakash.novafork.player.dlna.DlnaTest" time="4.043"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

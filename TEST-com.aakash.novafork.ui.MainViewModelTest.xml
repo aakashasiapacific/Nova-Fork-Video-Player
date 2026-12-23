@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.aakash.novafork.ui.MainViewModelTest" tests="14" skipped="0" failures="0" errors="0" timestamp="2026-12-23T03:28:54.644Z" hostname="runnervmee2he" time="13.766">
+  <properties/>
+  <testcase name="aChannelListWaitsForWifiAsWell" classname="com.aakash.novafork.ui.MainViewModelTest" time="0.607"/>
+  <testcase name="aFolderTurnedOffLeavesTheLibraryAndStaysInBrowse" classname="com.aakash.novafork.ui.MainViewModelTest" time="0.557"/>
+  <testcase name="wifiOnlyTurnedOffLetsWaitingDownloadsGoOn" classname="com.aakash.novafork.ui.MainViewModelTest" time="0.596"/>
+  <testcase name="theLastTapWinsHoweverFastTheTapsCome" classname="com.aakash.novafork.ui.MainViewModelTest" time="1.063"/>
+  <testcase name="everyPageIsSavedAndReadBackButHiddenVideos" classname="com.aakash.novafork.ui.MainViewModelTest" time="0.031"/>
+  <testcase name="aFailedFolderReloadsWhenTheNetworkReturns" classname="com.aakash.novafork.ui.MainViewModelTest" time="0.9"/>
+  <testcase name="aScanThatFoundNothingNewDoesNotBuildTheLibraryAgain" classname="com.aakash.novafork.ui.MainViewModelTest" time="1.349"/>
+  <testcase name="nothingIsBuiltBehindThePlayerAndComingBackShowsWhereItWasLeft" classname="com.aakash.novafork.ui.MainViewModelTest" time="2.454"/>
+  <testcase name="aTabShowsInTheSameMomentItIsTapped" classname="com.aakash.novafork.ui.MainViewModelTest" time="0.549"/>
+  <testcase name="openOnStartsOnThatTab" classname="com.aakash.novafork.ui.MainViewModelTest" time="0.039"/>
+  <testcase name="aPageIsNeverShownBeforeWhatItDraws" classname="com.aakash.novafork.ui.MainViewModelTest" time="0.641"/>
+  <testcase name="leavingTheAppFromThePlayerKeepsHomeForTheNextStart" classname="com.aakash.novafork.ui.MainViewModelTest" time="3.055"/>
+  <testcase name="leavingRightAfterAChangeKeepsTheChangedHome" classname="com.aakash.novafork.ui.MainViewModelTest" time="1.371"/>
+  <testcase name="thePagesAreThereAfterAndroidClosedTheApp" classname="com.aakash.novafork.ui.MainViewModelTest" time="0.553"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

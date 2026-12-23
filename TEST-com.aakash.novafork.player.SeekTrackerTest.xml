@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.aakash.novafork.player.SeekTrackerTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-23T03:28:28.089Z" hostname="runnervmee2he" time="0.0">
+  <properties/>
+  <testcase name="a seek that never lands gives way to the clock" classname="com.aakash.novafork.player.SeekTrackerTest" time="0.0"/>
+  <testcase name="the old time is not taken for a short seek's target" classname="com.aakash.novafork.player.SeekTrackerTest" time="0.0"/>
+  <testcase name="without a seek the clock is right" classname="com.aakash.novafork.player.SeekTrackerTest" time="0.0"/>
+  <testcase name="leaving before a resume landed keeps the resume point" classname="com.aakash.novafork.player.SeekTrackerTest" time="0.0"/>
+  <testcase name="a new video starts clean" classname="com.aakash.novafork.player.SeekTrackerTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

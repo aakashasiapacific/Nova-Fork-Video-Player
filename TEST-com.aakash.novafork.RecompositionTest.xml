@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.aakash.novafork.RecompositionTest" tests="6" skipped="0" failures="0" errors="0" timestamp="2026-12-23T03:27:22.636Z" hostname="runnervmee2he" time="1.557">
+  <properties/>
+  <testcase name="theHerosColourEasingInDoesNotRebuildIt" classname="com.aakash.novafork.RecompositionTest" time="0.28"/>
+  <testcase name="theNextSongsColourEasingInDoesNotRebuildTheMiniPlayer" classname="com.aakash.novafork.RecompositionTest" time="0.202"/>
+  <testcase name="theKeyboardSlidingUpDoesNotRebuildSearch" classname="com.aakash.novafork.RecompositionTest" time="0.111"/>
+  <testcase name="aShowPageOpeningIsNotBuiltAgainOnEveryFrame" classname="com.aakash.novafork.RecompositionTest" time="0.477"/>
+  <testcase name="theNextSongOnlyRedrawsItsOwnRowAndTheLastOnes" classname="com.aakash.novafork.RecompositionTest" time="0.224"/>
+  <testcase name="aFingerMovingOnHomeDoesNotRebuildIt" classname="com.aakash.novafork.RecompositionTest" time="0.262"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

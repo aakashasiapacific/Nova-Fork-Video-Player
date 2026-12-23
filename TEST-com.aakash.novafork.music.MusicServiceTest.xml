@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.aakash.novafork.music.MusicServiceTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-23T03:28:24.448Z" hostname="runnervmee2he" time="0.257">
+  <properties/>
+  <testcase name="theSleepTimersNotificationIsNotTheDownloads" classname="com.aakash.novafork.music.MusicServiceTest" time="0.035"/>
+  <testcase name="clearedFromRecentsNothingKeepsThePhoneAwake" classname="com.aakash.novafork.music.MusicServiceTest" time="0.149"/>
+  <testcase name="thePhoneStaysAwakeUntilTheNextSongPlaysButNotWhilePaused" classname="com.aakash.novafork.music.MusicServiceTest" time="0.073"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.aakash.novafork.sources.SpeedTestTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-23T03:28:52.217Z" hostname="runnervmee2he" time="1.97">
+  <properties/>
+  <testcase name="canBeStopped" classname="com.aakash.novafork.sources.SpeedTestTest" time="0.305"/>
+  <testcase name="measuresAndStopsInTime" classname="com.aakash.novafork.sources.SpeedTestTest" time="1.638"/>
+  <testcase name="saysWhatItIsEnoughFor" classname="com.aakash.novafork.sources.SpeedTestTest" time="0.027"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>
