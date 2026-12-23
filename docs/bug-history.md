@@ -104,6 +104,7 @@ Status words: **Confirmed** means he said it works on his phone. **Fixed (untest
 | 22 Dec | On Android 16, a video downloading while a music sleep timer ran: the two notifications replaced each other, and the timer's end could take the download's away | Both used notification number 1003; the sleep timer's is now 1004 (`MusicService`) | Fixed (untested): not confirmed on his phone |
 | 22 Dec | With the screen off, music could stop between songs, while a song that failed was skipped, or while a radio station or podcast was loading | Android keeps the phone awake only while sound comes out, and the music never asked for more. It now does while it is wanted (and the Wi-Fi for radio and podcasts), never while paused, and lets go when closed (`MusicService`, `PlaybackLocks`) | Fixed (untested): not confirmed on his phone |
 | 22 Dec | During background play the video player woke up every second for nothing | The Stream Stats reader looked once a second whether its switch was on; while it is off it now waits for the switch (`PlayerController`). No test: the player needs libVLC | Fixed (untested): not confirmed on his phone |
+| 23 Dec | A download stopped by turning Wi-Fi Only on ("Waiting for Wi-Fi") stayed stopped after the switch was turned off again, until the app was reopened or the network changed | Only the network's return let it go on. The switch turned off does too, for downloads and for scans that failed (`MainViewModel`) | Fixed (untested): not confirmed on his phone |
 
 **Earlier fixes, 16 Oct to 26 Oct** (from the full read):
 
