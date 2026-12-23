@@ -220,7 +220,7 @@ class SmbBrowserImpl(
      * fails this request instead of the whole app.
      */
     private fun unsupported(e: LinkageError): IOException =
-        IOException("Network shares don't work on this device (${e.javaClass.simpleName})", e)
+        IOException("Network shares don't work on this device", e)
 
     /**
      * Runs [block] on the share, reconnecting once when a reused session turns out to be dead.
