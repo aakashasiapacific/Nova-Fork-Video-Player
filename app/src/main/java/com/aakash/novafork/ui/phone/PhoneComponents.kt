@@ -148,7 +148,7 @@ private val ThumbShape = RoundedCornerShape(12.dp)
 internal fun VideoCardUi.infoLine(): String? = listOfNotNull(
     rating?.let { "★ " + String.format(java.util.Locale.US, "%.1f", it) },
     year?.toString(),
-    durationMs?.takeIf { it > 0 }?.let { Formats.runtime((it / 60_000L).toInt()) },
+    durationLabel(durationMs),
 ).joinToString(" · ").ifEmpty { null }
 
 internal fun VideoCardUi.displayTitle(): String {
@@ -730,12 +730,11 @@ internal fun PhoneEpisodeRow(
             )
             val overview = episode.overview.takeUnless { spoilerHidden }
             if (!overview.isNullOrBlank()) {
-                Text(
+                FadingText(
                     text = overview,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
+                    lines = 2,
                     modifier = Modifier.padding(top = Spacing.xs),
                 )
             }

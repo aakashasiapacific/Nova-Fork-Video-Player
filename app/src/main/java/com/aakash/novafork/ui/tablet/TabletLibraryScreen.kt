@@ -459,7 +459,7 @@ private fun LibraryEmpty(filter: LibraryFilter, actions: AppActions, modifier: M
                 body = "Add a folder or a network share, or allow access to the videos on this tablet.",
                 actionLabel = "Add a Folder",
                 onAction = actions::addFolder,
-                secondaryLabel = "Browse sources",
+                secondaryLabel = "Browse Sources",
                 onSecondary = { actions.navigate(Route.Browse) },
             )
         } else {
@@ -475,7 +475,7 @@ private fun LibraryEmpty(filter: LibraryFilter, actions: AppActions, modifier: M
                 icon = R.drawable.ic_filter_list,
                 title = title,
                 body = "Nothing in your library falls into this group yet.",
-                actionLabel = "Show everything",
+                actionLabel = "Show Everything",
                 onAction = { actions.setLibraryFilter(LibraryFilter.ALL) },
             )
         }

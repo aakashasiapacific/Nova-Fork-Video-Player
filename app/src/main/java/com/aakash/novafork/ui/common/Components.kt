@@ -119,7 +119,7 @@ fun WatchedMark(watched: Boolean, modifier: Modifier = Modifier) {
         visibleState = state,
         modifier = modifier,
         enter = androidx.compose.animation.scaleIn(
-            androidx.compose.animation.core.spring(dampingRatio = 0.5f, stiffness = 500f),
+            androidx.compose.animation.core.spring(dampingRatio = 1f, stiffness = 500f),
             initialScale = 0.3f,
         ) + androidx.compose.animation.fadeIn(),
         exit = androidx.compose.animation.fadeOut(),

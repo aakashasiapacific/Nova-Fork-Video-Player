@@ -39,7 +39,7 @@ fun ArtViewer(onDismiss: () -> Unit, art: @Composable (Modifier) -> Unit) {
             }
         }
         val grow = remember { Animatable(0.85f) }
-        LaunchedEffect(Unit) { grow.animateTo(1f, spring(dampingRatio = 0.75f, stiffness = 380f)) }
+        LaunchedEffect(Unit) { grow.animateTo(1f, spring(dampingRatio = 1f, stiffness = 500f)) }
         Box(
             Modifier
                 .fillMaxSize()

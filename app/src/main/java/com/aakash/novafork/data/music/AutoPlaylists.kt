@@ -7,7 +7,7 @@ import com.aakash.novafork.data.db.SongEntity
  * to date and have nothing stored (nor anything to edit or delete). Unit-tested.
  */
 enum class AutoPlaylist(val title: String, val limit: Int) {
-    FAVOURITES("Favourite Songs", Int.MAX_VALUE),
+    FAVOURITES("Favorite Songs", Int.MAX_VALUE),
     TOP_PLAYED("Top 25 Most Played", 25),
     RECENTLY_ADDED("Recently Added", 50),
     RECENTLY_PLAYED("Recently Played", 50),

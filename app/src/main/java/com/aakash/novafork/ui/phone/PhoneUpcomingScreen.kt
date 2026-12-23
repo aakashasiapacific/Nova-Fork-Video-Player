@@ -40,13 +40,12 @@ internal fun PhoneUpcomingScreen(items: List<UpcomingUi>, actions: AppActions, m
     Column(modifier.fillMaxSize()) {
         PhoneTopBar(title = "Coming Up", onBack = actions::back)
         if (items.isEmpty()) {
-            Text(
-                "No new episodes announced for your shows yet. Dates appear once their pages have been opened, " +
-                    "or after the next scan.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = IosColors.SecondaryLabel,
-                modifier = Modifier.padding(horizontal = dims.gutter, vertical = 24.dp),
-            )
+            CenteredScrollable {
+                PhoneEmptyLine(
+                    "No new episodes announced for your shows yet. Dates appear once their pages have been opened, " +
+                        "or after the next scan.",
+                )
+            }
             return@Column
         }
         LazyColumn(

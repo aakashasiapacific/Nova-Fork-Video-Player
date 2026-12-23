@@ -1115,7 +1115,7 @@ private fun NowPlayingMore(menu: @Composable ColumnScope.(close: () -> Unit) -> 
  */
 @Composable
 private fun FavoriteButton(favorite: Boolean, onClick: () -> Unit) {
-    val label = if (favorite) "Remove from Favourites" else "Add to Favourites"
+    val label = if (favorite) "Remove from Favorites" else "Add to Favorites"
     Box(
         Modifier
             .padding(start = 12.dp)

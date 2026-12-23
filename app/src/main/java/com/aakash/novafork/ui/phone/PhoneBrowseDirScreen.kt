@@ -120,7 +120,7 @@ private fun BrowseDirContent(dir: BrowseDirUi, permission: PermissionUi, actions
                 icon = R.drawable.ic_error,
                 title = "Couldn't open this folder",
                 body = error,
-                actionLabel = "Go back",
+                actionLabel = "Go Back",
                 onAction = actions::back,
             )
         }

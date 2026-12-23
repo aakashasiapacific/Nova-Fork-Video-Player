@@ -296,8 +296,6 @@ private fun SourceRow(source: SourceUi, actions: AppActions) {
                     Text(
                         text = error,
                         color = MaterialTheme.colorScheme.error,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }

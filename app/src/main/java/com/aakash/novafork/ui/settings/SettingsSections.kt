@@ -35,6 +35,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.currentStateAsState
 import com.aakash.novafork.R
@@ -170,7 +171,7 @@ private fun libraryGroups(state: SettingsUi, actions: AppActions): List<Settings
                         onScan = { actions.scanSource(folder.id) },
                     )
                 }
-            } + actionRow("add-folder", R.drawable.ic_create_new_folder, "Add Folder", onClick = actions::addFolder),
+            } + actionRow("add-folder", R.drawable.ic_create_new_folder, "Add Folder", adds = true, onClick = actions::addFolder),
             footer = "Folders on this device, a USB drive or an SD card.",
         ),
         SettingsGroup(
@@ -186,7 +187,7 @@ private fun libraryGroups(state: SettingsUi, actions: AppActions): List<Settings
                         onScan = { actions.scanSource(share.id) },
                     )
                 }
-            } + actionRow("add-share", R.drawable.ic_lan, "Add Network Source", onClick = actions::addNetworkSource),
+            } + actionRow("add-share", R.drawable.ic_lan, "Add Network Source", adds = true, onClick = actions::addNetworkSource),
             footer = "SMB, FTP, SFTP, NFS, WebDAV, DLNA, Jellyfin, Emby or Plex.",
         ),
         SettingsGroup(
@@ -286,17 +287,27 @@ private fun SourceRowLine(
 ) {
     RowSurface(shape = shape, onClick = onEdit) {
         RowIcon(sourceTypeIcon(source.type))
-        RowTitle(source.name, Modifier.weight(1f))
-        val error = source.error
-        RowValue(
-            text = when {
-                source.isScanning -> "Scanning…"
-                error != null -> error
-                source.videoCount == 1 -> "1 video"
-                else -> "${source.videoCount} videos"
-            },
-            color = if (error != null && !source.isScanning) MaterialTheme.colorScheme.error else IosColors.SecondaryLabel,
-        )
+        val error = source.error.takeUnless { source.isScanning || it.isNullOrBlank() }
+        if (error == null) {
+            RowTitle(source.name, Modifier.weight(1f))
+            RowValue(
+                when {
+                    source.isScanning -> "Scanning…"
+                    source.videoCount == 1 -> "1 video"
+                    else -> "${source.videoCount} videos"
+                },
+            )
+        } else {
+            // What went wrong often needs a sentence or two: whole, under the name.
+            Column(Modifier.weight(1f).padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                RowTitle(source.name)
+                Text(
+                    text = error,
+                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp, lineHeight = 17.sp),
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
+        }
         // One "…" menu instead of a pencil and a bin on every row, as iOS keeps a list's actions.
         var menuOpen by remember { mutableStateOf(false) }
         var languageOpen by remember { mutableStateOf(false) }
@@ -602,7 +613,7 @@ private val SubtitleColors = listOf(
     Option(0xFFE14D, "Yellow"),
     Option(0x6FE3F5, "Cyan"),
     Option(0x8CE68C, "Green"),
-    Option(0xC8C8C8, "Grey"),
+    Option(0xC8C8C8, "Gray"),
 )
 
 private val ScanSchedules = listOf(
@@ -831,7 +842,7 @@ private fun playerGroups(settings: Settings, actions: AppActions): List<Settings
             switchRow("subtitle-box", R.drawable.ic_subtitles, "Background Box", settings.subtitleBackground) { on ->
                 actions.updateSettings { it.copy(subtitleBackground = on) }
             },
-            choiceRow("subtitle-color", R.drawable.ic_subtitles, "Colour", SubtitleColors, settings.subtitleColor) { color ->
+            choiceRow("subtitle-color", R.drawable.ic_subtitles, "Color", SubtitleColors, settings.subtitleColor) { color ->
                 actions.updateSettings { it.copy(subtitleColor = color) }
             },
             switchRow("subtitle-bold", R.drawable.ic_subtitles, "Bold", settings.subtitleBold) { on ->
@@ -915,11 +926,11 @@ private fun appearanceGroups(settings: Settings, actions: AppActions): List<Sett
             switchRow("spoiler-safe", R.drawable.ic_visibility_off, "Spoiler-Safe Episodes", settings.spoilerSafe) { on ->
                 actions.updateSettings { it.copy(spoilerSafe = on) }
             },
-            switchRow("source-dots", R.drawable.ic_folder, "Source Colours", settings.sourceDots) { on ->
+            switchRow("source-dots", R.drawable.ic_folder, "Source Colors", settings.sourceDots) { on ->
                 actions.updateSettings { it.copy(sourceDots = on) }
             },
         ),
-        footer = "Automatic uses the tablet layout from 600dp wide. Open On picks the tab the app starts on. Spoiler-Safe Episodes blurs the stills and hides the summaries of episodes not started yet. Source Colours puts a small dot on posters, one colour per source.",
+        footer = "Automatic uses the tablet layout from 600dp wide. Open On picks the tab the app starts on. Spoiler-Safe Episodes blurs the stills and hides the summaries of episodes not started yet. Source Colors puts a small dot on posters, one color per source.",
     ),
     homeRowsGroup(settings, actions),
     SettingsGroup(
@@ -950,7 +961,7 @@ private fun appearanceGroups(settings: Settings, actions: AppActions): List<Sett
             choiceRow(
                 "libraryLayout",
                 R.drawable.ic_video_library,
-                "Layout",
+                "View As",
                 LibraryLayout.entries.map { Option(it, it.label) },
                 settings.libraryLayout,
             ) { layout -> actions.updateSettings { it.copy(libraryLayout = layout) } },

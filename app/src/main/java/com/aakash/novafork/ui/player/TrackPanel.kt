@@ -142,7 +142,8 @@ private fun PlayerSidePanel(
                     .width(PanelWidth)
                     .fillMaxHeight(),
                 shape = RoundedCornerShape(topStart = 24.dp, bottomStart = 24.dp),
-                color = NovaColors.PlayerSurface,
+                // Solid: the controls it covers would show through as ghosts behind its rows.
+                color = NovaColors.PlayerSurface.copy(alpha = 1f),
                 contentColor = Color.White,
             ) {
                 Column(
@@ -194,7 +195,7 @@ private fun TrackPanelList(
         items(PlayerPanel.entries, key = { it.name }) { item ->
             when (item) {
                 PlayerPanel.AUDIO -> Column {
-                    OptionHeader("Audio")
+                    OptionHeader("Audio Track")
                     TrackOptions(
                         tracks = state.audioTracks,
                         emptyText = "No audio tracks",
@@ -226,7 +227,7 @@ private fun TrackPanelList(
                 }
                 PlayerPanel.SPEED -> Column {
                     QualityOptions(state, actions)
-                    OptionHeader("Speed")
+                    OptionHeader("Playback Speed")
                     SpeedChips(rate = state.rate, onSelect = actions::setRate)
                 }
                 PlayerPanel.ASPECT -> Column {
