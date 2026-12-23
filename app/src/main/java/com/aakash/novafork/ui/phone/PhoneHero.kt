@@ -64,6 +64,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.BlendMode
@@ -414,20 +415,24 @@ private fun DetailsStyleHeroPage(
     // with the backdrop): the shade of the backdrop's foot, fading into black above Continue
     // Watching, so the picture flows into it.
     val tint = rememberArtTint(hero.artwork.backdropUrl ?: hero.artwork.stillUrl ?: hero.artwork.posterUrl)
-    val shown by animateColorAsState(tint, tween(600), label = "heroTint")
+    // Read only while drawing: it eases in as the hero turns, and read here it built this page again every frame.
+    val eased = animateColorAsState(tint, tween(600), label = "heroTint")
     Column(
         Modifier
             .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    // Strongest where the backdrop fades out, so the two meet without a seam.
-                    0f to shown.copy(alpha = 0.85f),
-                    0.4f to shown.copy(alpha = 0.7f),
-                    0.75f to shown.copy(alpha = 0.32f),
-                    0.9f to shown.copy(alpha = 0.12f),
-                    1f to Color.Transparent,
-                ),
-            )
+            .drawBehind {
+                val shown = eased.value
+                drawRect(
+                    Brush.verticalGradient(
+                        // Strongest where the backdrop fades out, so the two meet without a seam.
+                        0f to shown.copy(alpha = 0.85f),
+                        0.4f to shown.copy(alpha = 0.7f),
+                        0.75f to shown.copy(alpha = 0.32f),
+                        0.9f to shown.copy(alpha = 0.12f),
+                        1f to Color.Transparent,
+                    ),
+                )
+            }
             .clickable(onClickLabel = "Details", onClick = openTarget),
     ) {
         when (style) {

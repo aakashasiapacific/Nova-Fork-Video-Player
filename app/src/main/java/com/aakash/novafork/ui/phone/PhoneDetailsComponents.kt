@@ -40,6 +40,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -481,10 +482,11 @@ internal fun PhoneDetailsHeader(
 /**
  * A details page's tint, as Home's hero has (owner: the page was blank black under the backdrop):
  * the colour of the foot of the backdrop, taken much deeper so it reads as the picture's own dark
- * on an AMOLED screen, never grey. Clear until known.
+ * on an AMOLED screen, never grey. Clear until known. A state, for [tintBand] to read while drawing: it eases in just as the
+ * page slides in, and read any earlier it would build the whole page again on each of those frames.
  */
 @Composable
-internal fun rememberDetailsTint(artwork: Artwork): Color {
+internal fun rememberDetailsTint(artwork: Artwork): State<Color> {
     val base = rememberArtTint(artwork.backdropUrl ?: artwork.stillUrl ?: artwork.posterUrl)
     val deep = remember(base) {
         if (base.alpha == 0f) {
@@ -496,8 +498,7 @@ internal fun rememberDetailsTint(artwork: Artwork): Color {
             Color(android.graphics.Color.HSVToColor(hsv))
         }
     }
-    val shown by animateColorAsState(deep, tween(600), label = "detailsTint")
-    return shown
+    return animateColorAsState(deep, tween(600), label = "detailsTint")
 }
 
 /**
@@ -523,12 +524,11 @@ internal fun rememberPlayColor(artwork: Artwork, fallback: Color): Color {
  * One stretch of a details page's tint, from [from] of its strength at the top to [to] at the
  * foot; the header, Play and summary each carry one, so it runs on down to plain black.
  */
-internal fun Modifier.tintBand(tint: Color, from: Float, to: Float): Modifier =
-    if (tint.alpha == 0f) {
-        this
-    } else {
-        background(Brush.verticalGradient(listOf(tint.copy(alpha = tint.alpha * from), tint.copy(alpha = tint.alpha * to))))
-    }
+internal fun Modifier.tintBand(tint: State<Color>, from: Float, to: Float): Modifier = drawBehind {
+    val color = tint.value
+    if (color.alpha == 0f) return@drawBehind
+    drawRect(Brush.verticalGradient(listOf(color.copy(alpha = color.alpha * from), color.copy(alpha = color.alpha * to))))
+}
 
 /** How much of the backdrop colour's brightness the details tint keeps. */
 private const val DetailsTintDepth = 0.6f
