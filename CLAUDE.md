@@ -1,6 +1,6 @@
 # CLAUDE.md: Nova Fork
 
-Quick rules for Claude Code and any other agent working on Nova Fork, the owner's (Aakash's) Android video and music player. The detail lives in `docs/`; read the file that matches your task before you start. Last updated 22 Dec 2026 (build 304).
+Quick rules for Claude Code and any other agent working on Nova Fork, the owner's (Aakash's) Android video and music player. The detail lives in `docs/`; read the file that matches your task before you start. Last updated 22 Dec 2026 (build 305).
 
 **Authority:** his newest message in the current chat, then this file, then `docs/decisions.md`, `docs/rejected-ideas.md`, `docs/bug-history.md`, then `docs/REDESIGN-IDEAS.md` and `docs/APPLE-TV-SPEC.md`.
 
