@@ -142,7 +142,8 @@ private fun PlayerSidePanel(
                     .width(PanelWidth)
                     .fillMaxHeight(),
                 shape = RoundedCornerShape(topStart = 24.dp, bottomStart = 24.dp),
-                color = NovaColors.PlayerSurface,
+                // Solid: the controls it covers would show through as ghosts behind its rows.
+                color = NovaColors.PlayerSurface.copy(alpha = 1f),
                 contentColor = Color.White,
             ) {
                 Column(

@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -327,7 +328,7 @@ private fun SourceRow(source: SourceUi, selected: Boolean, actions: AppActions) 
             RowIcon(sourceTypeIcon(source.type))
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
-                Text(source.name, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(source.name, style = MaterialTheme.typography.titleSmall, maxLines = 3, overflow = TextOverflow.Ellipsis)
                 if (source.detail.isNotBlank()) {
                     Text(
                         text = source.detail,
@@ -697,7 +698,7 @@ private fun BrowseDirTitleRow(dir: BrowseDirUi, actions: AppActions, playButtons
 private fun FolderPlayButtons(dir: BrowseDirUi, actions: AppActions) {
     // The accent on icon and label, as on the phone.
     val colors = accentPillColors()
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         IosFilledTonalButton(onClick = { actions.playFolder(dir.sourceId, dir.path) }, colors = colors) {
             ButtonLabel(R.drawable.ic_play_arrow, "Play All")
         }

@@ -11,11 +11,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import com.aakash.novafork.data.db.SourceEntity
@@ -165,6 +168,8 @@ class NetworkPicksScreensTest {
     @Test
     fun sourceMenu() {
         page("sources_page", FakeScreens.settingsSection("LIBRARY"))
+        // With large text the row starts below the fold.
+        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasContentDescription("Options for NAS · Media"))
         compose.onNodeWithContentDescription("Options for NAS · Media").performClick()
         after("source_menu")
         compose.onNodeWithText("Speed Test").assertExists()
