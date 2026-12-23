@@ -622,6 +622,14 @@ class MainViewModel(app: Application, private val savedState: SavedStateHandle) 
             graph.network.changes.collect { change -> if (change == LinkChange.BACK) onNetworkBack() }
         }
         viewModelScope.launch {
+            // "Wi-Fi Only" turned off is as good as Wi-Fi: what waited for it goes on.
+            settingsStore.settings
+                .map { it.networkWifiOnly }
+                .distinctUntilChanged()
+                .drop(1)
+                .collect { on -> if (!on) onNetworkBack() }
+        }
+        viewModelScope.launch {
             // Bookmarks left behind by sources removed before that cleaned up after itself.
             try {
                 for (id in FolderBookmarks.all.map { it.sourceId }.distinct()) {

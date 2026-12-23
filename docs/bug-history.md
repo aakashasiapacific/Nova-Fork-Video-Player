@@ -92,6 +92,7 @@ Status words: **Confirmed** means he said it works on his phone. **Fixed (untest
 | 23 Dec | After an album whose files are gone had run out, the next album stopped at its first missing song instead of going on to the good ones | The count of songs that failed in a row (`SilentRuns`, added 22 Dec) went on into the next queue. It starts anew for every queue or song picked by hand (`MusicPlayer`) | Fixed (untested): not confirmed on his phone |
 | 23 Dec | IPTV lists that put a comma right after the length showed the logo and group text as the channel name | Since 22 Dec the name began at the first comma. A comma with more attributes behind it is passed over now (`IptvPlaylist`) | Fixed (untested): not confirmed on his phone |
 | 23 Dec | A video closed while turned down for another app's sound left the next video at 30% volume | Letting go of the sound ends "focus regained", which alone turned it back up. `PlaybackAudio.release` does it now | Fixed (untested): not confirmed on his phone |
+| 23 Dec | A download stopped by turning Wi-Fi Only on ("Waiting for Wi-Fi") stayed stopped after the switch was turned off again, until the app was reopened or the network changed | Only the network's return let it go on. The switch turned off does too, for downloads and for scans that failed (`MainViewModel`) | Fixed (untested): not confirmed on his phone |
 
 **Earlier fixes, 16 Oct to 26 Oct** (from the full read):
 

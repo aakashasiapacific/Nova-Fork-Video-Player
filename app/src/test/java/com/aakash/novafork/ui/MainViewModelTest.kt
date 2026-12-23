@@ -10,10 +10,15 @@ import com.aakash.novafork.FakeLibrary.DUNE
 import com.aakash.novafork.FakeLibrary.OPPENHEIMER
 import com.aakash.novafork.FakeLibrary.SEVERANCE_KEY
 import com.aakash.novafork.NovaApp
+import com.aakash.novafork.download.DownloadItem
+import com.aakash.novafork.download.DownloadService
+import com.aakash.novafork.download.DownloadState
+import com.aakash.novafork.download.VideoDownloads
 import com.aakash.novafork.ui.model.AppUiState
 import com.aakash.novafork.ui.model.LibraryFilter
 import com.aakash.novafork.ui.model.Route
 import com.aakash.novafork.ui.model.TopDestination
+import java.time.Duration
 import java.util.concurrent.Executors
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -204,6 +209,27 @@ class MainViewModelTest {
         waitUntil("its page") { vm.state.value.videoDetails?.id == DUNE }
         vm.updateSettings { it.copy(hiddenFolders = "") }
         waitUntil("the folder to come back") { DUNE in vm.continueIds() }
+    }
+
+    /** Turning the switch on stops a download over mobile data ("Waiting for Wi-Fi"); off again, it goes on. */
+    @Test
+    fun wifiOnlyTurnedOffLetsWaitingDownloadsGoOn() {
+        graph.settings.update { it.copy(networkWifiOnly = true) }
+        val vm = started()
+        graph.startedActivities.value = 1
+        VideoDownloads.put(DownloadItem(DUNE, state = DownloadState.INTERRUPTED, note = "Waiting for Wi-Fi"))
+        try {
+            while (shadowOf(app).nextStartedService != null) Unit
+            vm.updateSettings { it.copy(networkWifiOnly = false) }
+            waitUntil("the download") {
+                shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(100))
+                shadowOf(app).nextStartedService?.action == DownloadService.ACTION_CONTINUE
+            }
+        } finally {
+            graph.settings.update { it.copy(networkWifiOnly = false) }
+            graph.startedActivities.value = 0
+            VideoDownloads.forget()
+        }
     }
 
     @Test
