@@ -212,6 +212,11 @@ class LibraryRepositoryImpl(
 
     override suspend fun video(id: Long): VideoWithMeta? = withContext(Dispatchers.IO) { videoDao.withMeta(id) }
 
+    override suspend fun videos(ids: Collection<Long>): List<VideoWithMeta> =
+        withContext(Dispatchers.IO) { ids.distinct().chunked(SQL_CHUNK).flatMap { videoDao.withMeta(it) } }
+
+    override suspend fun shownEpisodes(showKey: String): List<VideoEntity> = withContext(Dispatchers.IO) { videoDao.shownEpisodesOf(showKey) }
+
     override suspend fun source(id: Long): SourceEntity? = withContext(Dispatchers.IO) { sourceDao.byId(id) }
 
     override suspend fun findByUri(uri: String): VideoWithMeta? =

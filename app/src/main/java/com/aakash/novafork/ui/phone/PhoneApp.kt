@@ -528,7 +528,7 @@ fun PhoneApp(state: AppUiState, actions: AppActions, modifier: Modifier = Modifi
                 selected = top,
                 musicPlaying = player?.isPlaying == true,
                 // While a song plays the Audio tab takes its cover's colour (owner).
-                audioTint = if (player?.isPlaying == true) coverAccent else null,
+                audioTint = if (player?.isPlaying == true) ({ coverAccent.value }) else null,
                 onHoldAudio = if (player != null && player.active) ({ nowPlayingOpen = true }) else null,
                 // The selected tab tapped again (iOS): from a page opened on it, back to its first
                 // page; on its first page, up to the top.
@@ -719,7 +719,7 @@ private fun PhoneNavigationBar(
     /** A song plays: the Audio tab's icon becomes the "now playing" bars, moving with it. */
     musicPlaying: Boolean = false,
     /** The Audio tab's colour while a song plays (its cover's); null for Apple Music's red. */
-    audioTint: Color? = null,
+    audioTint: (() -> Color)? = null,
     /** Holding the Audio tab opens Now Playing from any tab (null: nothing is queued). */
     onHoldAudio: (() -> Unit)? = null,
 ) {
@@ -747,7 +747,7 @@ private fun PhoneNavigationBar(
                 val active = tab == selected
                 val tint = when {
                     !active -> IosColors.SecondaryLabel
-                    tab == TopDestination.AUDIO && audioTint != null -> audioTint
+                    tab == TopDestination.AUDIO && audioTint != null -> audioTint()
                     else -> tab.activeColor()
                 }
                 Column(
@@ -787,7 +787,7 @@ private fun PhoneNavigationBar(
                     if (tab == TopDestination.AUDIO && musicPlaying) {
                         Box(iconModifier, contentAlignment = Alignment.Center) {
                             // Apple Music's red, on any tab (owner).
-                            PlayingBars(playing = true, color = audioTint ?: NovaColors.AppleMusicRed, modifier = Modifier.height(20.dp), barWidth = 3.5.dp)
+                            PlayingBars(playing = true, color = audioTint?.invoke() ?: NovaColors.AppleMusicRed, modifier = Modifier.height(20.dp), barWidth = 3.5.dp)
                         }
                     } else {
                         NovaIcon(tab.tabIconRes(), contentDescription = null, tint = tint, modifier = iconModifier)

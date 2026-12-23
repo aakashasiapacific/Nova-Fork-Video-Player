@@ -74,7 +74,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -837,14 +836,9 @@ class PlayerController(
         val ids = queue.playOrder.distinct().filter { it !in queueItems }
         val settings = graph.settings.settings.value
         queueJob = scope.launch {
-            // One read of the library for the whole queue; the few it doesn't show (a source
-            // turned off, a file missing at the last scan) are looked up one by one.
-            val shown = try {
-                val videos = graph.library.observeVideos().first()
-                val wanted = ids.toHashSet()
-                withContext(Dispatchers.Default) {
-                    videos.filter { it.video.id in wanted }.associateBy { it.video.id }
-                }
+            // One read for the whole queue; any it didn't give are looked up one by one.
+            val known = try {
+                graph.library.videos(ids).associateBy { it.video.id }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -854,7 +848,7 @@ class PlayerController(
             val found = HashMap<Long, QueueItemUi>()
             val gone = HashSet<Long>()
             for (id in ids) {
-                val entry = shown[id] ?: try {
+                val entry = known[id] ?: try {
                     graph.library.video(id)
                 } catch (e: CancellationException) {
                     throw e
@@ -1061,17 +1055,16 @@ class PlayerController(
      */
     private suspend fun caughtUp(asked: PlayRequest, notedAtMs: Long): PlayRequest {
         val request = asked.copy(notedAtMs = null)
-        val videoId = findEntry(request)?.video?.id ?: return request
+        val video = findEntry(request)?.video ?: return request
+        val videoId = video.id
         val newer = try {
-            val videos = graph.library.observeVideos().first()
-            val queued = if (usesQueue) queue.playOrder.toHashSet() else null
-            withContext(Dispatchers.Default) {
-                val showKey = videos.firstOrNull { it.video.id == videoId }?.video?.showKey
-                val saved = videos.map { it.video }
-                    .filter { it.id == videoId || if (queued != null) it.id in queued else showKey != null && it.showKey == showKey }
-                    .map { PlaybackRules.Saved(it.id, it.positionMs, it.lastPlayedAt) }
-                PlaybackRules.playedSince(notedAtMs, videoId, saved)
+            val others = if (usesQueue) {
+                graph.library.videos(queue.playOrder).map { it.video }.filter { it.present }
+            } else {
+                video.showKey?.let { graph.library.shownEpisodes(it) }.orEmpty()
             }
+            val saved = (others.filter { it.id != videoId } + video).map { PlaybackRules.Saved(it.id, it.positionMs, it.lastPlayedAt) }
+            PlaybackRules.playedSince(notedAtMs, videoId, saved)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -3158,25 +3151,19 @@ class PlayerController(
         // No season (absolute numbering not placed yet) counts as season 1, as in the library.
         val season = current.season ?: 1
         val episode = current.episode ?: return null
-        val videos = graph.library.observeVideos().first()
-        // The whole library: sifted off the main thread.
-        return withContext(Dispatchers.Default) {
-            videos.asSequence()
-                .map { it.video }
-                .filter { it.id != current.id && it.kind == VideoKind.EPISODE && it.showKey == showKey }
-                .filter { other ->
-                    val otherSeason = other.season ?: 1
-                    val otherLast = other.episodeEnd ?: other.episode ?: return@filter false
-                    otherSeason < season || (otherSeason == season && otherLast < episode)
-                }
-                .maxWithOrNull(
-                    compareBy<VideoEntity>(
-                        { it.season ?: 1 },
-                        { it.episode ?: 0 },
-                        { it.fileName.lowercase(Locale.ROOT) },
-                    ),
-                )
-        }
+        return graph.library.shownEpisodes(showKey)
+            .filter { other ->
+                val otherSeason = other.season ?: 1
+                val otherLast = other.episodeEnd ?: other.episode ?: return@filter false
+                other.id != current.id && (otherSeason < season || (otherSeason == season && otherLast < episode))
+            }
+            .maxWithOrNull(
+                compareBy<VideoEntity>(
+                    { it.season ?: 1 },
+                    { it.episode ?: 0 },
+                    { it.fileName.lowercase(Locale.ROOT) },
+                ),
+            )
     }
 
     /** Shows [next] on the up-next card; plays it after [countdown] seconds, or waits for a tap when null. */

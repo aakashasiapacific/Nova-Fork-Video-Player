@@ -112,6 +112,11 @@ interface VideoDao {
     @Query("SELECT * FROM videos WHERE id = :id")
     suspend fun withMeta(id: Long): VideoWithMeta?
 
+    /** At most [SQL_CHUNK] ids per call. */
+    @Transaction
+    @Query("SELECT * FROM videos WHERE id IN (:ids)")
+    suspend fun withMeta(ids: List<Long>): List<VideoWithMeta>
+
     @Transaction
     @Query("SELECT * FROM videos WHERE uri = :uri LIMIT 1")
     suspend fun withMetaByUri(uri: String): VideoWithMeta?

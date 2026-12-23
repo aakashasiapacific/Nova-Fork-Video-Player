@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.produceState
@@ -163,9 +164,12 @@ private const val GLOW_STEP_MS = 80L
 /** How strong a glow is at its heart. */
 private const val GLOW_ALPHA = 0.9f
 
-/** [artUri]'s middle colour (see [coverColors]), crossfading as it changes; clear until known. */
+/**
+ * [artUri]'s middle colour (see [coverColors]), crossfading as it changes; clear until known. A state,
+ * to be read while drawing, so that the crossfade only redraws.
+ */
 @Composable
-internal fun rememberCoverTint(artUri: String?): Color {
+internal fun rememberCoverTint(artUri: String?): State<Color> {
     val context = LocalContext.current
     val tint by produceState(Color.Transparent, artUri) {
         value = artUri?.let { uri ->
@@ -175,17 +179,17 @@ internal fun rememberCoverTint(artUri: String?): Color {
             }.getOrNull()
         } ?: Color.Transparent
     }
-    val shown by animateColorAsState(tint, tween(600), label = "coverTint")
-    return shown
+    return animateColorAsState(tint, tween(600), label = "coverTint")
 }
 
 /**
  * A bright accent from [artUri]'s cover, for the Audio tab while it plays (owner): the most
  * colourful third of the picture, made vivid and light enough to read on black. Apple Music's red
- * for no cover, until it has loaded, and for a cover with hardly any colour.
+ * for no cover, until it has loaded, and for a cover with hardly any colour. A state, crossfading as
+ * the song changes: to be read only where the colour is used.
  */
 @Composable
-internal fun rememberCoverAccent(artUri: String?): Color {
+internal fun rememberCoverAccent(artUri: String?): State<Color> {
     val context = LocalContext.current
     val accent by produceState(NovaColors.AppleMusicRed, artUri) {
         value = artUri?.let { uri ->
@@ -195,8 +199,7 @@ internal fun rememberCoverAccent(artUri: String?): Color {
             }.getOrNull()
         } ?: NovaColors.AppleMusicRed
     }
-    val shown by animateColorAsState(accent, tween(600), label = "coverAccent")
-    return shown
+    return animateColorAsState(accent, tween(600), label = "coverAccent")
 }
 
 private fun accentOf(colors: CoverColors): Color {
