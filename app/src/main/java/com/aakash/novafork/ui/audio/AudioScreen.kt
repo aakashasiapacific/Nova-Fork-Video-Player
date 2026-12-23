@@ -67,6 +67,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -1528,10 +1529,34 @@ private fun LazyGridScope.songRows(songs: List<SongEntity>, ctx: PageContext) {
  * when it is a favorite, and "…" (or a long press) for its menu.
  * [onRemove] adds Remove from Playlist to the menu.
  */
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun SongRow(song: SongEntity, ctx: PageContext, onClick: () -> Unit, onRemove: (() -> Unit)? = null) {
-    val playing = song.id == ctx.nowPlayingId
+    val click by rememberUpdatedState(onClick)
+    val remove by rememberUpdatedState(onRemove)
+    SongRowContent(
+        song = song,
+        playing = song.id == ctx.nowPlayingId,
+        favorite = song.id in ctx.favorites,
+        ctx = rememberUpdatedState(ctx),
+        onClick = remember { { click() } },
+        onRemove = if (onRemove != null) remember { { remove?.invoke() } } else null,
+    )
+}
+
+/**
+ * [SongRow]'s drawing, handed only what it shows: the page around it is a new [PageContext] with every
+ * change of the player, so that is read here only on a tap or by an open menu.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun SongRowContent(
+    song: SongEntity,
+    playing: Boolean,
+    favorite: Boolean,
+    ctx: State<PageContext>,
+    onClick: () -> Unit,
+    onRemove: (() -> Unit)?,
+) {
     var menuOpen by remember { mutableStateOf(false) }
     // A long press opens the menu iOS's way (the row lifted over the blurred page); "…" plainly.
     var pressed by remember { mutableStateOf(false) }
@@ -1544,7 +1569,7 @@ private fun SongRow(song: SongEntity, ctx: PageContext, onClick: () -> Unit, onR
             // Swiped right: Play Next; in a playlist, swiped left: out of the playlist, as its menu does.
             SwipeActionsRow(
                 onPlayNext = {
-                    ctx.actions.enqueue(listOf(song), next = true)
+                    ctx.value.actions.enqueue(listOf(song), next = true)
                     hud?.show(R.drawable.ic_play_next, "Playing Next")
                 },
                 onRemove = onRemove,
@@ -1598,7 +1623,7 @@ private fun SongRow(song: SongEntity, ctx: PageContext, onClick: () -> Unit, onR
                                 overflow = TextOverflow.Ellipsis,
                             )
                         }
-                        FavoriteStar(song.id in ctx.favorites)
+                        FavoriteStar(favorite)
                         RowMoreButton { menuOpen = true }
                     }
                     HorizontalDivider(Modifier.padding(start = 60.dp), thickness = 0.5.dp, color = Color.White.copy(alpha = 0.12f))
@@ -1607,6 +1632,7 @@ private fun SongRow(song: SongEntity, ctx: PageContext, onClick: () -> Unit, onR
         }
         SongMenu(
             song,
+            favorite,
             ctx,
             expanded = menuOpen,
             onDismiss = {
@@ -1620,10 +1646,22 @@ private fun SongRow(song: SongEntity, ctx: PageContext, onClick: () -> Unit, onR
 }
 
 /** An album's track: its number (blue while playing, with the title), title, star, "…". */
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun TrackRow(song: SongEntity, ctx: PageContext, onClick: () -> Unit) {
-    val playing = song.id == ctx.nowPlayingId
+    val click by rememberUpdatedState(onClick)
+    TrackRowContent(
+        song = song,
+        playing = song.id == ctx.nowPlayingId,
+        favorite = song.id in ctx.favorites,
+        ctx = rememberUpdatedState(ctx),
+        onClick = remember { { click() } },
+    )
+}
+
+/** [TrackRow]'s drawing, handed only what it shows (see [SongRowContent]). */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun TrackRowContent(song: SongEntity, playing: Boolean, favorite: Boolean, ctx: State<PageContext>, onClick: () -> Unit) {
     var menuOpen by remember { mutableStateOf(false) }
     // A long press opens the menu iOS's way (the row lifted over the blurred page); "…" plainly.
     var pressed by remember { mutableStateOf(false) }
@@ -1633,7 +1671,7 @@ private fun TrackRow(song: SongEntity, ctx: PageContext, onClick: () -> Unit) {
             // Swiped right: Play Next.
             SwipeActionsRow(
                 onPlayNext = {
-                    ctx.actions.enqueue(listOf(song), next = true)
+                    ctx.value.actions.enqueue(listOf(song), next = true)
                     hud?.show(R.drawable.ic_play_next, "Playing Next")
                 },
             ) {
@@ -1667,7 +1705,7 @@ private fun TrackRow(song: SongEntity, ctx: PageContext, onClick: () -> Unit) {
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f),
                         )
-                        FavoriteStar(song.id in ctx.favorites)
+                        FavoriteStar(favorite)
                         RowMoreButton { menuOpen = true }
                     }
                     HorizontalDivider(Modifier.padding(start = 32.dp), thickness = 0.5.dp, color = Color.White.copy(alpha = 0.12f))
@@ -1676,6 +1714,7 @@ private fun TrackRow(song: SongEntity, ctx: PageContext, onClick: () -> Unit) {
         }
         SongMenu(
             song,
+            favorite,
             ctx,
             expanded = menuOpen,
             onDismiss = {
@@ -1714,21 +1753,21 @@ internal fun RowMoreButton(onClick: () -> Unit) {
 @Composable
 private fun SongMenu(
     song: SongEntity,
-    ctx: PageContext,
+    favorite: Boolean,
+    ctx: State<PageContext>,
     expanded: Boolean,
     onDismiss: () -> Unit,
     showAlbum: Boolean,
     onRemove: (() -> Unit)? = null,
 ) {
-    val favorite = song.id in ctx.favorites
     NovaDropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
-        QueueItems(listOf(song), ctx, onDismiss)
+        QueueItems(listOf(song), ctx.value, onDismiss)
         NovaMenuItem(
             text = { Text("Add to a Playlist…") },
             leadingIcon = { NovaIcon(R.drawable.ic_playlist_add, contentDescription = null) },
             onClick = {
                 onDismiss()
-                ctx.onAdd(song)
+                ctx.value.onAdd(song)
             },
         )
         NovaMenuItem(
@@ -1736,7 +1775,7 @@ private fun SongMenu(
             leadingIcon = { NovaIcon(if (favorite) R.drawable.ic_star_slash else R.drawable.ic_star_outline, contentDescription = null) },
             onClick = {
                 onDismiss()
-                ctx.actions.toggleFavorite(song.id)
+                ctx.value.actions.toggleFavorite(song.id)
             },
         )
         if (showAlbum) {
@@ -1745,7 +1784,7 @@ private fun SongMenu(
                 leadingIcon = { NovaIcon(R.drawable.ic_album, contentDescription = null) },
                 onClick = {
                     onDismiss()
-                    ctx.onOpen(ALBUM + song.albumKey)
+                    ctx.value.onOpen(ALBUM + song.albumKey)
                 },
             )
         }
@@ -1754,7 +1793,7 @@ private fun SongMenu(
             leadingIcon = { NovaIcon(R.drawable.ic_artist, contentDescription = null) },
             onClick = {
                 onDismiss()
-                ctx.onOpen(ARTIST + song.artistKey)
+                ctx.value.onOpen(ARTIST + song.artistKey)
             },
         )
         NovaMenuItem(
@@ -1762,7 +1801,7 @@ private fun SongMenu(
             leadingIcon = { NovaIcon(R.drawable.ic_info, contentDescription = null) },
             onClick = {
                 onDismiss()
-                ctx.onInfo(song)
+                ctx.value.onInfo(song)
             },
         )
         if (onRemove != null) {
