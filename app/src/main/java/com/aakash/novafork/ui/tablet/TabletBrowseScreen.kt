@@ -698,7 +698,7 @@ private fun BrowseDirTitleRow(dir: BrowseDirUi, actions: AppActions, playButtons
 private fun FolderPlayButtons(dir: BrowseDirUi, actions: AppActions) {
     // The accent on icon and label, as on the phone.
     val colors = accentPillColors()
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         IosFilledTonalButton(onClick = { actions.playFolder(dir.sourceId, dir.path) }, colors = colors) {
             ButtonLabel(R.drawable.ic_play_arrow, "Play All")
         }
