@@ -87,6 +87,7 @@ internal class PlaybackAudio(
         // screen) even when the request was refused, e.g. during a call.
         hasFocus = false
         audioManager.abandonAudioFocusRequest(focusRequest)
+        endDuck()
     }
 
     private fun abandonFocus() {
