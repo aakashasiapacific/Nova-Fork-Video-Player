@@ -22,14 +22,17 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
@@ -96,6 +99,12 @@ internal fun PlayerSeekBar(
             delay(PENDING_SEEK_MS)
             pendingSeekMs = null
         }
+    }
+
+    // Gone mid-drag (Pop-Up Play): no seek, and the player stops waiting for the drag's end.
+    val currentActions by rememberUpdatedState(actions)
+    DisposableEffect(Unit) {
+        onDispose { if (dragFraction != null) currentActions.endGesture() }
     }
 
     // Where the file's chapters start, as parts of the bar: small gaps in the track.
@@ -190,7 +199,8 @@ internal fun PlayerSeekBar(
                 }
                 dragFraction = null
             },
-            modifier = sliderModifier.onGloballyPositioned { bubbleCoords[1] = it },
+            // The knob near the screen's edge is dragged, not taken for the back swipe (as Android's own seek bars).
+            modifier = sliderModifier.systemGestureExclusion().onGloballyPositioned { bubbleCoords[1] = it },
         )
     }
 
