@@ -487,6 +487,8 @@ class PlayerController(
             if (!graph.settings.settings.value.showStreamStats) {
                 lastBytes = -1L
                 if (_state.value.streamStats != null) _state.update { it.copy(streamStats = null) }
+                // Off, as it usually is: nothing wakes up every second to find that out again.
+                graph.settings.settings.first { it.showStreamStats }
                 continue
             }
             val media = mediaPlayer.media ?: continue
