@@ -10,7 +10,9 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -56,6 +58,7 @@ import androidx.compose.ui.unit.dp
 import com.aakash.novafork.R
 import com.aakash.novafork.data.db.SourceType
 import com.aakash.novafork.ui.adaptive.DeviceLayout
+import com.aakash.novafork.ui.adaptive.sidebarWidth
 import com.aakash.novafork.ui.common.DeviceAccessCard
 import com.aakash.novafork.ui.common.DeviceStorageEmptyState
 import com.aakash.novafork.ui.common.EmptyState
@@ -82,6 +85,7 @@ import com.aakash.novafork.ui.model.BrowseDirUi
 import com.aakash.novafork.ui.model.BrowseUi
 import com.aakash.novafork.ui.model.DialogUi
 import com.aakash.novafork.ui.model.FolderUi
+import com.aakash.novafork.ui.model.MediaKind
 import com.aakash.novafork.ui.model.PermissionUi
 import com.aakash.novafork.ui.model.PlaylistDetailsUi
 import com.aakash.novafork.ui.model.PlaylistUi
@@ -91,10 +95,14 @@ import com.aakash.novafork.ui.model.ScanUi
 import com.aakash.novafork.ui.model.SourceUi
 import com.aakash.novafork.ui.model.VideoCardUi
 import com.aakash.novafork.ui.settings.IconTile
+import com.aakash.novafork.ui.settings.RowChevron
 import com.aakash.novafork.ui.settings.tileColor
 import com.aakash.novafork.ui.theme.NovaColors
 
 private val PaneGutter = 28.dp
+
+/** From this width the folder's name has room beside its two play buttons. */
+private val RoomyHeader = 480.dp
 
 /** What the right pane shows: [route] is a [Route.BrowseDir], a [Route.Playlist] or null (welcome). */
 @Immutable
@@ -125,7 +133,7 @@ internal fun TabletBrowseScreen(
             selectedPlaylistId = playlistRoute?.playlistId,
             actions = actions,
             modifier = Modifier
-                .width(if (layout.isExpanded) 340.dp else 300.dp)
+                .width(sidebarWidth(expanded = 340.dp))
                 .fillMaxHeight(),
         )
         AnimatedContent(
@@ -320,13 +328,13 @@ private fun SourceRow(source: SourceUi, selected: Boolean, actions: AppActions) 
             RowIcon(sourceTypeIcon(source.type))
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
-                Text(source.name, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(source.name, style = MaterialTheme.typography.titleSmall, maxLines = 3, overflow = TextOverflow.Ellipsis)
                 if (source.detail.isNotBlank()) {
                     Text(
                         text = source.detail,
                         style = MaterialTheme.typography.bodySmall,
                         color = LocalContentColor.current.copy(alpha = 0.7f),
-                        maxLines = 2,
+                        maxLines = 3,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
@@ -336,8 +344,6 @@ private fun SourceRow(source: SourceUi, selected: Boolean, actions: AppActions) 
                         text = error,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
@@ -554,6 +560,7 @@ private fun ActionTile(
         modifier = modifier.height(168.dp),
         shape = RoundedCornerShape(24.dp),
         color = MaterialTheme.colorScheme.surfaceContainer,
+        contentColor = Color.White,
     ) {
         Column(Modifier.padding(20.dp)) {
             Box(
@@ -642,65 +649,91 @@ private fun BrowseDirPane(
 
 @Composable
 private fun BrowseDirHeader(dir: BrowseDirUi, actions: AppActions, modifier: Modifier = Modifier) {
-    Column(modifier) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = dir.title,
-                style = MaterialTheme.typography.headlineMedium,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-            )
-            if (dir.videos.isNotEmpty()) {
-                // Plays the videos directly in this folder, not those in its subfolders.
-                IosFilledTonalButton(onClick = { actions.playFolder(dir.sourceId, dir.path) }) {
-                    ButtonLabel(R.drawable.ic_play_arrow, "Play All")
-                }
-                Spacer(Modifier.width(8.dp))
-                IosFilledTonalButton(onClick = { actions.playFolder(dir.sourceId, dir.path, shuffle = true) }) {
-                    ButtonLabel(R.drawable.ic_shuffle, "Shuffle")
-                }
-                Spacer(Modifier.width(4.dp))
+    BoxWithConstraints(modifier) {
+        // In a narrow pane the two buttons go under the name, as on the phone, instead of squeezing it out.
+        val roomy = maxWidth >= RoomyHeader
+        Column {
+            BrowseDirTitleRow(dir, actions, playButtons = roomy)
+            if (!roomy && dir.videos.isNotEmpty()) {
+                Row(Modifier.padding(top = 8.dp)) { FolderPlayButtons(dir, actions) }
             }
-            // Bookmark this folder: it then sits among the sources for a quick way back.
-            val context = LocalContext.current
-            val marked = FolderBookmarks.isBookmarked(dir.sourceId, dir.path)
-            IosIconButton(onClick = { FolderBookmarks.toggle(context, dir.sourceId, dir.path, dir.title) }) {
+            BrowseCrumbs(dir, actions)
+        }
+    }
+}
+
+/** The folder's name, its Play All and Shuffle ([playButtons]), its bookmark and Refresh. */
+@Composable
+private fun BrowseDirTitleRow(dir: BrowseDirUi, actions: AppActions, playButtons: Boolean) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            text = dir.title,
+            style = MaterialTheme.typography.headlineMedium,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        if (playButtons && dir.videos.isNotEmpty()) {
+            FolderPlayButtons(dir, actions)
+            Spacer(Modifier.width(4.dp))
+        }
+        // Bookmark this folder: it then sits among the sources for a quick way back.
+        val context = LocalContext.current
+        val marked = FolderBookmarks.isBookmarked(dir.sourceId, dir.path)
+        IosIconButton(onClick = { FolderBookmarks.toggle(context, dir.sourceId, dir.path, dir.title) }) {
+            NovaIcon(
+                R.drawable.ic_bookmark,
+                contentDescription = if (marked) "Remove Bookmark" else "Bookmark Folder",
+                tint = if (marked) NovaColors.IosBlue else Color.White,
+            )
+        }
+        IosIconButton(onClick = { actions.rescanSource(dir.sourceId) }, enabled = !dir.isLoading) {
+            NovaIcon(R.drawable.ic_refresh, contentDescription = "Refresh")
+        }
+    }
+}
+
+/** Plays the videos directly in this folder, not those in its subfolders. */
+@Composable
+private fun FolderPlayButtons(dir: BrowseDirUi, actions: AppActions) {
+    // The accent on icon and label, as on the phone.
+    val colors = accentPillColors()
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        IosFilledTonalButton(onClick = { actions.playFolder(dir.sourceId, dir.path) }, colors = colors) {
+            ButtonLabel(R.drawable.ic_play_arrow, "Play All")
+        }
+        IosFilledTonalButton(onClick = { actions.playFolder(dir.sourceId, dir.path, shuffle = true) }, colors = colors) {
+            ButtonLabel(R.drawable.ic_shuffle, "Shuffle")
+        }
+    }
+}
+
+/** The way down to this folder, each step a tap back to it. */
+@Composable
+private fun BrowseCrumbs(dir: BrowseDirUi, actions: AppActions) {
+    if (dir.crumbs.size <= 1) return
+    Spacer(Modifier.height(8.dp))
+    Row(
+        Modifier.horizontalScroll(rememberScrollState()),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        dir.crumbs.forEachIndexed { index, crumb ->
+            if (index > 0) {
                 NovaIcon(
-                    R.drawable.ic_bookmark,
-                    contentDescription = if (marked) "Remove Bookmark" else "Bookmark Folder",
-                    tint = if (marked) NovaColors.IosBlue else Color.White,
+                    R.drawable.ic_chevron_right,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier
+                        .padding(horizontal = 4.dp)
+                        .size(18.dp),
                 )
             }
-            IosIconButton(onClick = { actions.rescanSource(dir.sourceId) }, enabled = !dir.isLoading) {
-                NovaIcon(R.drawable.ic_refresh, contentDescription = "Refresh")
-            }
-        }
-        if (dir.crumbs.size > 1) {
-            Spacer(Modifier.height(8.dp))
-            Row(
-                Modifier.horizontalScroll(rememberScrollState()),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                dir.crumbs.forEachIndexed { index, crumb ->
-                    if (index > 0) {
-                        NovaIcon(
-                            R.drawable.ic_chevron_right,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier
-                                .padding(horizontal = 4.dp)
-                                .size(18.dp),
-                        )
-                    }
-                    PathCrumb(
-                        label = crumb.label,
-                        current = index == dir.crumbs.lastIndex,
-                        onClick = { actions.navigate(Route.BrowseDir(dir.sourceId, crumb.path)) },
-                        icon = if (index == 0) sourceTypeIcon(dir.sourceType) else null,
-                    )
-                }
-            }
+            PathCrumb(
+                label = crumb.label,
+                current = index == dir.crumbs.lastIndex,
+                onClick = { actions.navigate(Route.BrowseDir(dir.sourceId, crumb.path)) },
+                icon = if (index == 0) sourceTypeIcon(dir.sourceType) else null,
+            )
         }
     }
 }
@@ -742,7 +775,8 @@ private fun DirGrid(dir: BrowseDirUi, error: String?, cellMin: Dp, actions: AppA
                         artwork = video.artwork,
                         title = video.primaryLine(),
                         subtitle = video.secondaryLine(),
-                        cornerLabel = durationLabel(video.durationMs),
+                        // A movie's caption has its length already, from TMDB; a second one here could differ by a minute.
+                        cornerLabel = durationLabel(video.durationMs).takeIf { video.kind == MediaKind.EPISODE },
                         progress = video.progress,
                         watched = video.watched,
                         onClick = { actions.play(video.id) },
@@ -789,6 +823,7 @@ private fun FolderTile(folder: FolderUi, onClick: () -> Unit) {
         onClick = onClick,
         shape = RoundedCornerShape(16.dp),
         color = MaterialTheme.colorScheme.surfaceContainer,
+        contentColor = Color.White,
         modifier = Modifier.fillMaxWidth(),
     ) {
         Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -813,12 +848,8 @@ private fun FolderTile(folder: FolderUi, onClick: () -> Unit) {
                     maxLines = 2,
                 )
             }
-            NovaIcon(
-                R.drawable.ic_chevron_right,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(20.dp),
-            )
+            Spacer(Modifier.width(8.dp))
+            RowChevron()
         }
     }
 }

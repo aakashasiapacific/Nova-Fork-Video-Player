@@ -62,7 +62,7 @@ internal fun TrackPanel(
     modifier: Modifier = Modifier,
 ) {
     val shownSection = rememberLatestNonNull(section) ?: PlayerPanel.AUDIO
-    PlayerSidePanel(visible = section != null, title = "Playback settings", onDismiss = onDismiss, modifier = modifier) {
+    PlayerSidePanel(visible = section != null, title = "Playback Settings", onDismiss = onDismiss, modifier = modifier) {
         TrackPanelList(section = shownSection, state = state, actions = actions, onDismiss = onDismiss)
     }
 }
@@ -142,7 +142,8 @@ private fun PlayerSidePanel(
                     .width(PanelWidth)
                     .fillMaxHeight(),
                 shape = RoundedCornerShape(topStart = 24.dp, bottomStart = 24.dp),
-                color = NovaColors.PlayerSurface,
+                // Solid: the controls it covers would show through as ghosts behind its rows.
+                color = NovaColors.PlayerSurface.copy(alpha = 1f),
                 contentColor = Color.White,
             ) {
                 Column(
@@ -153,7 +154,7 @@ private fun PlayerSidePanel(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(start = 20.dp, end = 8.dp, top = 8.dp, bottom = 4.dp),
+                            .padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
@@ -194,7 +195,7 @@ private fun TrackPanelList(
         items(PlayerPanel.entries, key = { it.name }) { item ->
             when (item) {
                 PlayerPanel.AUDIO -> Column {
-                    OptionHeader("Audio")
+                    OptionHeader("Audio Track")
                     TrackOptions(
                         tracks = state.audioTracks,
                         emptyText = "No audio tracks",
@@ -226,11 +227,11 @@ private fun TrackPanelList(
                 }
                 PlayerPanel.SPEED -> Column {
                     QualityOptions(state, actions)
-                    OptionHeader("Speed")
+                    OptionHeader("Playback Speed")
                     SpeedChips(rate = state.rate, onSelect = actions::setRate)
                 }
                 PlayerPanel.ASPECT -> Column {
-                    OptionHeader("Aspect ratio")
+                    OptionHeader("Aspect Ratio")
                     AspectChips(aspect = state.aspect, onSelect = actions::setAspect)
                 }
             }

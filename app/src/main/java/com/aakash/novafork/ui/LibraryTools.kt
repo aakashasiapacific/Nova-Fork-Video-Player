@@ -95,6 +95,8 @@ internal class LibraryTools(
     private val library: LibraryRepository,
     private val scope: CoroutineScope,
     private val index: () -> LibraryIndex?,
+    /** The library read now, waiting for it if it must: Android may have closed the app behind the file picker. */
+    private val freshIndex: suspend () -> LibraryIndex,
     private val errorText: (Throwable) -> String,
     private val toUi: (TmdbSearchResult) -> IdentifyResultUi,
     private val toResult: (IdentifyResultUi) -> TmdbSearchResult,
@@ -128,7 +130,7 @@ internal class LibraryTools(
     private suspend fun import(uri: Uri): ImportWatchedUi = withContext(Dispatchers.IO) {
         val name = displayName(uri)
         val titles = WatchedFiles.read(name, readBytes(uri))
-        val current = index() ?: return@withContext ImportWatchedUi(error = "The library is still loading. Try again in a moment.")
+        val current = freshIndex()
         val match = WatchedMatcher.match(titles, libraryTitles(current))
         val found = match.videoIds.mapNotNull(current.videosById::get).filter { !it.video.watched }
         // Being watched again: marking it would throw the resume point away.

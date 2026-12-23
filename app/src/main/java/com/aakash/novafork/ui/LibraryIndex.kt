@@ -16,6 +16,7 @@ import com.aakash.novafork.ui.model.Artwork
 import com.aakash.novafork.ui.model.HomeUi
 import com.aakash.novafork.ui.model.MediaKind
 import com.aakash.novafork.ui.model.ShowCardUi
+import com.aakash.novafork.ui.model.TimelineMonth
 import com.aakash.novafork.ui.model.VideoCardUi
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -26,6 +27,8 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.util.Collections
+import java.util.IdentityHashMap
 import java.util.Locale
 
 /** A present video with the labels and artwork every screen uses. */
@@ -92,7 +95,19 @@ class LibraryIndex(
     val allVideos: List<IndexedVideo> = videos,
     /** Folders turned off in Preferences › Sources › Folders. */
     private val hiddenFolders: Set<String> = emptySet(),
+    private val titleOverrides: Map<String, String> = emptyMap(),
 ) {
+    /** What dates in titles were written for. */
+    private val writtenFor = Locale.getDefault() to ZoneId.systemDefault()
+
+    /** The videos under their months, worked out once a day for the library page and Search alike. */
+    @Volatile private var timeline: Triple<LocalDate, ZoneId, List<TimelineMonth>>? = null
+
+    internal fun timeline(today: LocalDate, zone: ZoneId, build: () -> List<TimelineMonth>): List<TimelineMonth> {
+        timeline?.let { (day, of, months) -> if (day == today && of == zone) return months }
+        return build().also { timeline = Triple(today, zone, it) }
+    }
+
     /** What Preferences counts and exports: [allVideos] without the folders turned off. */
     val countedVideos: List<IndexedVideo> by lazy {
         if (hiddenFolders.isEmpty()) allVideos else allVideos.filter { it.video.folder !in hiddenFolders }
@@ -171,7 +186,13 @@ class LibraryIndex(
             /** Titles the user typed, by key (see [TitleChoice]); only the shown name changes. */
             titleOverrides: Map<String, String> = emptyMap(),
             hiddenFolders: Set<String> = emptySet(),
+            /** The index before a change: what the change left alone is taken over from it. */
+            previous: LibraryIndex? = null,
         ): LibraryIndex {
+            val old = previous?.takeIf {
+                it.preferLocalArtwork == preferLocalArtwork && it.sources == sources && it.titleOverrides == titleOverrides &&
+                    it.writtenFor == Locale.getDefault() to ZoneId.systemDefault()
+            }
             val sourcesById = sources.associateBy { it.id }
             val smbRoots = sources
                 .filter { it.type == SourceType.SMB }
@@ -183,6 +204,7 @@ class LibraryIndex(
             val allVideos = rows
                 .sortedWith(compareByDescending<VideoWithMeta> { it.video.dateAdded }.thenByDescending { it.video.id })
                 .map { row ->
+                    old?.videosById?.get(row.video.id)?.let { if (it.video == row.video && it.meta == row.meta) return@map it }
                     val source = sourcesById[row.video.sourceId]
                     indexVideo(row, source, smbRoots[row.video.sourceId].orEmpty(), preferLocalArtwork, seasonPosters, titleOverrides)
                 }
@@ -197,14 +219,25 @@ class LibraryIndex(
                 episodesByShow.getOrPut(key) { ArrayList() }.add(video)
             }
             val shows = episodesByShow
-                .map { (key, episodes) -> buildShow(key, episodes, preferLocalArtwork, seasonPosters, titleOverrides) }
+                .map { (key, episodes) ->
+                    old?.showsByKey?.get(key)?.takeIf { it.isOf(episodes) }
+                        ?: buildShow(key, episodes, preferLocalArtwork, seasonPosters, titleOverrides)
+                }
                 .sortedWith(compareBy(NaturalOrder) { it.sortKey })
-            return LibraryIndex(videos, shows, sources, preferLocalArtwork, extrasOf(videos), allVideos, hiddenFolders)
+            return LibraryIndex(videos, shows, sources, preferLocalArtwork, extrasOf(videos), allVideos, hiddenFolders, titleOverrides)
         }
     }
 }
 
 // Building
+
+/** The show is made of exactly these [videos], none of them changed. */
+private fun IndexedShow.isOf(videos: List<IndexedVideo>): Boolean {
+    if (episodes.size != videos.size) return false
+    val same = Collections.newSetFromMap(IdentityHashMap<IndexedVideo, Boolean>(videos.size * 2))
+    same.addAll(episodes)
+    return videos.all { it in same }
+}
 
 /** Matched extras by movie id (see [ExtraFiles]), each movie's in file-name order. */
 private fun extrasOf(videos: List<IndexedVideo>): Map<Long, List<IndexedVideo>> {

@@ -19,6 +19,7 @@ import com.aakash.novafork.data.TmdbSearchResult
 import com.aakash.novafork.data.awaitUntil
 import com.aakash.novafork.data.db.ArtworkChoiceEntity
 import com.aakash.novafork.data.db.MatchState
+import com.aakash.novafork.data.db.MetadataEntity
 import com.aakash.novafork.data.db.SourceEntity
 import com.aakash.novafork.data.db.SourceType
 import com.aakash.novafork.data.db.TitleNoteEntity
@@ -28,6 +29,7 @@ import com.aakash.novafork.data.db.WatchlistEntity
 import com.aakash.novafork.data.grantVideoAccess
 import com.aakash.novafork.data.inertScope
 import com.aakash.novafork.data.scannedVideo
+import com.aakash.novafork.data.setNetwork
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -465,6 +467,11 @@ class BackupRestoreTest {
             }
             assertEquals(foreign, "This file isn't a Nova Fork backup", error.message)
         }
+        val whole = BackupCodec.encode(NovaBackup(appVersion = "1.0"))
+        for (length in listOf(whole.length / 3, whole.length - 2)) {
+            val cut = assertThrows(BackupFormatException::class.java) { BackupCodec.decode(whole.take(length)) }
+            assertTrue("cut off at $length", requireNotNull(cut.message).contains("damaged"))
+        }
         val damaged = """{"format":"$BACKUP_FORMAT","formatVersion":1,"videos":[{"positionMs":"soon"}]}"""
         val error = assertThrows(BackupFormatException::class.java) { BackupCodec.decode(damaged) }
         assertTrue(requireNotNull(error.message).contains("damaged"))
@@ -641,6 +648,61 @@ class BackupRestoreTest {
         restorer.restore(backup)
         assertEquals(2, b.database.watchlistDao().all().size)
         assertEquals(1, b.database.videoFavoriteDao().all().size)
+    }
+
+    /** Restored with no connection: the titles keep their posters until TMDB answers in the language restored. */
+    @Test
+    fun aRestoredLanguageKeepsTheDetailsUntilNewOnesCome() = runBlocking<Unit> {
+        val a = fixture()
+        newDeviceSettings()
+        a.database.titleNoteDao().upsert(TitleNoteEntity("tv:95396", language = "fr-FR", updatedAt = 5))
+        val text = exportText(manager(a), includeSecrets = false)
+
+        val live = LiveScope().also { liveScopes += it }
+        val b = fixture(live.scope)
+        newDeviceSettings()
+        share(b, SEVERANCE_1)
+        b.edit(SEVERANCE_1.uri) { it.copy(metadataKey = "tv:95396", showKey = "tv:95396", season = 1, episode = 1, episodeTitle = "Good News", matchState = MatchState.MATCHED) }
+        b.database.metadataDao().upsert(MetadataEntity(key = "tv:95396", tmdbId = 95396, type = "tv", title = "Severance", posterPath = "/s.jpg", castNames = "Adam Scott", updatedAt = 5))
+        setNetwork(validated = false)
+        manager(b).restoreText(text)
+        assertEquals("/s.jpg", b.database.metadataDao().get("tv:95396")?.posterPath)
+
+        b.tmdb.route("tv/95396", TmdbJson.severance)
+        b.tmdb.route("tv/95396?language=fr-FR", """{"id":95396,"name":"Dissociation"}""")
+        b.tmdb.route("tv/95396/season/1?language=fr-FR", TmdbJson.season(1, 2) { "Épisode $it" })
+        setNetwork(validated = true)
+        b.repository.retryMatching()
+        awaitUntil("the details in French") { b.videoAt(SEVERANCE_1.uri).episodeTitle == "Épisode 1" }
+        assertEquals("Dissociation", b.database.metadataDao().get("tv:95396")?.title)
+    }
+
+    /** Backed up while TMDB couldn't be reached, restored where the show has its details by now. */
+    @Test
+    fun aShowBackedUpWithoutDetailsIsFoundUnderItsMatch() = runBlocking<Unit> {
+        val a = fixture()
+        newDeviceSettings()
+        share(a, SEVERANCE_1)
+        val named = requireNotNull(a.videoAt(SEVERANCE_1.uri).showKey)
+        a.database.watchlistDao().add(WatchlistEntity("s:$named", 5))
+        a.database.titleNoteDao().upsert(TitleNoteEntity("show:$named", rating = 5, note = "Again", updatedAt = 5))
+        val text = exportText(manager(a), includeSecrets = false)
+
+        val b = fixture()
+        newDeviceSettings()
+        share(b, SEVERANCE_1)
+        b.edit(SEVERANCE_1.uri) { it.copy(metadataKey = "tv:95396", showKey = "tv:95396", matchState = MatchState.MATCHED) }
+        manager(b).restoreText(text)
+        assertEquals(listOf("s:tv:95396"), b.database.watchlistDao().all().map { it.itemKey })
+        assertEquals(5, b.database.titleNoteDao().get("tv:95396")?.rating)
+
+        // Not matched here either: it waits under its name, and goes along with the match.
+        val c = fixture()
+        newDeviceSettings()
+        share(c, SEVERANCE_1)
+        manager(c).restoreText(text)
+        assertEquals(listOf("s:$named"), c.database.watchlistDao().all().map { it.itemKey })
+        assertEquals(5, c.database.titleNoteDao().get("show:$named")?.rating)
     }
 
     @Test

@@ -14,7 +14,7 @@ data class TrackUi(val id: Int, val name: String, val selected: Boolean)
 sealed interface GestureFeedback {
     /** Horizontal drag / double tap: where playback will land and how far that is. */
     data class Seek(val targetMs: Long, val deltaMs: Long, val durationMs: Long) : GestureFeedback
-    /** Short label after a button press: "Fit screen", "1.5×", "Subtitles off". */
+    /** Short label after a button press: "Fit Screen", "1.5×", "Subtitles off". */
     data class Label(val text: String) : GestureFeedback
 }
 
@@ -385,15 +385,15 @@ open class NoOpPlayerActions : PlayerActions {
 
 /** The player buttons Preferences › Player can hide, by key, with the name its tick box shows. */
 enum class PlayerButton(val key: String, val label: String) {
-    POPUP("popup", "Pop-up play"),
+    POPUP("popup", "Pop-Up Play"),
     ROTATE("rotate", "Rotate"),
-    LOCK("lock", "Lock screen"),
+    LOCK("lock", "Lock Screen"),
     REPEAT("repeat", "Repeat"),
     EQUALIZER("equalizer", "Equaliser"),
-    NIGHT("night", "Night mode"),
-    SLEEP("sleep", "Sleep timer"),
+    NIGHT("night", "Night Mode"),
+    SLEEP("sleep", "Sleep Timer"),
     CAST("cast", "Cast"),
     BOOKMARKS("bookmarks", "Bookmarks"),
-    BACKGROUND("background", "Play in background"),
+    BACKGROUND("background", "Play in Background"),
     CAPTURE("capture", "Capture"),
 }

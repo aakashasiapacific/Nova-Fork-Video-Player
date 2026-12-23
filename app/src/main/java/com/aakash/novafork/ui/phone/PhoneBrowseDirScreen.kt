@@ -17,8 +17,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -28,7 +26,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.aakash.novafork.R
@@ -51,6 +48,7 @@ import com.aakash.novafork.ui.model.PermissionUi
 import com.aakash.novafork.ui.model.RemoteFileUi
 import com.aakash.novafork.ui.model.Route
 import com.aakash.novafork.ui.model.VideoCardUi
+import com.aakash.novafork.ui.settings.RowChevron
 
 /** [permission] explains an empty device storage (no access to videos, or only some). */
 @Composable
@@ -122,7 +120,7 @@ private fun BrowseDirContent(dir: BrowseDirUi, permission: PermissionUi, actions
                 icon = R.drawable.ic_error,
                 title = "Couldn't open this folder",
                 body = error,
-                actionLabel = "Go back",
+                actionLabel = "Go Back",
                 onAction = actions::back,
             )
         }
@@ -183,7 +181,8 @@ private fun Breadcrumbs(dir: BrowseDirUi, actions: AppActions) {
     LazyRow(
         state = listState,
         modifier = Modifier.fillMaxWidth(),
-        contentPadding = PaddingValues(horizontal = dims.gutter),
+        // A crumb has 4 dp of its own round it: the first one starts at the page's margin.
+        contentPadding = PaddingValues(horizontal = dims.gutter - 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         itemsIndexed(crumbs) { index, crumb ->
@@ -212,28 +211,36 @@ private fun Breadcrumbs(dir: BrowseDirUi, actions: AppActions) {
 
 @Composable
 private fun FolderRow(folder: FolderUi, onClick: () -> Unit) {
-    ListItem(
-        modifier = Modifier.clickable(onClick = onClick),
-        leadingContent = {
-            FolderPosters(folder.posters) {
-                Box(
-                    Modifier
-                        .size(40.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(MaterialTheme.colorScheme.surfaceContainerHigh),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    NovaIcon(R.drawable.ic_folder, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
-                }
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            // The page's margin, as the videos below.
+            .padding(horizontal = LocalNovaDimens.current.gutter, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        FolderPosters(folder.posters) {
+            Box(
+                Modifier
+                    .size(40.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                contentAlignment = Alignment.Center,
+            ) {
+                NovaIcon(R.drawable.ic_folder, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
             }
-        },
-        headlineContent = { Text(folder.name, maxLines = 2, overflow = TextOverflow.Ellipsis) },
-        supportingContent = { Text(folder.note ?: countLabel(folder.videoCount, "video")) },
-        trailingContent = {
-            NovaIcon(R.drawable.ic_chevron_right, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        },
-        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-    )
+        }
+        Column(Modifier.weight(1f)) {
+            Text(folder.name, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(
+                folder.note ?: countLabel(folder.videoCount, "video"),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        RowChevron()
+    }
 }
 
 /** A file of a live listing the library doesn't hold yet, drawn like a library video's row. */

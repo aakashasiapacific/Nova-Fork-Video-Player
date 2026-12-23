@@ -113,6 +113,7 @@ internal fun TabletSearchScreen(
                     null
                 },
                 singleLine = true,
+                capsule = true,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                 keyboardActions = KeyboardActions(
                     onSearch = {

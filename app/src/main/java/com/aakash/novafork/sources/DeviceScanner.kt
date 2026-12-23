@@ -18,6 +18,7 @@ import com.aakash.novafork.data.ScannedVideo
 import com.aakash.novafork.data.SourceScanner
 import com.aakash.novafork.data.StoragePermissions
 import com.aakash.novafork.data.db.SourceEntity
+import com.aakash.novafork.data.plainMessage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
@@ -69,7 +70,7 @@ class DeviceScanner(context: Context) : SourceScanner {
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            return@withContext MediaStoreCensus(error = "${e.javaClass.simpleName}: ${e.message.orEmpty()}".trimEnd(' ', ':'))
+            return@withContext MediaStoreCensus(error = e.plainMessage("couldn't be read"))
         }
         MediaStoreCensus(
             total = rows.size,

@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.size
@@ -40,6 +41,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -120,6 +122,9 @@ import kotlinx.coroutines.flow.first
  * details pages alike (so opening a title from the hero keeps the poster where it was).
  */
 internal val PosterOverlap = 40.dp
+
+/** The round back and "…" buttons at the top of a title's page, and a little air under them. */
+private val ButtonRowSpace = 56.dp
 
 /** Extra side margin for a details page's text on a phone in landscape. */
 private val LandscapeExtraGutter = 48.dp
@@ -223,11 +228,12 @@ internal fun BackdropPosterHeader(
             )
         }
         if (!showPoster) {
-            Box(Modifier.fillMaxWidth().height(backdropHeight)) {
+            // As tall as the picture, or taller when an endless title needs it: never up under the round buttons.
+            Box(Modifier.fillMaxWidth().heightIn(min = backdropHeight)) {
                 // Darker towards the foot, so the white text reads over any picture.
                 Box(
                     Modifier
-                        .fillMaxSize()
+                        .matchParentSize()
                         .background(
                             Brush.verticalGradient(
                                 0f to Color.Transparent,
@@ -243,7 +249,7 @@ internal fun BackdropPosterHeader(
                     Modifier
                         .align(Alignment.BottomStart)
                         .fillMaxWidth()
-                        .padding(start = dims.gutter, end = dims.gutter, bottom = 14.dp),
+                        .padding(start = dims.gutter, end = dims.gutter, top = statusBar + ButtonRowSpace, bottom = 14.dp),
                     content = info,
                 )
             }
@@ -423,6 +429,7 @@ internal fun PhoneDetailsHeader(
             logoAlignment = Alignment.BottomStart,
             maxWidthFraction = 1f,
             logoHeight = 48.dp,
+            maxLines = Int.MAX_VALUE,
         )
         if (!originalTitle.isNullOrBlank() && originalTitle != title) {
             Text(
@@ -481,10 +488,11 @@ internal fun PhoneDetailsHeader(
 /**
  * A details page's tint, as Home's hero has (owner: the page was blank black under the backdrop):
  * the colour of the foot of the backdrop, taken much deeper so it reads as the picture's own dark
- * on an AMOLED screen, never grey. Clear until known.
+ * on an AMOLED screen, never grey. Clear until known. A state, for [tintBand] to read while drawing: it eases in just as the
+ * page slides in, and read any earlier it would build the whole page again on each of those frames.
  */
 @Composable
-internal fun rememberDetailsTint(artwork: Artwork): Color {
+internal fun rememberDetailsTint(artwork: Artwork): State<Color> {
     val base = rememberArtTint(artwork.backdropUrl ?: artwork.stillUrl ?: artwork.posterUrl)
     val deep = remember(base) {
         if (base.alpha == 0f) {
@@ -496,8 +504,7 @@ internal fun rememberDetailsTint(artwork: Artwork): Color {
             Color(android.graphics.Color.HSVToColor(hsv))
         }
     }
-    val shown by animateColorAsState(deep, tween(600), label = "detailsTint")
-    return shown
+    return animateColorAsState(deep, tween(600), label = "detailsTint")
 }
 
 /**
@@ -523,12 +530,11 @@ internal fun rememberPlayColor(artwork: Artwork, fallback: Color): Color {
  * One stretch of a details page's tint, from [from] of its strength at the top to [to] at the
  * foot; the header, Play and summary each carry one, so it runs on down to plain black.
  */
-internal fun Modifier.tintBand(tint: Color, from: Float, to: Float): Modifier =
-    if (tint.alpha == 0f) {
-        this
-    } else {
-        background(Brush.verticalGradient(listOf(tint.copy(alpha = tint.alpha * from), tint.copy(alpha = tint.alpha * to))))
-    }
+internal fun Modifier.tintBand(tint: State<Color>, from: Float, to: Float): Modifier = drawBehind {
+    val color = tint.value
+    if (color.alpha == 0f) return@drawBehind
+    drawRect(Brush.verticalGradient(listOf(color.copy(alpha = color.alpha * from), color.copy(alpha = color.alpha * to))))
+}
 
 /** How much of the backdrop colour's brightness the details tint keeps. */
 private const val DetailsTintDepth = 0.6f

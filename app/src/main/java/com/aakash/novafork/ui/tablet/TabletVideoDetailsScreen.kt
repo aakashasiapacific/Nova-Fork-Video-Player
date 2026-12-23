@@ -146,8 +146,6 @@ private fun VideoHeadline(details: VideoDetailsUi, actions: AppActions) {
         Text(
             text = details.title,
             style = MaterialTheme.typography.displaySmall,
-            maxLines = 3,
-            overflow = TextOverflow.Ellipsis,
         )
         val original = details.originalTitle
         if (!original.isNullOrBlank() && !original.equals(details.title, ignoreCase = true)) {

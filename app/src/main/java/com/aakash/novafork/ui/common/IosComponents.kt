@@ -6,7 +6,6 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.VisibilityThreshold
 import androidx.compose.animation.core.animate
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
@@ -327,20 +326,25 @@ private fun RowScope.AlertCapsule(preferred: Boolean, content: @Composable () ->
     val scheme = MaterialTheme.colorScheme
     val typography = MaterialTheme.typography
     val label = typography.bodyLarge.copy(fontWeight = if (preferred) FontWeight.SemiBold else FontWeight.Medium)
+    // An action that can't be taken yet ("Play" with no link) is grey, not blue with faded words.
+    val ready = remember { mutableStateOf(true) }
     Box(
         Modifier
             .weight(1f)
             .height(AlertButtonHeight)
             .clip(CircleShape)
-            .background(if (preferred) scheme.primary else AlertButtonGrey),
+            // Read while drawing, after the button has said so: it never opens in the wrong colour.
+            .drawBehind { drawRect(if (preferred && ready.value) scheme.primary else AlertButtonGrey) },
         contentAlignment = Alignment.Center,
     ) {
         MaterialTheme(colorScheme = scheme.copy(primary = Color.White), typography = typography.copy(labelLarge = label)) {
-            Layout(content = content) { measurables, constraints ->
-                val width = constraints.maxWidth
-                val height = constraints.maxHeight
-                val placeables = measurables.map { it.measure(Constraints.fixed(width, height)) }
-                layout(width, height) { placeables.forEach { it.place(0, 0) } }
+            CompositionLocalProvider(LocalAlertActionReady provides ready) {
+                Layout(content = content) { measurables, constraints ->
+                    val width = constraints.maxWidth
+                    val height = constraints.maxHeight
+                    val placeables = measurables.map { it.measure(Constraints.fixed(width, height)) }
+                    layout(width, height) { placeables.forEach { it.place(0, 0) } }
+                }
             }
         }
     }
@@ -462,10 +466,13 @@ fun IosSegmentedControl(
         var lastIndex by remember { mutableIntStateOf(shownIndex) }
         val forward = shownIndex >= lastIndex
         SideEffect { lastIndex = shownIndex }
-        val lead = Motion.press<Dp>()
-        val follow = Motion.content<Dp>()
-        val left by animateDpAsState(slot * shownIndex, animationSpec = if (forward) follow else lead, label = "segmentPillLeft")
-        val right by animateDpAsState(slot * (shownIndex + 1), animationSpec = if (forward) lead else follow, label = "segmentPillRight")
+        val lead = Motion.press<Float>()
+        val follow = Motion.content<Float>()
+        // Counted in segments, not dp: a control that is measured twice as its dialog opens stays put.
+        val leftAt by animateFloatAsState(shownIndex.toFloat(), animationSpec = if (forward) follow else lead, label = "segmentPillLeft")
+        val rightAt by animateFloatAsState(shownIndex + 1f, animationSpec = if (forward) lead else follow, label = "segmentPillRight")
+        val left = slot * leftAt
+        val right = slot * rightAt
         if (index >= 0) {
             Box(Modifier.matchParentSize()) {
                 Box(
@@ -554,7 +561,11 @@ fun NovaTextField(
     keyboardActions: KeyboardActions = KeyboardActions.Default,
     singleLine: Boolean = false,
     maxLines: Int = if (singleLine) 1 else Int.MAX_VALUE,
+    /** A search field is a capsule everywhere in the app; a form's fields have small corners. */
+    capsule: Boolean = false,
 ) {
+    val shape = if (capsule) CircleShape else RoundedCornerShape(10.dp)
+    val side = if (capsule) 10.dp else 0.dp
     val caption = MaterialTheme.typography.bodySmall
     val noteColor = if (isError) IosColors.Red else IosColors.SecondaryLabel
     Column(modifier) {
@@ -585,9 +596,9 @@ fun NovaTextField(
                     Modifier
                         .fillMaxWidth()
                         .heightIn(min = 44.dp)
-                        .background(Color(0xFF2C2C2E), RoundedCornerShape(10.dp))
-                        .then(if (isError) Modifier.border(1.dp, IosColors.Red, RoundedCornerShape(10.dp)) else Modifier)
-                        .padding(start = if (leadingIcon != null) 6.dp else 12.dp, end = if (trailingIcon != null) 0.dp else 12.dp),
+                        .background(Color(0xFF2C2C2E), shape)
+                        .then(if (isError) Modifier.border(1.dp, IosColors.Red, shape) else Modifier)
+                        .padding(start = side + if (leadingIcon != null) 6.dp else 12.dp, end = if (trailingIcon != null) 0.dp else 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     if (leadingIcon != null) {

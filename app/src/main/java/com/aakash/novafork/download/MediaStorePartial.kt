@@ -51,16 +51,19 @@ internal class MediaStorePartial(private val resolver: ContentResolver, val uri:
 
     /** Whole: every app may see it now. */
     fun publish() {
-        try {
+        val there = try {
             setPending(false)
         } catch (e: RuntimeException) {
             throw CopyWriteException(IOException("Couldn't finish the file in Movies", e))
         }
+        // Removed while it downloaded: writing to it goes on without an error.
+        if (!there) throw CopyWriteException(IOException("The file is gone from Movies"))
     }
 
-    private fun setPending(pending: Boolean) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return
-        resolver.update(uri, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, if (pending) 1 else 0) }, null, null)
+    /** False when the file is no longer there. */
+    private fun setPending(pending: Boolean): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return true
+        return resolver.update(uri, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, if (pending) 1 else 0) }, null, null) > 0
     }
 
     fun delete() {

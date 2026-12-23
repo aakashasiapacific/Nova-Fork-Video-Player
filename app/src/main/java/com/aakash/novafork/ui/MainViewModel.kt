@@ -33,7 +33,9 @@ import com.aakash.novafork.data.Settings
 import com.aakash.novafork.data.SmbCredentials
 import com.aakash.novafork.data.StoragePermissions
 import com.aakash.novafork.data.TmdbSearchResult
+import com.aakash.novafork.data.plainMessage
 import com.aakash.novafork.data.setAllWatched
+import com.aakash.novafork.data.WifiOnlyException
 import com.aakash.novafork.data.backup.AutoBackup
 import com.aakash.novafork.data.backup.BackupFormatException
 import com.aakash.novafork.data.backup.BackupManager
@@ -122,6 +124,7 @@ import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
@@ -133,6 +136,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 private const val TAG = "MainViewModel"
 
@@ -256,17 +260,23 @@ class MainViewModel(app: Application, private val savedState: SavedStateHandle) 
 
     private val libraryIndex = indexOf(videosOnScreen)
 
-    private fun indexOf(videos: Flow<List<VideoWithMeta>>): Flow<LibraryIndex> = combine(
-        videos,
-        // A finished scan writes its time even when it found nothing new; that alone changes no screen.
-        library.observeSources().map { all -> all.map { it.copy(lastScanAt = null) } }.distinctUntilChanged(),
-        settingsStore.settings.map { it.preferLocalArtwork to it.hiddenFolders }.distinctUntilChanged(),
-        graph.database.metadataDao().observeArtworkChoices(),
-        combine(hiddenVideoIds, graph.titleOverrides.titles) { hidden, titles -> hidden to titles },
-    ) { videos, sources, (preferLocal, hiddenFolders), choices, (hidden, titles) ->
-        // Hidden Folders: their videos stay out of the library's screens (Browse and playlists still list them).
-        val folders = hiddenFolders.split('\n').filter { it.isNotBlank() }.toSet()
-        LibraryIndex.build(withArtworkChoices(videos, choices), sources, preferLocal, hidden, titles, folders)
+    private fun indexOf(videos: Flow<List<VideoWithMeta>>): Flow<LibraryIndex> = flow {
+        // Built anew only for what a change touched.
+        var last: LibraryIndex? = null
+        emitAll(
+            combine(
+                videos,
+                // A finished scan writes its time even when it found nothing new; that alone changes no screen.
+                library.observeSources().map { all -> all.map { it.copy(lastScanAt = null) } }.distinctUntilChanged(),
+                settingsStore.settings.map { it.preferLocalArtwork to it.hiddenFolders }.distinctUntilChanged(),
+                graph.database.metadataDao().observeArtworkChoices(),
+                combine(hiddenVideoIds, graph.titleOverrides.titles) { hidden, titles -> hidden to titles },
+            ) { videos, sources, (preferLocal, hiddenFolders), choices, (hidden, titles) ->
+                // Hidden Folders: their videos stay out of the library's screens (Browse and playlists still list them).
+                val folders = hiddenFolders.split('\n').filter { it.isNotBlank() }.toSet()
+                LibraryIndex.build(withArtworkChoices(videos, choices), sources, preferLocal, hidden, titles, folders, last).also { last = it }
+            },
+        )
     }
 
     // Only touched from buildScreens below, which never runs concurrently with itself.
@@ -359,22 +369,12 @@ class MainViewModel(app: Application, private val savedState: SavedStateHandle) 
         graph.music.observeVideoFavorites().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     private val favoritesMemo = Memo<Pair<LibraryIndex, List<String>>, List<LibraryItemUi>> { (index, keys) ->
-        if (keys.isEmpty()) {
-            emptyList()
-        } else {
-            val byKey = UiMappers.library(index, LibraryFilter.ALL, LibrarySort.RECENT).items.associateBy { it.key }
-            keys.mapNotNull { byKey[it] }
-        }
+        UiMappers.saved(index, keys)
     }
 
     /** The watchlist row's items, rebuilt when the library or the list changes. */
     private val watchlistMemo = Memo<Pair<LibraryIndex, List<String>>, List<LibraryItemUi>> { (index, keys) ->
-        if (keys.isEmpty()) {
-            emptyList()
-        } else {
-            val byKey = UiMappers.library(index, LibraryFilter.ALL, LibrarySort.RECENT).items.associateBy { it.key }
-            keys.mapNotNull { byKey[it] }
-        }
+        UiMappers.saved(index, keys)
     }
 
     private val duplicatesMemo = Memo<LibraryIndex, List<LibraryItemUi>> { index -> UiMappers.duplicates(index) }
@@ -596,8 +596,8 @@ class MainViewModel(app: Application, private val savedState: SavedStateHandle) 
             state.map { it.home }.distinctUntilChanged().collectLatest { home ->
                 // Not read yet: this is the page kept from last time.
                 if (latestIndex == null) return@collectLatest
-                // Left the app: nothing more to wait for, and it may not run much longer.
-                if (onScreen.value) delay(HOME_SNAPSHOT_DELAY_MS)
+                // Left the app, or leaving it while this waits: it may not run much longer.
+                withTimeoutOrNull(HOME_SNAPSHOT_DELAY_MS) { onScreen.first { !it } }
                 withContext(Dispatchers.IO) { HomeSnapshot.write(getApplication<Application>().filesDir, home) }
             }
         }
@@ -621,6 +621,14 @@ class MainViewModel(app: Application, private val savedState: SavedStateHandle) 
         }
         viewModelScope.launch {
             graph.network.changes.collect { change -> if (change == LinkChange.BACK) onNetworkBack() }
+        }
+        viewModelScope.launch {
+            // "Wi-Fi Only" turned off is as good as Wi-Fi: what waited for it goes on.
+            settingsStore.settings
+                .map { it.networkWifiOnly }
+                .distinctUntilChanged()
+                .drop(1)
+                .collect { on -> if (!on) onNetworkBack() }
         }
         viewModelScope.launch {
             // Bookmarks left behind by sources removed before that cleaned up after itself.
@@ -1015,12 +1023,15 @@ class MainViewModel(app: Application, private val savedState: SavedStateHandle) 
         local.update { it.copy(channels = ChannelsUi(url)) }
         viewModelScope.launch {
             val result = try {
-                val list = withContext(Dispatchers.IO) { com.aakash.novafork.data.IptvPlaylist.load(url) }
+                graph.wifiOnly.check()
+                val list = withContext(Dispatchers.IO) { com.aakash.novafork.data.IptvPlaylist.load(graph.http, url) }
                 ChannelsUi(url, loading = false, channels = list, error = if (list.isEmpty()) "No channels in this list" else null)
             } catch (e: CancellationException) {
                 throw e
+            } catch (e: WifiOnlyException) {
+                ChannelsUi(url, loading = false, error = e.message)
             } catch (e: Exception) {
-                ChannelsUi(url, loading = false, error = "Couldn't read the list: ${e.message ?: e.javaClass.simpleName}")
+                ChannelsUi(url, loading = false, error = "Couldn't read the list: ${e.plainMessage("the address may be wrong")}")
             }
             local.update { state -> if (state.channels?.url == url) state.copy(channels = result) else state }
         }
@@ -1815,7 +1826,7 @@ class MainViewModel(app: Application, private val savedState: SavedStateHandle) 
     // Import Watched and Match Files (see LibraryTools)
 
     private val tools: LibraryTools by lazy {
-        LibraryTools(graph.app.contentResolver, graph.database, graph.library, graph.appScope, { latestIndex }, ::tmdbErrorText, { it.toUi() }, { it.toSearchResult() })
+        LibraryTools(graph.app.contentResolver, graph.database, graph.library, graph.appScope, { latestIndex }, ::currentIndex, ::tmdbErrorText, { it.toUi() }, { it.toSearchResult() })
     }
 
     override fun importWatchedState(): StateFlow<ImportWatchedUi> = tools.imported
@@ -1950,7 +1961,7 @@ class MainViewModel(app: Application, private val savedState: SavedStateHandle) 
                 throw e
             } catch (e: Exception) {
                 Log.w(TAG, "Library diagnostics failed", e)
-                "Library diagnostics failed: ${e.message.nonBlank() ?: e.javaClass.simpleName}"
+                "Library diagnostics failed: ${e.plainMessage("the library couldn't be read")}"
             }
             local.update { state ->
                 if (state.dialog is DialogUi.LibraryDiagnostics) state.copy(dialog = DialogUi.LibraryDiagnostics(report)) else state

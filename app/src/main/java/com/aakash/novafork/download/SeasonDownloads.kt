@@ -24,9 +24,11 @@ internal object SeasonDownloads {
         fun onPhone(video: VideoEntity) = sources[video.sourceId]?.type.let { it == SourceType.DEVICE || it == SourceType.FOLDER }
         // A copy on the phone can sit under another show (a media server names its own): the file tells.
         val files = videos.filter(::onPhone).groupBy({ nameKey(it.fileName) }, { it.sizeBytes })
-        fun hasFile(video: VideoEntity) = files[nameKey(video.fileName)].orEmpty().any { size ->
-            size == null || video.sizeBytes == null || size == video.sizeBytes
-        }
+        // Android calls a second file of the same name "01 (1).mkv"; its size has to tell then.
+        val renamed = videos.filter { onPhone(it) && it.sizeBytes != null && COPY_NUMBER.containsMatchIn(it.fileName) }
+            .mapTo(HashSet()) { nameKey(it.fileName.replace(COPY_NUMBER, "")) to it.sizeBytes }
+        fun hasFile(video: VideoEntity) = nameKey(video.fileName) to video.sizeBytes in renamed ||
+            files[nameKey(video.fileName)].orEmpty().any { size -> size == null || video.sizeBytes == null || size == video.sizeBytes }
         val missing = mutableListOf<Long>()
         var have = 0
         val copiesOfEach = videos.filter { it.id in wanted }.sortedBy { episodeIds.indexOf(it.id) }.groupBy { video ->
@@ -42,8 +44,15 @@ internal object SeasonDownloads {
         return Plan(missing, have)
     }
 
-    /** As the download writes it: characters a file system rejects became spaces. */
-    private fun nameKey(name: String) = name.replace(BAD_CHARACTERS, " ").trim().lowercase(Locale.ROOT)
+    private fun nameKey(name: String) = savedName(name).lowercase(Locale.ROOT)
 
+    /** What a download of [fileName] is called: characters a file system rejects become spaces. */
+    fun savedName(fileName: String): String {
+        val clean = fileName.replace(BAD_CHARACTERS, " ").trim().ifEmpty { "Video" }
+        return if (clean.substringAfterLast('.', "").isEmpty()) "$clean.mkv" else clean
+    }
+
+    /** " (1)" before the extension. */
+    private val COPY_NUMBER = Regex("""\s\(\d+\)(?=\.[^.]+$)""")
     private val BAD_CHARACTERS = Regex("[\\\\/:*?\"<>|]")
 }

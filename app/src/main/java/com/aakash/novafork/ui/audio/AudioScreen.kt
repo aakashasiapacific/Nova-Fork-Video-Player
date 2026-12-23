@@ -57,14 +57,17 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -92,6 +95,8 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
@@ -104,6 +109,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -155,6 +161,7 @@ import com.aakash.novafork.ui.common.iosScrollIndicator
 import com.aakash.novafork.ui.common.rememberRowSnap
 import com.aakash.novafork.ui.common.rightClick
 import com.aakash.novafork.ui.common.stretchWithPull
+import com.aakash.novafork.ui.settings.RowChevron
 import com.aakash.novafork.ui.theme.AudioTheme
 import com.aakash.novafork.ui.theme.NovaColors
 import kotlin.math.pow
@@ -335,7 +342,9 @@ fun AudioContent(
         },
         label = "audioPage",
     ) { shown ->
-        when {
+        // The pages size their text by itself: the line height follows it, so a long title's two
+        // lines never touch and a small caption's never drift apart.
+        ProvideTextStyle(LocalTextStyle.current.copy(lineHeight = 1.29.em)) { when {
             shown == HOME -> LibraryHome(library, scan, hasAccess, onRequestAccess, ctx)
             shown.startsWith("playlist:") -> lastPlaylist.value?.let { PlaylistPage(it, ctx) } ?: Missing(ctx)
             shown == PLAYLISTS -> PlaylistsPage(playlists, ctx)
@@ -370,7 +379,7 @@ fun AudioContent(
             shown.startsWith(GENRE) -> library.genres.firstOrNull { it.name == shown.removePrefix(GENRE) }
                 ?.let { SongsPage(it.name, it.songs, ctx) } ?: Missing(ctx)
             else -> Missing(ctx)
-        }
+        } }
     }
 
     infoSong?.let { song -> SongInfoSheet(song = song, onDismiss = { infoSong = null }) }
@@ -481,7 +490,7 @@ private fun LibraryHome(
 ) {
     AudioPage("Library") {
         row("title") {
-            Row(Modifier.padding(top = 20.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.padding(top = 16.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("Library", fontSize = 34.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f).stretchWithPull())
                 MoreButton("Library options") { close ->
                     NovaMenuItem(
@@ -672,7 +681,7 @@ private fun FavoritesPage(songs: List<SongEntity>, ctx: PageContext) {
     AudioPage("Favorites") {
         header("Favorites", ctx)
         if (songs.isEmpty() && artists.isEmpty() && albums.isEmpty()) {
-            row("empty") { Hint("No favorites yet. Tap the star in Now Playing to add a song, or choose Favourite in an album's or artist's “…” menu.") }
+            row("empty") { Hint("No favorites yet. Tap the star in Now Playing to add a song, or choose Favorite in an album's or artist's “…” menu.") }
         }
         artists.forEach { artist ->
             row("fa:${artist.key}") {
@@ -801,7 +810,7 @@ private fun AlbumPage(album: Album, ctx: PageContext) {
         }
         row(ALBUM_COVER_KEY) {
             // A soft glow of the cover's own colours spreads behind it (owner), as the Home hero's.
-            val glow = rememberCoverTint(album.artUri)
+            val coverTint = rememberCoverTint(album.artUri)
             val grid = LocalPageGrid.current
             val pull = LocalPagePull.current
             var coverLarge by remember { mutableStateOf(false) }
@@ -809,6 +818,7 @@ private fun AlbumPage(album: Album, ctx: PageContext) {
                 Modifier
                     .fillMaxWidth()
                     .drawBehind {
+                        val glow = coverTint.value
                         val center = Offset(size.width / 2f, size.width * 0.4f)
                         val radius = size.width * 0.85f
                         drawCircle(
@@ -1262,7 +1272,7 @@ internal fun PageTitle(title: String) {
         fontWeight = FontWeight.Bold,
         maxLines = 2,
         overflow = TextOverflow.Ellipsis,
-        modifier = Modifier.padding(top = 4.dp, bottom = 12.dp).stretchWithPull(),
+        modifier = Modifier.padding(bottom = 4.dp).stretchWithPull(),
     )
 }
 
@@ -1341,7 +1351,7 @@ private fun QueueItems(songs: List<SongEntity>, ctx: PageContext, close: () -> U
 @Composable
 private fun StarItem(starred: Boolean, close: () -> Unit, onToggle: () -> Unit) {
     NovaMenuItem(
-        text = { Text(if (starred) "Remove from Favourites" else "Favourite") },
+        text = { Text(if (starred) "Remove from Favorites" else "Favorite") },
         leadingIcon = { NovaIcon(if (starred) R.drawable.ic_star_slash else R.drawable.ic_star_outline, contentDescription = null) },
         onClick = {
             close()
@@ -1382,7 +1392,7 @@ internal fun CategoryRow(@DrawableRes icon: Int, label: String, divider: Boolean
         Row(Modifier.padding(vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
             NovaIcon(icon, contentDescription = null, tint = NovaColors.AppleMusicRed, modifier = Modifier.size(26.dp))
             Text(label, fontSize = 21.sp, modifier = Modifier.padding(start = 16.dp).weight(1f))
-            NovaIcon(R.drawable.ic_chevron_right, contentDescription = null, tint = Color.White.copy(alpha = 0.3f))
+            RowChevron()
         }
         if (divider) HorizontalDivider(Modifier.padding(start = 42.dp), thickness = 0.5.dp, color = Color.White.copy(alpha = 0.15f))
     }
@@ -1519,10 +1529,34 @@ private fun LazyGridScope.songRows(songs: List<SongEntity>, ctx: PageContext) {
  * when it is a favorite, and "…" (or a long press) for its menu.
  * [onRemove] adds Remove from Playlist to the menu.
  */
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun SongRow(song: SongEntity, ctx: PageContext, onClick: () -> Unit, onRemove: (() -> Unit)? = null) {
-    val playing = song.id == ctx.nowPlayingId
+    val click by rememberUpdatedState(onClick)
+    val remove by rememberUpdatedState(onRemove)
+    SongRowContent(
+        song = song,
+        playing = song.id == ctx.nowPlayingId,
+        favorite = song.id in ctx.favorites,
+        ctx = rememberUpdatedState(ctx),
+        onClick = remember { { click() } },
+        onRemove = if (onRemove != null) remember { { remove?.invoke() } } else null,
+    )
+}
+
+/**
+ * [SongRow]'s drawing, handed only what it shows: the page around it is a new [PageContext] with every
+ * change of the player, so that is read here only on a tap or by an open menu.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun SongRowContent(
+    song: SongEntity,
+    playing: Boolean,
+    favorite: Boolean,
+    ctx: State<PageContext>,
+    onClick: () -> Unit,
+    onRemove: (() -> Unit)?,
+) {
     var menuOpen by remember { mutableStateOf(false) }
     // A long press opens the menu iOS's way (the row lifted over the blurred page); "…" plainly.
     var pressed by remember { mutableStateOf(false) }
@@ -1535,7 +1569,7 @@ private fun SongRow(song: SongEntity, ctx: PageContext, onClick: () -> Unit, onR
             // Swiped right: Play Next; in a playlist, swiped left: out of the playlist, as its menu does.
             SwipeActionsRow(
                 onPlayNext = {
-                    ctx.actions.enqueue(listOf(song), next = true)
+                    ctx.value.actions.enqueue(listOf(song), next = true)
                     hud?.show(R.drawable.ic_play_next, "Playing Next")
                 },
                 onRemove = onRemove,
@@ -1589,7 +1623,7 @@ private fun SongRow(song: SongEntity, ctx: PageContext, onClick: () -> Unit, onR
                                 overflow = TextOverflow.Ellipsis,
                             )
                         }
-                        FavoriteStar(song.id in ctx.favorites)
+                        FavoriteStar(favorite)
                         RowMoreButton { menuOpen = true }
                     }
                     HorizontalDivider(Modifier.padding(start = 60.dp), thickness = 0.5.dp, color = Color.White.copy(alpha = 0.12f))
@@ -1598,6 +1632,7 @@ private fun SongRow(song: SongEntity, ctx: PageContext, onClick: () -> Unit, onR
         }
         SongMenu(
             song,
+            favorite,
             ctx,
             expanded = menuOpen,
             onDismiss = {
@@ -1611,10 +1646,22 @@ private fun SongRow(song: SongEntity, ctx: PageContext, onClick: () -> Unit, onR
 }
 
 /** An album's track: its number (blue while playing, with the title), title, star, "…". */
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun TrackRow(song: SongEntity, ctx: PageContext, onClick: () -> Unit) {
-    val playing = song.id == ctx.nowPlayingId
+    val click by rememberUpdatedState(onClick)
+    TrackRowContent(
+        song = song,
+        playing = song.id == ctx.nowPlayingId,
+        favorite = song.id in ctx.favorites,
+        ctx = rememberUpdatedState(ctx),
+        onClick = remember { { click() } },
+    )
+}
+
+/** [TrackRow]'s drawing, handed only what it shows (see [SongRowContent]). */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun TrackRowContent(song: SongEntity, playing: Boolean, favorite: Boolean, ctx: State<PageContext>, onClick: () -> Unit) {
     var menuOpen by remember { mutableStateOf(false) }
     // A long press opens the menu iOS's way (the row lifted over the blurred page); "…" plainly.
     var pressed by remember { mutableStateOf(false) }
@@ -1624,7 +1671,7 @@ private fun TrackRow(song: SongEntity, ctx: PageContext, onClick: () -> Unit) {
             // Swiped right: Play Next.
             SwipeActionsRow(
                 onPlayNext = {
-                    ctx.actions.enqueue(listOf(song), next = true)
+                    ctx.value.actions.enqueue(listOf(song), next = true)
                     hud?.show(R.drawable.ic_play_next, "Playing Next")
                 },
             ) {
@@ -1658,7 +1705,7 @@ private fun TrackRow(song: SongEntity, ctx: PageContext, onClick: () -> Unit) {
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f),
                         )
-                        FavoriteStar(song.id in ctx.favorites)
+                        FavoriteStar(favorite)
                         RowMoreButton { menuOpen = true }
                     }
                     HorizontalDivider(Modifier.padding(start = 32.dp), thickness = 0.5.dp, color = Color.White.copy(alpha = 0.12f))
@@ -1667,6 +1714,7 @@ private fun TrackRow(song: SongEntity, ctx: PageContext, onClick: () -> Unit) {
         }
         SongMenu(
             song,
+            favorite,
             ctx,
             expanded = menuOpen,
             onDismiss = {
@@ -1687,7 +1735,7 @@ private fun FavoriteStar(favorite: Boolean) {
     if (favorite) {
         NovaIcon(
             R.drawable.ic_star,
-            contentDescription = "Favourite",
+            contentDescription = "Favorite",
             tint = Color.White.copy(alpha = 0.55f),
             modifier = Modifier.padding(start = 8.dp).size(13.dp),
         )
@@ -1705,29 +1753,29 @@ internal fun RowMoreButton(onClick: () -> Unit) {
 @Composable
 private fun SongMenu(
     song: SongEntity,
-    ctx: PageContext,
+    favorite: Boolean,
+    ctx: State<PageContext>,
     expanded: Boolean,
     onDismiss: () -> Unit,
     showAlbum: Boolean,
     onRemove: (() -> Unit)? = null,
 ) {
-    val favorite = song.id in ctx.favorites
     NovaDropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
-        QueueItems(listOf(song), ctx, onDismiss)
+        QueueItems(listOf(song), ctx.value, onDismiss)
         NovaMenuItem(
             text = { Text("Add to a Playlist…") },
             leadingIcon = { NovaIcon(R.drawable.ic_playlist_add, contentDescription = null) },
             onClick = {
                 onDismiss()
-                ctx.onAdd(song)
+                ctx.value.onAdd(song)
             },
         )
         NovaMenuItem(
-            text = { Text(if (favorite) "Remove from Favourites" else "Favourite") },
+            text = { Text(if (favorite) "Remove from Favorites" else "Favorite") },
             leadingIcon = { NovaIcon(if (favorite) R.drawable.ic_star_slash else R.drawable.ic_star_outline, contentDescription = null) },
             onClick = {
                 onDismiss()
-                ctx.actions.toggleFavorite(song.id)
+                ctx.value.actions.toggleFavorite(song.id)
             },
         )
         if (showAlbum) {
@@ -1736,7 +1784,7 @@ private fun SongMenu(
                 leadingIcon = { NovaIcon(R.drawable.ic_album, contentDescription = null) },
                 onClick = {
                     onDismiss()
-                    ctx.onOpen(ALBUM + song.albumKey)
+                    ctx.value.onOpen(ALBUM + song.albumKey)
                 },
             )
         }
@@ -1745,7 +1793,7 @@ private fun SongMenu(
             leadingIcon = { NovaIcon(R.drawable.ic_artist, contentDescription = null) },
             onClick = {
                 onDismiss()
-                ctx.onOpen(ARTIST + song.artistKey)
+                ctx.value.onOpen(ARTIST + song.artistKey)
             },
         )
         NovaMenuItem(
@@ -1753,7 +1801,7 @@ private fun SongMenu(
             leadingIcon = { NovaIcon(R.drawable.ic_info, contentDescription = null) },
             onClick = {
                 onDismiss()
-                ctx.onInfo(song)
+                ctx.value.onInfo(song)
             },
         )
         if (onRemove != null) {
@@ -1906,20 +1954,31 @@ internal fun ListRow(
     chevron: Boolean = true,
     trailing: (@Composable () -> Unit)? = null,
 ) {
-    Column(Modifier.clickable(onClick = onClick)) {
+    // Where the title starts, past artwork of any size: the line below starts there, as in the song lists.
+    var textStart by remember { mutableFloatStateOf(0f) }
+    Column(
+        Modifier
+            .clickable(onClick = onClick)
+            .drawBehind {
+                val line = 0.5.dp.toPx()
+                drawRect(Color.White.copy(alpha = 0.12f), topLeft = Offset(textStart, size.height - line), size = Size(size.width - textStart, line))
+            },
+    ) {
         Row(Modifier.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             if (art != null) {
                 art()
                 Spacer(Modifier.width(14.dp))
             }
-            Column(Modifier.weight(1f)) {
+            Column(Modifier.weight(1f).onPlaced { textStart = it.positionInParent().x }) {
                 Text(title, fontSize = 17.sp, color = titleColor, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 if (subtitle != null) Text(subtitle, fontSize = 13.sp, color = Color.White.copy(alpha = 0.55f))
             }
             trailing?.invoke()
-            if (chevron) NovaIcon(R.drawable.ic_chevron_right, contentDescription = null, tint = Color.White.copy(alpha = 0.3f))
+            if (chevron) {
+                Spacer(Modifier.width(8.dp))
+                RowChevron()
+            }
         }
-        HorizontalDivider(thickness = 0.5.dp, color = Color.White.copy(alpha = 0.12f))
     }
 }
 

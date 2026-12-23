@@ -50,7 +50,7 @@ fun PhonePlaylistScreen(
             LoadingBox()
         } else if (playlist.videos.isEmpty()) {
             CenteredScrollable {
-                PhoneEmptyLine("No videos yet. Long-press a video and pick Add to playlist.")
+                PhoneEmptyLine("No videos yet. Long-press a video and pick Add to Playlist.")
             }
         } else {
             PlaylistContent(playlist = playlist, actions = actions)

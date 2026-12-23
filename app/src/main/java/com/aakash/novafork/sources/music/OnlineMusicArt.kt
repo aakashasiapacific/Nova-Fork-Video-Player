@@ -11,6 +11,7 @@ import coil.fetch.SourceResult
 import coil.request.Options
 import java.io.File
 import java.io.FileNotFoundException
+import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
@@ -74,8 +75,15 @@ object OnlineMusicArt {
             connection.readTimeout = TIMEOUT_MS
             if (connection.responseCode != HttpURLConnection.HTTP_OK) throw FileNotFoundException(url)
             val temp = File(into.parentFile, into.name + ".tmp")
-            connection.inputStream.use { input -> temp.outputStream().use { input.copyTo(it) } }
-            if (!temp.renameTo(into)) temp.delete()
+            try {
+                val size = connection.contentLengthLong
+                val read = connection.inputStream.use { input -> temp.outputStream().use { input.copyTo(it) } }
+                if (size >= 0L && read != size) throw IOException("The picture broke off")
+                temp.renameTo(into)
+            } finally {
+                // Still there when it broke off, or could not be moved.
+                temp.delete()
+            }
         } finally {
             connection.disconnect()
         }

@@ -10,10 +10,15 @@ import com.aakash.novafork.FakeLibrary.DUNE
 import com.aakash.novafork.FakeLibrary.OPPENHEIMER
 import com.aakash.novafork.FakeLibrary.SEVERANCE_KEY
 import com.aakash.novafork.NovaApp
+import com.aakash.novafork.download.DownloadItem
+import com.aakash.novafork.download.DownloadService
+import com.aakash.novafork.download.DownloadState
+import com.aakash.novafork.download.VideoDownloads
 import com.aakash.novafork.ui.model.AppUiState
 import com.aakash.novafork.ui.model.LibraryFilter
 import com.aakash.novafork.ui.model.Route
 import com.aakash.novafork.ui.model.TopDestination
+import java.time.Duration
 import java.util.concurrent.Executors
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -179,6 +184,21 @@ class MainViewModelTest {
         waitUntil("the page kept") { HomeSnapshot.read(app.filesDir)?.continueWatching?.firstOrNull()?.id == OPPENHEIMER }
     }
 
+    /** What left the library just before the app was closed must not be on the page the next start opens with. */
+    @Test
+    fun leavingRightAfterAChangeKeepsTheChangedHome() {
+        val vm = started()
+        assertTrue(DUNE in vm.continueIds())
+        HomeSnapshot.write(app.filesDir, vm.state.value.home)
+        vm.hideVideo(DUNE)
+        waitUntil("Dune to go") { DUNE !in vm.continueIds() }
+        // The three seconds it waits for more changes have begun.
+        pass(100)
+        vm.onShown(false)
+        pass(700)
+        assertFalse(requireNotNull(HomeSnapshot.read(app.filesDir)).continueWatching.any { it.id == DUNE })
+    }
+
     @Test
     fun aFolderTurnedOffLeavesTheLibraryAndStaysInBrowse() {
         val vm = started()
@@ -189,6 +209,27 @@ class MainViewModelTest {
         waitUntil("its page") { vm.state.value.videoDetails?.id == DUNE }
         vm.updateSettings { it.copy(hiddenFolders = "") }
         waitUntil("the folder to come back") { DUNE in vm.continueIds() }
+    }
+
+    /** Turning the switch on stops a download over mobile data ("Waiting for Wi-Fi"); off again, it goes on. */
+    @Test
+    fun wifiOnlyTurnedOffLetsWaitingDownloadsGoOn() {
+        graph.settings.update { it.copy(networkWifiOnly = true) }
+        val vm = started()
+        graph.startedActivities.value = 1
+        VideoDownloads.put(DownloadItem(DUNE, state = DownloadState.INTERRUPTED, note = "Waiting for Wi-Fi"))
+        try {
+            while (shadowOf(app).nextStartedService != null) Unit
+            vm.updateSettings { it.copy(networkWifiOnly = false) }
+            waitUntil("the download") {
+                shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(100))
+                shadowOf(app).nextStartedService?.action == DownloadService.ACTION_CONTINUE
+            }
+        } finally {
+            graph.settings.update { it.copy(networkWifiOnly = false) }
+            graph.startedActivities.value = 0
+            VideoDownloads.forget()
+        }
     }
 
     @Test
@@ -211,9 +252,11 @@ class MainViewModelTest {
         val saved: Bundle = handle.savedStateProvider().saveState()
 
         val again = MainViewModel(app, SavedStateHandle.createHandle(saved, null))
-        assertEquals("in the first frame", Route.ShowDetails(SEVERANCE_KEY), again.state.value.route)
-        assertEquals(Route.Library, again.state.value.previousRoute)
-        assertFalse("and not before it can be drawn", again.state.value.libraryLoaded)
+        val first = again.state.value
+        assertEquals("in the first frame", Route.ShowDetails(SEVERANCE_KEY), first.route)
+        assertEquals(Route.Library, first.previousRoute)
+        // The library is read on another thread and may be there already: the show has to be too then.
+        assertTrue("never loaded without the show", !first.libraryLoaded || first.showDetails?.key == SEVERANCE_KEY)
         waitUntil("the show again") { again.state.value.showDetails?.key == SEVERANCE_KEY }
         again.back()
         waitUntil("the library") { again.state.value.route == Route.Library }
@@ -259,6 +302,29 @@ class MainViewModelTest {
             waitUntil("another try") {
                 shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(100))
                 server.ranges.size > before
+            }
+        }
+    }
+
+    /** Wi-Fi only (26): a channel list is fetched from the network too. */
+    @Test
+    fun aChannelListWaitsForWifiAsWell() {
+        com.aakash.novafork.TestFileServer("#EXTM3U\n#EXTINF:-1,News\nhttp://tv.example/1".toByteArray()).use { server ->
+            val vm = started()
+            val manager = app.getSystemService(android.net.ConnectivityManager::class.java)
+            val before = manager.getNetworkCapabilities(manager.activeNetwork)
+            val mobile = org.robolectric.shadows.ShadowNetworkCapabilities.newInstance()
+            shadowOf(mobile).addTransportType(android.net.NetworkCapabilities.TRANSPORT_CELLULAR)
+            shadowOf(manager).setNetworkCapabilities(manager.activeNetwork, mobile)
+            graph.settings.update { it.copy(networkWifiOnly = true) }
+            try {
+                vm.openChannelList(server.url.replace("film.mkv", "list.m3u"))
+                waitUntil("the page") { vm.state.value.channels?.loading == false }
+                assertEquals(com.aakash.novafork.data.WifiOnly.MESSAGE, vm.state.value.channels?.error)
+                assertEquals(0, server.ranges.size)
+            } finally {
+                graph.settings.update { it.copy(networkWifiOnly = false) }
+                shadowOf(manager).setNetworkCapabilities(manager.activeNetwork, before)
             }
         }
     }

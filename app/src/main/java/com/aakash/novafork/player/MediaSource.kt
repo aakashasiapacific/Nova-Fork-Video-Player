@@ -140,7 +140,7 @@ internal object MediaSource {
                 }
             }
         }
-        applySettings(media, settings, decoding, forRenderer)
+        applySettings(context, media, settings, decoding, forRenderer)
         return OpenedMedia(media, descriptor = null)
     }
 
@@ -159,7 +159,7 @@ internal object MediaSource {
         PlayerDiagnostics.record("open: provider gave a descriptor in ${SystemClock.elapsedRealtime() - started} ms")
         return try {
             val media = Media(libVLC, descriptor.fileDescriptor)
-            applySettings(media, settings, decoding, forRenderer)
+            applySettings(context, media, settings, decoding, forRenderer)
             OpenedMedia(media, descriptor)
         } catch (e: RuntimeException) {
             descriptor.closeQuietly()
@@ -167,7 +167,7 @@ internal object MediaSource {
         }
     }
 
-    private fun applySettings(media: Media, settings: Settings, decoding: HwDecoding, forRenderer: Boolean) {
+    private fun applySettings(context: Context, media: Media, settings: Settings, decoding: HwDecoding, forRenderer: Boolean) {
         when (decoding) {
             HwDecoding.AUTO -> media.setHWDecoderEnabled(true, false)
             HwDecoding.DISABLED -> media.setHWDecoderEnabled(false, false)
@@ -192,6 +192,9 @@ internal object MediaSource {
         // The subtitle size is an instance option too (see VlcEngine.videoLibVLC); stated here as
         // well, a change of it applies when the video is opened again, without a new instance.
         media.addOption(":sub-text-scale=${settings.subtitleSize.coerceIn(50, 200)}")
+        // Likewise the person's own font: added while a video waited, it is there for the next one.
+        val fontFolder = OwnSubtitleFont.folder(context, settings)
+        if (fontFolder.isNotEmpty()) media.addOption(":ssa-fontsdir=$fontFolder")
     }
 
     private fun localPath(uri: String): String =

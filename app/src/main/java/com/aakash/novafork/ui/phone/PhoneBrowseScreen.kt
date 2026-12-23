@@ -4,6 +4,7 @@ import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -11,17 +12,19 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -59,7 +62,11 @@ import com.aakash.novafork.ui.model.PlaylistUi
 import com.aakash.novafork.ui.model.ScanUi
 import com.aakash.novafork.ui.model.SourceUi
 import com.aakash.novafork.ui.model.VideoCardUi
+import com.aakash.novafork.ui.settings.CardCorner
+import com.aakash.novafork.ui.settings.IconTextGap
 import com.aakash.novafork.ui.settings.IconTile
+import com.aakash.novafork.ui.settings.RowChevron
+import com.aakash.novafork.ui.settings.SeparatorInset
 import com.aakash.novafork.ui.settings.tileColor
 
 @Composable
@@ -232,21 +239,49 @@ private fun LazyListScope.cardSection(key: String, title: String, rows: List<Pai
     }
 }
 
-private val CardCorner = 20.dp
-
-/** Separators start under the text, past the 16dp edge, the 29dp tile and its 14dp gap. */
-private val SeparatorInset = 16.dp + 29.dp + 14.dp
-
 /** iOS Settings' coloured tile, shared with Preferences. */
 @Composable
 private fun RowIcon(@DrawableRes icon: Int) {
     IconTile(icon, tileColor(icon))
 }
 
+/**
+ * A row of these cards: icon, text and what is at the end all centred on one line, however many
+ * lines the text takes (Material's list row lifts the icon to the top of a tall one).
+ */
+@Composable
+private fun CardRow(
+    leadingContent: @Composable () -> Unit,
+    headlineContent: @Composable () -> Unit,
+    modifier: Modifier = Modifier,
+    supportingContent: (@Composable () -> Unit)? = null,
+    trailingContent: (@Composable () -> Unit)? = null,
+) {
+    Row(
+        modifier
+            .fillMaxWidth()
+            .heightIn(min = 56.dp)
+            .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(IconTextGap),
+    ) {
+        leadingContent()
+        Column(Modifier.weight(1f)) {
+            ProvideTextStyle(MaterialTheme.typography.bodyLarge, headlineContent)
+            if (supportingContent != null) {
+                CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurfaceVariant) {
+                    ProvideTextStyle(MaterialTheme.typography.bodyMedium, supportingContent)
+                }
+            }
+        }
+        if (trailingContent != null) trailingContent()
+    }
+}
+
 @Composable
 private fun SourceRow(source: SourceUi, actions: AppActions) {
     var menuOpen by remember { mutableStateOf(false) }
-    ListItem(
+    CardRow(
         modifier = Modifier.clickable { actions.openSource(source.id) },
         leadingContent = { RowIcon(source.type.iconRes()) },
         headlineContent = { Text(source.name, maxLines = 2, overflow = TextOverflow.Ellipsis) },
@@ -261,8 +296,6 @@ private fun SourceRow(source: SourceUi, actions: AppActions) {
                     Text(
                         text = error,
                         color = MaterialTheme.colorScheme.error,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
@@ -308,15 +341,13 @@ private fun SourceRow(source: SourceUi, actions: AppActions) {
                 }
             }
         },
-        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-        tonalElevation = 0.dp,
     )
 }
 
 @Composable
 private fun StreamRow(stream: VideoCardUi, onClick: () -> Unit, onLongClick: () -> Unit) {
     val subtitle = stream.subtitle
-    ListItem(
+    CardRow(
         modifier = Modifier.rightClick(onLongClick).combinedClickable(onClick = onClick, onLongClick = onLongClick),
         leadingContent = { RowIcon(R.drawable.ic_live_tv) },
         headlineContent = { Text(stream.title, maxLines = 2, overflow = TextOverflow.Ellipsis) },
@@ -328,33 +359,27 @@ private fun StreamRow(stream: VideoCardUi, onClick: () -> Unit, onLongClick: () 
         trailingContent = {
             NovaIcon(R.drawable.ic_play_arrow, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         },
-        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-        tonalElevation = 0.dp,
     )
 }
 
 @Composable
 private fun PlaylistRow(playlist: PlaylistUi, onClick: () -> Unit) {
-    ListItem(
+    CardRow(
         modifier = Modifier.clickable(onClick = onClick),
         leadingContent = { RowIcon(R.drawable.ic_playlist_play) },
         headlineContent = { Text(playlist.name, maxLines = 2, overflow = TextOverflow.Ellipsis) },
         supportingContent = { Text(playlistCountLabel(playlist.itemCount), maxLines = 2) },
         trailingContent = {
-            NovaIcon(R.drawable.ic_chevron_right, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            RowChevron()
         },
-        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-        tonalElevation = 0.dp,
     )
 }
 
 @Composable
 private fun ActionRow(@DrawableRes icon: Int, label: String, onClick: () -> Unit) {
-    ListItem(
+    CardRow(
         modifier = Modifier.clickable(onClick = onClick),
         leadingContent = { RowIcon(icon) },
         headlineContent = { Text(label, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.primary) },
-        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-        tonalElevation = 0.dp,
     )
 }

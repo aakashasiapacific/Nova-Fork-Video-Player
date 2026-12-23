@@ -156,15 +156,15 @@ About 500 features are built across 286 builds; he picks new ones from numbered 
 
 ## Open issues and choices waiting for him
 
-1. **Phone test of builds 242–286.** Nothing after build 241 is confirmed. Ask him to install the newest arm64 APK and say what is wrong before building more on top.
-2. **Round 4 picks.** `docs/IDEAS-ROUND-4.md` lists 100 UI ideas and 100 features (1 Dec). Built so far: UI 3, 42, 48, 51, 55, 59 and features 9, 15, 21, 25, 39, 53, 65. UI 68 was left out on purpose. Ask him for the numbers he wants.
-3. **Three draft pull requests.** PR #1 (`ccr-d205f787-t31r46` into `main`), PR #2 (`ccr-987fc293-7gnds9` into PR #1's branch, the newest work) and PR #3 (Indian release names, which he declined to merge). `main` is far behind; ask him before merging anything.
+1. **Phone test of every build since 242.** Nothing after build 241 is confirmed. Ask him to install the newest arm64 APK and say what is wrong before building more on top.
+2. **Round 4 picks.** Superseded on 22 Dec by the 46 picks in `docs/ROUND-5-PICKS.md`, all built but one.
+3. **Pull requests.** On 22 Dec he said "Merge final": PR #2 went into PR #1 and that into `main`, which now has everything. PR #3 (Indian release names) stays open and unmerged; he declined it.
 4. **Screenshots from 15 Nov** that he called "not the bar" were fixed in a pass, but he hasn't said whether the result meets the bar.
 5. **Samsung (One UI) player** was built from memory, not matched to a screenshot.
 6. **Apple TV screenshots** from his brother's iPhone 17 were mentioned as a reference but never added to the spec.
 7. **OpenSubtitles API key** was never sent, so subtitle downloads can't work yet.
-8. **Room schema 9** (inferred): the database is at version 9, but `app/schemas` stops at `8.json`. Check that the schema export is committed.
-9. **Stale notes** (inferred): `HANDOFF.md` still says the database is version 5 in places. Update it when you next touch the docs.
+8. **Room schemas** 1 to 10 are committed in `app/schemas` (checked 22 Dec).
+9. **`HANDOFF.md`** was brought up to date on 22 Dec.
 10. **What builds 273–286 added** was sent to him on 2 Dec after he asked "what did you implemented ??": 13 items (A–B Repeat, Volume Boost, language track names, episode name in the player, Up Next end time, blue speed pill, Surprise Me, Watchlist and Favorites sort, rounded watched line, Shuffle Albums, Shortest Song, cover-colour glow, Search × and mic crossfade). On 12 Dec he had three of them removed: A–B Repeat, Volume Boost and language track names.
 11. **Round 3's full idea list is lost.** Claude noted on 1 Dec that last round's list text was no longer saved, so a few round 4 ideas may repeat ones he passed on. Check `docs/REDESIGN-IDEAS.md` before offering anything.
 12. **Search field tucking away** (round 3 polish 61, build 262): the field now slides up out of sight as you scroll. That reverses an earlier choice to pin it under the title, and Claude asked him to say if he'd rather keep it fixed. He never answered.

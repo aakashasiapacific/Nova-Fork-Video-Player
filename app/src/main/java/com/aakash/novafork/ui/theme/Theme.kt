@@ -36,7 +36,8 @@ object NovaColors {
     val Mint = Color(0xFF5FD49A)
     /** Video player chrome sits on black. */
     val PlayerScrim = Color(0xB3000000)
-    val PlayerSurface = Color(0xE6111318)
+    /** What opens over the video: iOS's neutral dark grey, as the phone's sheets. */
+    val PlayerSurface = Color(0xE61C1C1E)
 }
 
 /**

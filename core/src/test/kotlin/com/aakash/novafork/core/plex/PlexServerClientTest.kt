@@ -88,6 +88,20 @@ class PlexServerClientTest {
         assertNull(take().getHeader("X-Plex-Token"))
     }
 
+    /** A server that hands out fewer at a time than asked still has the rest. */
+    @Test
+    fun aServerWithSmallerPagesIsReadToTheEnd() = runBlocking<Unit> {
+        routes { request ->
+            val start = request.requestUrl?.queryParameter("X-Plex-Container-Start")?.toInt() ?: 0
+            val keys = (start until minOf(start + 2, 5)).map { 100 + it }
+            json("""{"MediaContainer":{"size":${keys.size},"totalSize":5,"offset":$start,"Metadata":[${
+                keys.joinToString(",") { """{"ratingKey":"$it","type":"movie","title":"Movie $it"}""" }
+            }]}}""")
+        }
+        val items = client().sectionItems("1", PlexServerClient.TYPE_MOVIE, pageSize = 4)
+        assertEquals(listOf("100", "101", "102", "103", "104"), items.map { it.ratingKey })
+    }
+
     @Test
     fun sectionItemsArePaged() = runBlocking<Unit> {
         routes { request ->

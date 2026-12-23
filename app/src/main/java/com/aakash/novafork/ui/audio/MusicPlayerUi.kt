@@ -649,13 +649,16 @@ fun MiniPlayerBar(
     val haptics = LocalHapticFeedback.current
     // While a song plays the mini player takes a soft tint of its cover (owner).
     val coverTint = rememberCoverTint(now?.artUri)
-    val tintStrength by animateFloatAsState(if (player.isPlaying) MiniTintAlpha else MiniTintAlpha / 2f, tween(600), label = "miniTint")
+    val tintStrength = animateFloatAsState(if (player.isPlaying) MiniTintAlpha else MiniTintAlpha / 2f, tween(600), label = "miniTint")
     Row(
         modifier
             .fillMaxWidth()
             .height(if (docked) MiniPlayerDockedHeight else MiniPlayerHeight)
             .then(if (docked) Modifier else Modifier.frostedGlass(RoundedCornerShape(percent = 50)))
-            .drawBehind { drawRect(coverTint.copy(alpha = coverTint.alpha * tintStrength)) }
+            .drawBehind {
+                val tint = coverTint.value
+                drawRect(tint.copy(alpha = tint.alpha * tintStrength.value))
+            }
             // Docked, a hairline along its top edge fills as the song plays (older Apple Music).
             .then(
                 if (docked) {
@@ -1112,7 +1115,7 @@ private fun NowPlayingMore(menu: @Composable ColumnScope.(close: () -> Unit) -> 
  */
 @Composable
 private fun FavoriteButton(favorite: Boolean, onClick: () -> Unit) {
-    val label = if (favorite) "Remove from Favourites" else "Add to Favourites"
+    val label = if (favorite) "Remove from Favorites" else "Add to Favorites"
     Box(
         Modifier
             .padding(start = 12.dp)
@@ -1148,7 +1151,6 @@ private fun BigCover(player: MusicPlayerState, positionMs: () -> Long) {
     val sheet = LocalNowPlayingSheet.current
     // The shadow takes the cover's own colour, a soft coloured glow under it as in Apple Music.
     val coverTint = rememberCoverTint(player.nowPlaying?.artUri)
-    val glow = if (coverTint.alpha > 0f) coverTint.copy(alpha = 1f) else Color.Black
     // The flying cover starts from, and lands on, this one's size and shadow as they are at that
     // moment, so nothing jumps as the hand-over happens.
     DisposableEffect(sheet) {
@@ -1181,6 +1183,7 @@ private fun BigCover(player: MusicPlayerState, positionMs: () -> Long) {
                     val flying = sheet?.flying == true
                     alpha = if (flying) 0f else 1f
                     shadowElevation = if (flying) 0f else shadow.value.toPx()
+                    val glow = coverTint.value.let { if (it.alpha > 0f) it.copy(alpha = 1f) else Color.Black }
                     spotShadowColor = glow
                     ambientShadowColor = glow
                     shape = RoundedCornerShape(BIG_COVER_CORNER_DP.dp)

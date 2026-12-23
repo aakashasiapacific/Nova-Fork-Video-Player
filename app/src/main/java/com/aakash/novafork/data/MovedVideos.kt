@@ -76,7 +76,8 @@ internal object MovedVideos {
     /**
      * Which of [lost] (videos of the source the scan didn't see) are files of [fresh] (ones it saw
      * for the first time): by the server's own id, for UPnP by the path on the server, then by the
-     * same file name and size. Anything that fits twice, on either side, is left alone.
+     * same file name and size, then, renamed where it was, by the same size and date. Anything that
+     * fits twice, on either side, is left alone.
      * Returns the row for each fresh URI that has one.
      */
     fun match(type: SourceType, fresh: List<ScannedVideo>, lost: List<VideoEntity>): Map<String, VideoEntity> {
@@ -101,8 +102,29 @@ internal object MovedVideos {
         }
         if (type == SourceType.UPNP) pass({ "${pathOf(it.uri)}|${it.fileName}" }, { "${pathOf(it.uri)}|${it.fileName}" })
         pass({ nameAndSize(it.fileName, it.sizeBytes) }, { nameAndSize(it.fileName, it.sizeBytes) })
+        // A media server's date is not the file's, and its ids have been compared.
+        pass(
+            { if (it.remoteId == null) sizeAndDate(it.sizeBytes, it.dateModified) else null },
+            { if (it.remoteId == null) sizeAndDate(it.sizeBytes, it.dateModified) else null },
+        )
         return found
     }
+
+    /**
+     * Which of [hidden] (videos an earlier scan missed already) are files of [fresh]: the same name
+     * and size only, as a server may have given their ids to other files since. Like [match].
+     */
+    fun returned(fresh: List<ScannedVideo>, hidden: List<VideoEntity>): Map<String, VideoEntity> {
+        if (fresh.isEmpty() || hidden.isEmpty()) return emptyMap()
+        val rows = hidden.groupBy { nameAndSize(it.fileName, it.sizeBytes) }
+        return fresh.groupBy { nameAndSize(it.fileName, it.sizeBytes) }.mapNotNull { (key, files) ->
+            val row = key?.let { rows[it] }?.singleOrNull() ?: return@mapNotNull null
+            files.singleOrNull()?.let { it.uri to row }
+        }.toMap()
+    }
+
+    private fun sizeAndDate(sizeBytes: Long?, dateModified: Long?): String? =
+        if (known(sizeBytes) && known(dateModified)) "$sizeBytes|$dateModified" else null
 
     private fun sameSize(file: ScannedVideo, row: VideoEntity): Boolean = known(file.sizeBytes) && file.sizeBytes == row.sizeBytes
 

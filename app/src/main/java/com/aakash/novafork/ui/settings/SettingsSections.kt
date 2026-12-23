@@ -35,6 +35,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.currentStateAsState
 import com.aakash.novafork.R
@@ -76,7 +77,7 @@ import com.aakash.novafork.ui.theme.NovaColors
 
 internal enum class SettingsSection(val title: String, val summary: String, @DrawableRes val icon: Int, val tile: Color) {
     LIBRARY("Sources", "Device storage, folders, network shares and playlists", R.drawable.ic_video_library, IosPalette.Blue),
-    ARTWORK("Artwork & metadata", "TMDB key, language and server", R.drawable.ic_image, IosPalette.Purple),
+    ARTWORK("Artwork & Metadata", "TMDB key, language and server", R.drawable.ic_image, IosPalette.Purple),
     PLAYER("Player", "Decoding, subtitles and audio", R.drawable.ic_smart_display, IosPalette.Orange),
     APPEARANCE("Appearance", "Layout and glass", R.drawable.ic_dark_mode, IosPalette.Indigo),
     ABOUT("About", "Version, library diagnostics and credits", R.drawable.ic_info, IosPalette.Gray),
@@ -106,7 +107,7 @@ internal fun sectionSummary(section: SettingsSection, state: SettingsUi): String
             listOfNotNull(language, key).joinToString(" · ")
         }
         SettingsSection.PLAYER ->
-            "Hardware decoding ${settings.hardwareDecoding.label} · Seek ${settings.seekStepSeconds} s"
+            "Hardware Decoding ${settings.hardwareDecoding.label} · Seek ${settings.seekStepSeconds} s"
         SettingsSection.APPEARANCE ->
             "Layout ${settings.layoutMode.label} · Haptics ${if (settings.haptics) "on" else "off"}"
         SettingsSection.ABOUT ->
@@ -135,11 +136,11 @@ private fun libraryGroups(state: SettingsUi, actions: AppActions): List<Settings
             key = "library",
             title = null,
             rows = listOf(
-                switchRow("scan-device", R.drawable.ic_phone_android, "Scan device storage", settings.scanDeviceStorage, tile = IosPalette.Gray) { on ->
+                switchRow("scan-device", R.drawable.ic_phone_android, "Scan Device Storage", settings.scanDeviceStorage, tile = IosPalette.Gray) { on ->
                     actions.updateSettings { it.copy(scanDeviceStorage = on) }
                 },
-                actionRow("browse", R.drawable.ic_folder_open, "Browse sources and playlists") { actions.navigate(Route.Browse) },
-                actionRow("duplicates", R.drawable.ic_video_library, "Find duplicates") { actions.openLibrary(LibraryFilter.DUPLICATES) },
+                actionRow("browse", R.drawable.ic_folder_open, "Browse Sources and Playlists") { actions.navigate(Route.Browse) },
+                actionRow("duplicates", R.drawable.ic_video_library, "Find Duplicates") { actions.openLibrary(LibraryFilter.DUPLICATES) },
                 actionRow("hidden", R.drawable.ic_visibility_off, "Hidden Videos") { actions.navigate(Route.HiddenVideos) },
                 actionRow("health", R.drawable.ic_check_circle, "Library Health") { actions.navigate(Route.LibraryHealth) },
                 actionRow("name-help", R.drawable.ic_info, "File Names") { actions.navigate(Route.NameHelp) },
@@ -170,7 +171,7 @@ private fun libraryGroups(state: SettingsUi, actions: AppActions): List<Settings
                         onScan = { actions.scanSource(folder.id) },
                     )
                 }
-            } + actionRow("add-folder", R.drawable.ic_create_new_folder, "Add Folder", onClick = actions::addFolder),
+            } + actionRow("add-folder", R.drawable.ic_create_new_folder, "Add Folder", adds = true, onClick = actions::addFolder),
             footer = "Folders on this device, a USB drive or an SD card.",
         ),
         SettingsGroup(
@@ -186,7 +187,7 @@ private fun libraryGroups(state: SettingsUi, actions: AppActions): List<Settings
                         onScan = { actions.scanSource(share.id) },
                     )
                 }
-            } + actionRow("add-share", R.drawable.ic_lan, "Add Network Source", onClick = actions::addNetworkSource),
+            } + actionRow("add-share", R.drawable.ic_lan, "Add Network Source", adds = true, onClick = actions::addNetworkSource),
             footer = "SMB, FTP, SFTP, NFS, WebDAV, DLNA, Jellyfin, Emby or Plex.",
         ),
         SettingsGroup(
@@ -202,14 +203,14 @@ private fun libraryGroups(state: SettingsUi, actions: AppActions): List<Settings
         SettingsGroup(
             key = "rescan",
             title = null,
-            rows = listOf(actionRow("rescan", R.drawable.ic_refresh, "Rescan library", onClick = actions::refresh)),
+            rows = listOf(actionRow("rescan", R.drawable.ic_refresh, "Rescan Library", onClick = actions::refresh)),
             footer = "Looks for new, changed and removed videos in every source. Nova also does this each time it opens.",
         ),
         SettingsGroup(
             key = "scan-schedule",
-            title = "Scan schedule",
+            title = "Scan Schedule",
             rows = listOf(
-                choiceRow("scan-every", R.drawable.ic_refresh, "Scan in the background", ScanSchedules, state.settings.scanEveryHours) { hours ->
+                choiceRow("scan-every", R.drawable.ic_refresh, "Scan in the Background", ScanSchedules, state.settings.scanEveryHours) { hours ->
                     actions.updateSettings { it.copy(scanEveryHours = hours) }
                 },
                 SettingsRow("new-episode-alerts", NEW_EPISODE_NOTE, R.drawable.ic_tv) { shape ->
@@ -286,17 +287,27 @@ private fun SourceRowLine(
 ) {
     RowSurface(shape = shape, onClick = onEdit) {
         RowIcon(sourceTypeIcon(source.type))
-        RowTitle(source.name, Modifier.weight(1f))
-        val error = source.error
-        RowValue(
-            text = when {
-                source.isScanning -> "Scanning…"
-                error != null -> error
-                source.videoCount == 1 -> "1 video"
-                else -> "${source.videoCount} videos"
-            },
-            color = if (error != null && !source.isScanning) MaterialTheme.colorScheme.error else IosColors.SecondaryLabel,
-        )
+        val error = source.error.takeUnless { source.isScanning || it.isNullOrBlank() }
+        if (error == null) {
+            RowTitle(source.name, Modifier.weight(1f))
+            RowValue(
+                when {
+                    source.isScanning -> "Scanning…"
+                    source.videoCount == 1 -> "1 video"
+                    else -> "${source.videoCount} videos"
+                },
+            )
+        } else {
+            // What went wrong often needs a sentence or two: whole, under the name.
+            Column(Modifier.weight(1f).padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                RowTitle(source.name)
+                Text(
+                    text = error,
+                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp, lineHeight = 17.sp),
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
+        }
         // One "…" menu instead of a pencil and a bin on every row, as iOS keeps a list's actions.
         var menuOpen by remember { mutableStateOf(false) }
         var languageOpen by remember { mutableStateOf(false) }
@@ -415,7 +426,7 @@ private fun artworkGroups(state: SettingsUi, actions: AppActions): List<Settings
             key = "tmdb",
             title = null,
             rows = listOf(
-                SettingsRow("tmdb-key", "TMDB API key", R.drawable.ic_key) { shape -> TmdbKeyRow(shape, state, actions) },
+                SettingsRow("tmdb-key", "TMDB API Key", R.drawable.ic_key) { shape -> TmdbKeyRow(shape, state, actions) },
             ),
             footer = "Free key: themoviedb.org → Settings → API." +
                 if (state.hasBuiltInKey) " A built-in key is used when this is empty." else "",
@@ -436,7 +447,7 @@ private fun artworkGroups(state: SettingsUi, actions: AppActions): List<Settings
                 switchRow("secure-dns", R.drawable.ic_public, "Secure DNS", settings.secureDns) { on ->
                     actions.updateSettings { it.copy(secureDns = on) }
                 },
-                switchRow("prefer-local", R.drawable.ic_image, "Prefer local artwork", settings.preferLocalArtwork) { on ->
+                switchRow("prefer-local", R.drawable.ic_image, "Prefer Local Artwork", settings.preferLocalArtwork) { on ->
                     actions.updateSettings { it.copy(preferLocalArtwork = on) }
                 },
             ),
@@ -448,7 +459,7 @@ private fun artworkGroups(state: SettingsUi, actions: AppActions): List<Settings
             key = "clear",
             title = null,
             rows = listOf(
-                SettingsRow("clear-metadata", "Clear metadata", R.drawable.ic_hide_image) { shape ->
+                SettingsRow("clear-metadata", "Clear Metadata", R.drawable.ic_hide_image) { shape ->
                     ClearMetadataRow(shape, onConfirm = actions::clearMetadata)
                 },
             ),
@@ -475,7 +486,7 @@ private fun TmdbKeyRow(shape: Shape, state: SettingsUi, actions: AppActions) {
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(IconTextGap)) {
                 RowIcon(R.drawable.ic_key)
-                RowTitle("TMDB API key", Modifier.weight(1f))
+                RowTitle("TMDB API Key", Modifier.weight(1f))
                 KeyStatusPill(state.keyStatus)
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -557,7 +568,7 @@ private fun ClearMetadataRow(shape: Shape, onConfirm: () -> Unit) {
     RowSurface(shape = shape, onClick = { confirming = true }) {
         RowIcon(R.drawable.ic_hide_image)
         Text(
-            text = "Clear metadata",
+            text = "Clear Metadata",
             style = MaterialTheme.typography.bodyLarge,
             color = IosColors.Red,
             maxLines = 1,
@@ -602,7 +613,7 @@ private val SubtitleColors = listOf(
     Option(0xFFE14D, "Yellow"),
     Option(0x6FE3F5, "Cyan"),
     Option(0x8CE68C, "Green"),
-    Option(0xC8C8C8, "Grey"),
+    Option(0xC8C8C8, "Gray"),
 )
 
 private val ScanSchedules = listOf(
@@ -699,7 +710,7 @@ private fun playerButtonsGroup(settings: Settings, actions: AppActions): Setting
     val hidden = settings.hiddenPlayerButtons.split(',').map { it.trim() }.filter { it.isNotEmpty() }.toSet()
     return SettingsGroup(
         key = "player-buttons",
-        title = "Player buttons",
+        title = "Player Buttons",
         rows = PlayerButton.entries.map { button ->
             switchRow("player-button-${button.key}", button.prefIconRes(), button.label, button.key !in hidden) { shown ->
                 val next = if (shown) hidden - button.key else hidden + button.key
@@ -722,7 +733,7 @@ private fun playerGroups(settings: Settings, actions: AppActions): List<Settings
             choiceRow(
                 "hw-decoding",
                 R.drawable.ic_hd,
-                "Hardware decoding",
+                "Hardware Decoding",
                 HwDecoding.entries.map { Option(it, it.label) },
                 settings.hardwareDecoding,
                 tile = IosPalette.Gray,
@@ -730,30 +741,30 @@ private fun playerGroups(settings: Settings, actions: AppActions): List<Settings
             choiceRow(
                 "aspect",
                 R.drawable.ic_aspect_ratio,
-                "Default aspect",
+                "Default Aspect",
                 AspectMode.entries.map { Option(it, it.label) },
                 settings.defaultAspect,
                 tile = IosPalette.Blue,
             ) { mode -> actions.updateSettings { it.copy(defaultAspect = mode) } },
-            choiceRow("seek-step", R.drawable.ic_replay, "Seek step", SeekSteps, settings.seekStepSeconds) { seconds ->
+            choiceRow("seek-step", R.drawable.ic_replay, "Seek Step", SeekSteps, settings.seekStepSeconds) { seconds ->
                 actions.updateSettings { it.copy(seekStepSeconds = seconds) }
             },
-            switchRow("resume", R.drawable.ic_history, "Resume playback", settings.resumePlayback, tile = IosPalette.Indigo) { on ->
+            switchRow("resume", R.drawable.ic_history, "Resume Playback", settings.resumePlayback, tile = IosPalette.Indigo) { on ->
                 actions.updateSettings { it.copy(resumePlayback = on) }
             },
-            switchRow("autoplay-next", R.drawable.ic_skip_next, "Auto-play next episode", settings.autoPlayNext) { on ->
+            switchRow("autoplay-next", R.drawable.ic_skip_next, "Auto-Play Next Episode", settings.autoPlayNext) { on ->
                 actions.updateSettings { it.copy(autoPlayNext = on) }
             },
-            switchRow("stream-stats", R.drawable.ic_info, "Stream stats", settings.showStreamStats) { on ->
+            switchRow("stream-stats", R.drawable.ic_info, "Stream Stats", settings.showStreamStats) { on ->
                 actions.updateSettings { it.copy(showStreamStats = on) }
             },
-            choiceRow("network-buffer", R.drawable.ic_wifi, "Network buffer", NetworkBuffers, settings.networkBufferMs, tile = IosPalette.Gray) { ms ->
+            choiceRow("network-buffer", R.drawable.ic_wifi, "Network Buffer", NetworkBuffers, settings.networkBufferMs, tile = IosPalette.Gray) { ms ->
                 actions.updateSettings { it.copy(networkBufferMs = ms) }
             },
             choiceRow("deinterlace", R.drawable.ic_tune, "Deinterlace", DeinterlaceChoices, settings.deinterlace, tile = IosPalette.Gray) { mode ->
                 actions.updateSettings { it.copy(deinterlace = mode) }
             },
-            choiceRow("double-tap-zone", R.drawable.ic_pref_touch, "Double-tap area", DoubleTapZones, settings.doubleTapZonePercent) { percent ->
+            choiceRow("double-tap-zone", R.drawable.ic_pref_touch, "Double-Tap Area", DoubleTapZones, settings.doubleTapZonePercent) { percent ->
                 actions.updateSettings { it.copy(doubleTapZonePercent = percent) }
             },
         ),
@@ -766,7 +777,7 @@ private fun playerGroups(settings: Settings, actions: AppActions): List<Settings
         key = "background",
         title = null,
         rows = listOf(
-            switchRow("background-audio", R.drawable.ic_volume_up, "Background play", settings.backgroundAudio) { on ->
+            switchRow("background-audio", R.drawable.ic_volume_up, "Background Play", settings.backgroundAudio) { on ->
                 actions.updateSettings { it.copy(backgroundAudio = on) }
             },
         ),
@@ -794,44 +805,44 @@ private fun playerGroups(settings: Settings, actions: AppActions): List<Settings
     ),
     SettingsGroup(
         key = "tracks",
-        title = "Subtitles and audio",
+        title = "Subtitles and Audio",
         rows = listOf(
-            switchRow("auto-subtitles", R.drawable.ic_subtitles, "Auto-load subtitles", settings.autoLoadSubtitles) { on ->
+            switchRow("auto-subtitles", R.drawable.ic_subtitles, "Auto-Load Subtitles", settings.autoLoadSubtitles) { on ->
                 actions.updateSettings { it.copy(autoLoadSubtitles = on) }
             },
-            choiceRow("subtitle-encoding", R.drawable.ic_language, "Subtitle encoding", SubtitleEncodings, settings.subtitleEncoding) { encoding ->
+            choiceRow("subtitle-encoding", R.drawable.ic_language, "Subtitle Encoding", SubtitleEncodings, settings.subtitleEncoding) { encoding ->
                 actions.updateSettings { it.copy(subtitleEncoding = encoding) }
             },
-            choiceRow("subtitle-language", R.drawable.ic_subtitles, "Subtitle language", TrackLanguages, settings.preferredSubtitleLanguage) { language ->
+            choiceRow("subtitle-language", R.drawable.ic_subtitles, "Subtitle Language", TrackLanguages, settings.preferredSubtitleLanguage) { language ->
                 actions.updateSettings { it.copy(preferredSubtitleLanguage = language) }
             },
-            switchRow("fetch-missing-subtitles", R.drawable.ic_subtitles, "Fetch missing subtitles", settings.fetchMissingSubtitles) { on ->
+            switchRow("fetch-missing-subtitles", R.drawable.ic_subtitles, "Fetch Missing Subtitles", settings.fetchMissingSubtitles) { on ->
                 actions.updateSettings { it.copy(fetchMissingSubtitles = on) }
             },
-            choiceRow("audio-language", R.drawable.ic_audiotrack, "Audio language", TrackLanguages, settings.preferredAudioLanguage) { language ->
+            choiceRow("audio-language", R.drawable.ic_audiotrack, "Audio Language", TrackLanguages, settings.preferredAudioLanguage) { language ->
                 actions.updateSettings { it.copy(preferredAudioLanguage = language) }
             },
-            switchRow("captions-when-muted", R.drawable.ic_subtitles, "Captions when muted", settings.captionsWhenMuted) { on ->
+            switchRow("captions-when-muted", R.drawable.ic_subtitles, "Captions When Muted", settings.captionsWhenMuted) { on ->
                 actions.updateSettings { it.copy(captionsWhenMuted = on) }
             },
-            switchRow("forced-subtitles", R.drawable.ic_subtitles, "Forced subtitles only", settings.forcedSubtitlesOnly) { on ->
+            switchRow("forced-subtitles", R.drawable.ic_subtitles, "Forced Subtitles Only", settings.forcedSubtitlesOnly) { on ->
                 actions.updateSettings { it.copy(forcedSubtitlesOnly = on) }
             },
         ),
-        footer = "Change the encoding if subtitles show garbled letters. Fetch missing subtitles adds one from " +
+        footer = "Change the encoding if subtitles show garbled letters. Fetch Missing Subtitles adds one from " +
             "OpenSubtitles when a video has none in your language (needs the key below).",
     ),
     SettingsGroup(
         key = "subtitle-style",
-        title = "Subtitle style",
+        title = "Subtitle Style",
         rows = listOf(
             choiceRow("subtitle-size", R.drawable.ic_subtitles, "Size", SubtitleSizes, settings.subtitleSize) { size ->
                 actions.updateSettings { it.copy(subtitleSize = size) }
             },
-            switchRow("subtitle-box", R.drawable.ic_subtitles, "Background box", settings.subtitleBackground) { on ->
+            switchRow("subtitle-box", R.drawable.ic_subtitles, "Background Box", settings.subtitleBackground) { on ->
                 actions.updateSettings { it.copy(subtitleBackground = on) }
             },
-            choiceRow("subtitle-color", R.drawable.ic_subtitles, "Colour", SubtitleColors, settings.subtitleColor) { color ->
+            choiceRow("subtitle-color", R.drawable.ic_subtitles, "Color", SubtitleColors, settings.subtitleColor) { color ->
                 actions.updateSettings { it.copy(subtitleColor = color) }
             },
             switchRow("subtitle-bold", R.drawable.ic_subtitles, "Bold", settings.subtitleBold) { on ->
@@ -915,11 +926,11 @@ private fun appearanceGroups(settings: Settings, actions: AppActions): List<Sett
             switchRow("spoiler-safe", R.drawable.ic_visibility_off, "Spoiler-Safe Episodes", settings.spoilerSafe) { on ->
                 actions.updateSettings { it.copy(spoilerSafe = on) }
             },
-            switchRow("source-dots", R.drawable.ic_folder, "Source Colours", settings.sourceDots) { on ->
+            switchRow("source-dots", R.drawable.ic_folder, "Source Colors", settings.sourceDots) { on ->
                 actions.updateSettings { it.copy(sourceDots = on) }
             },
         ),
-        footer = "Automatic uses the tablet layout from 600dp wide. Open On picks the tab the app starts on. Spoiler-Safe Episodes blurs the stills and hides the summaries of episodes not started yet. Source Colours puts a small dot on posters, one colour per source.",
+        footer = "Automatic uses the tablet layout from 600dp wide. Open On picks the tab the app starts on. Spoiler-Safe Episodes blurs the stills and hides the summaries of episodes not started yet. Source Colors puts a small dot on posters, one color per source.",
     ),
     homeRowsGroup(settings, actions),
     SettingsGroup(
@@ -929,14 +940,14 @@ private fun appearanceGroups(settings: Settings, actions: AppActions): List<Sett
             choiceRow(
                 "heroStyle",
                 R.drawable.ic_movie,
-                "Home hero",
+                "Home Hero",
                 HeroStyle.entries.map { Option(it, it.label) },
                 settings.heroStyle,
             ) { style -> actions.updateSettings { it.copy(heroStyle = style) } },
             choiceRow(
                 "detailsHeader",
                 R.drawable.ic_tv,
-                "Title page header",
+                "Title Page Header",
                 DetailsHeaderStyle.entries.map { Option(it, it.label) },
                 settings.detailsHeaderStyle,
             ) { style -> actions.updateSettings { it.copy(detailsHeaderStyle = style) } },
@@ -950,14 +961,14 @@ private fun appearanceGroups(settings: Settings, actions: AppActions): List<Sett
             choiceRow(
                 "libraryLayout",
                 R.drawable.ic_video_library,
-                "Layout",
+                "View As",
                 LibraryLayout.entries.map { Option(it, it.label) },
                 settings.libraryLayout,
             ) { layout -> actions.updateSettings { it.copy(libraryLayout = layout) } },
             choiceRow(
                 "posterColumns",
                 R.drawable.ic_video_library,
-                "Posters per row",
+                "Posters per Row",
                 PosterColumns.entries.map { Option(it, it.label) },
                 settings.posterColumns,
             ) { columns ->
@@ -1033,10 +1044,10 @@ private fun aboutGroups(state: SettingsUi, actions: AppActions): List<SettingsGr
         title = null,
         rows = listOf(
             infoRow("version", R.drawable.ic_info, "Version", state.versionName.ifBlank { "Unknown" }),
-            actionRow("diagnostics", R.drawable.ic_tune, "Library diagnostics", onClick = actions::openLibraryDiagnostics),
+            actionRow("diagnostics", R.drawable.ic_tune, "Library Diagnostics", onClick = actions::openLibraryDiagnostics),
             actionRow("share-diagnostics", R.drawable.ic_info, "Share Player Diagnostics", onClick = actions::shareDiagnostics),
         ),
-        footer = "Library diagnostics shows what Nova sees in each source. Player diagnostics shares the app and " +
+        footer = "Library Diagnostics shows what Nova sees in each source. Player diagnostics shares the app and " +
             "device versions with the player's recent events, for a bug report; nothing is sent by itself.",
     ),
     whatsNewGroup(state.versionName),
@@ -1047,7 +1058,7 @@ private fun aboutGroups(state: SettingsUi, actions: AppActions): List<SettingsGr
             infoRow("libvlc", R.drawable.ic_play_arrow, "Playback by libVLC", "LGPL"),
             infoRow("tmdb", R.drawable.ic_movie, "Metadata from TMDB", null, tile = IosPalette.Teal),
             infoRow("lrclib", R.drawable.ic_music_notes, "Lyrics from LRCLIB", null),
-            infoRow("deezer", R.drawable.ic_album, "Artist photos from Deezer", null),
+            infoRow("deezer", R.drawable.ic_album, "Artist Photos from Deezer", null),
         ),
         footer = "libVLC is licensed under the LGPL. This product uses the TMDB API but is not endorsed or " +
             "certified by TMDB.",

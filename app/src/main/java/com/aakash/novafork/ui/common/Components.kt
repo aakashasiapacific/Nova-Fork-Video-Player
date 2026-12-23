@@ -76,6 +76,8 @@ fun RatingPill(rating: Float?, modifier: Modifier = Modifier, onImage: Boolean =
             text = String.format(Locale.US, "%.1f", rating),
             style = MaterialTheme.typography.labelSmall,
             color = if (onImage) Color.White else MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            softWrap = false,
         )
     }
 }
@@ -117,7 +119,7 @@ fun WatchedMark(watched: Boolean, modifier: Modifier = Modifier) {
         visibleState = state,
         modifier = modifier,
         enter = androidx.compose.animation.scaleIn(
-            androidx.compose.animation.core.spring(dampingRatio = 0.5f, stiffness = 500f),
+            androidx.compose.animation.core.spring(dampingRatio = 1f, stiffness = 500f),
             initialScale = 0.3f,
         ) + androidx.compose.animation.fadeIn(),
         exit = androidx.compose.animation.fadeOut(),

@@ -181,7 +181,7 @@ private fun SortMenu(
                 )
             }
             NovaMenuDivider()
-            MenuHeading("Sort by")
+            MenuHeading("Sort By")
             LibrarySort.entries.forEach { option ->
                 NovaMenuItem(
                     text = { Text(option.label) },
@@ -242,7 +242,7 @@ private fun LibraryEmpty(filter: LibraryFilter, actions: AppActions) {
         PhoneEmptyLine(
             text = content.title,
             // Only a library with nothing at all has an obvious next step: a source to scan.
-            actionLabel = if (filter == LibraryFilter.ALL) "Add a source" else null,
+            actionLabel = if (filter == LibraryFilter.ALL) "Add a Source" else null,
             onAction = if (filter == LibraryFilter.ALL) ({ actions.navigate(Route.Browse) }) else null,
         )
     }

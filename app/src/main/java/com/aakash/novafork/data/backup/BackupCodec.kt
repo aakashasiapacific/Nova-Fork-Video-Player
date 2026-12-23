@@ -12,6 +12,9 @@ object BackupCodec {
     private const val DAMAGED = "This backup file is damaged and can't be restored"
     private const val NEWER = "This backup was made by a newer version of Nova Fork. Update the app, then restore it."
 
+    private const val HEADER_BYTES = 200
+    private val BACKUP_START = Regex("""^\s*\{\s*"format"\s*:\s*"$BACKUP_FORMAT"""")
+
     /** What says a file is a backup, and of which format; read on its own, the rest of the file skipped. */
     @Serializable
     private class Header(val format: String? = null, val formatVersion: Int? = null)
@@ -42,8 +45,10 @@ object BackupCodec {
         val header = try {
             json.decodeFromStream(Header.serializer(), ByteArrayInputStream(bytes, offset, length))
         } catch (e: IllegalArgumentException) {
-            // SerializationException is an IllegalArgumentException.
-            throw BackupFormatException(NOT_A_BACKUP, e)
+            // SerializationException is an IllegalArgumentException. A backup says what it is first,
+            // so one cut off further on (a broken download, a full disk) is still known for one.
+            val start = String(bytes, offset, minOf(length, HEADER_BYTES), Charsets.UTF_8)
+            throw BackupFormatException(if (BACKUP_START.containsMatchIn(start)) DAMAGED else NOT_A_BACKUP, e)
         }
         if (header.format != BACKUP_FORMAT) throw BackupFormatException(NOT_A_BACKUP)
         val version = header.formatVersion ?: throw BackupFormatException(NOT_A_BACKUP)

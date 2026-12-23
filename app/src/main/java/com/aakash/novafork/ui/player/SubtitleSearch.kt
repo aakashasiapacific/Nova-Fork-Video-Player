@@ -28,7 +28,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.aakash.novafork.R
 import com.aakash.novafork.ui.common.IosSheet
@@ -159,9 +158,8 @@ private fun SubtitleResultRow(item: SubtitleResultUi, downloading: Boolean, enab
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
                 text = item.release.ifBlank { item.language },
+                // Whole: the end of a release name ("WEB-DL", the group) is what tells two apart.
                 style = MaterialTheme.typography.bodyLarge,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
             )
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),

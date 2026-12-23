@@ -220,6 +220,18 @@ class JellyfinClientTest {
         assertTrue(fields.containsAll(listOf("Overview", "ProviderIds", "Path", "MediaSources", "DateCreated")))
     }
 
+    /** The server leaves out an item it can't read but still counts it: the pages after it are read all the same. */
+    @Test
+    fun aShortPageInTheMiddleDoesNotEndTheListing() = runBlocking<Unit> {
+        val all = listOf("a", null, "c", "d", "e")
+        routes { request ->
+            val start = request.requestUrl?.queryParameter("StartIndex")?.toInt() ?: 0
+            json(page(all.drop(start).take(2).filterNotNull(), total = 5, start = start))
+        }
+        val items = client().items(auth, JellyfinQuery(), pageSize = 2)
+        assertEquals(listOf("a", "c", "d", "e"), items.map { it.id })
+    }
+
     @Test
     fun pagingStopsAtAShortPageWhenTheServerGivesNoTotal() = runBlocking<Unit> {
         server.enqueue(json(page(listOf("a", "b"), total = 0, start = 0)))

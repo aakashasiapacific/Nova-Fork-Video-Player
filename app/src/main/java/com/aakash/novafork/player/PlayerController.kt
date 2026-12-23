@@ -73,6 +73,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
@@ -428,6 +429,8 @@ class PlayerController(
     /** The sleep timer counting down, then fading the video out; see [setSleepTimer]. */
     private var sleepJob: Job? = null
 
+    private val silentRuns = SilentRuns()
+
     /** The sleep timer waits for the end of the video playing ("End of Video"). */
     private var sleepAtEnd = false
 
@@ -484,6 +487,8 @@ class PlayerController(
             if (!graph.settings.settings.value.showStreamStats) {
                 lastBytes = -1L
                 if (_state.value.streamStats != null) _state.update { it.copy(streamStats = null) }
+                // Off, as it usually is: nothing wakes up every second to find that out again.
+                graph.settings.settings.first { it.showStreamStats }
                 continue
             }
             val media = mediaPlayer.media ?: continue
@@ -577,6 +582,8 @@ class PlayerController(
                 openSession(request.copy(startPositionMs = position), carriedChoices())
             }
         },
+        // The first is how it was: only a change counts.
+        wifiOnly = graph.settings.settings.map { it.networkWifiOnly }.distinctUntilChanged().drop(1),
     )
 
     /** Current position for the activity's saved state. */
@@ -718,6 +725,8 @@ class PlayerController(
             mediaPlayer.stop()
             dropStaleEvents()
         }
+        // Closed while the sleep timer faded it out: the next video is not to start quiet and dark.
+        if (_state.value.sleepDim > 0f) mediaPlayer.setVolume(FULL_VOLUME)
         // The session is over, and with it the cast: the device goes back to idle.
         dropCastTarget()
         descriptor.closeQuietly()
@@ -744,6 +753,7 @@ class PlayerController(
                 queueIndex = 0,
                 feedback = null,
                 sleepTimer = null,
+                sleepDim = 0f,
             )
         }
         sleepAtEnd = false
@@ -784,6 +794,7 @@ class PlayerController(
         _playRequested.value = true
         session++
         resetSession()
+        silentRuns.onStart()
         carried = carry
         if (carry != null) {
             pickedSubtitles += carry.pickedSubtitles
@@ -828,14 +839,9 @@ class PlayerController(
         val ids = queue.playOrder.distinct().filter { it !in queueItems }
         val settings = graph.settings.settings.value
         queueJob = scope.launch {
-            // One read of the library for the whole queue; the few it doesn't show (a source
-            // turned off, a file missing at the last scan) are looked up one by one.
-            val shown = try {
-                val videos = graph.library.observeVideos().first()
-                val wanted = ids.toHashSet()
-                withContext(Dispatchers.Default) {
-                    videos.filter { it.video.id in wanted }.associateBy { it.video.id }
-                }
+            // One read for the whole queue; any it didn't give are looked up one by one.
+            val known = try {
+                graph.library.videos(ids).associateBy { it.video.id }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -845,7 +851,7 @@ class PlayerController(
             val found = HashMap<Long, QueueItemUi>()
             val gone = HashSet<Long>()
             for (id in ids) {
-                val entry = shown[id] ?: try {
+                val entry = known[id] ?: try {
                     graph.library.video(id)
                 } catch (e: CancellationException) {
                     throw e
@@ -1052,17 +1058,16 @@ class PlayerController(
      */
     private suspend fun caughtUp(asked: PlayRequest, notedAtMs: Long): PlayRequest {
         val request = asked.copy(notedAtMs = null)
-        val videoId = findEntry(request)?.video?.id ?: return request
+        val video = findEntry(request)?.video ?: return request
+        val videoId = video.id
         val newer = try {
-            val videos = graph.library.observeVideos().first()
-            val queued = if (usesQueue) queue.playOrder.toHashSet() else null
-            withContext(Dispatchers.Default) {
-                val showKey = videos.firstOrNull { it.video.id == videoId }?.video?.showKey
-                val saved = videos.map { it.video }
-                    .filter { it.id == videoId || if (queued != null) it.id in queued else showKey != null && it.showKey == showKey }
-                    .map { PlaybackRules.Saved(it.id, it.positionMs, it.lastPlayedAt) }
-                PlaybackRules.playedSince(notedAtMs, videoId, saved)
+            val others = if (usesQueue) {
+                graph.library.videos(queue.playOrder).map { it.video }.filter { it.present }
+            } else {
+                video.showKey?.let { graph.library.shownEpisodes(it) }.orEmpty()
             }
+            val saved = (others.filter { it.id != videoId } + video).map { PlaybackRules.Saved(it.id, it.positionMs, it.lastPlayedAt) }
+            PlaybackRules.playedSince(notedAtMs, videoId, saved)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -1195,17 +1200,15 @@ class PlayerController(
         val content = try {
             TvContent.of(appContext, graph, uri, extension)
         } catch (e: NotForTvException) {
-            tv.stop()
             showError(e.message.orEmpty())
             return
         } catch (e: IOException) {
             Log.w(TAG, "Couldn't open a video for the TV: ${e.javaClass.simpleName}")
-            tv.stop()
             showError(errorMessage(nowPlaying?.kind))
             return
         }
         mediaReady = true
-        tv.load(content, _state.value.title.ifBlank { fileName }, extension)
+        tv.load(content, _state.value.title.ifBlank { fileName }, extension, nowPlaying?.entry?.video?.durationMs?.takeIf { it > 0 } ?: -1L)
         requestStart()
     }
 
@@ -1550,7 +1553,9 @@ class PlayerController(
         if (_state.value.error != null && request != null) {
             // Retry, continuing where it stopped when it had started.
             val position = _position.value.takeIf { playbackStarted && it > 0 }
-            openSession(request.copy(startPositionMs = position ?: request.startPositionMs), carry = null)
+            // With the tracks, subtitle files and timing chosen for it; before it was read, there are none.
+            val carry = if (nowPlaying == null) carried else carriedChoices()
+            openSession(request.copy(startPositionMs = position ?: request.startPositionMs), carry)
             return
         }
         if (ended) {
@@ -1702,6 +1707,9 @@ class PlayerController(
 
     override fun endGesture() {
         scrubStartMs = null
+        // The preview picture goes too: with it the controls would stay dimmed.
+        frameJob?.cancel()
+        if (_state.value.scrubFrame != null) _state.update { it.copy(scrubFrame = null) }
         if (_state.value.feedback != null) hideFeedbackAfter(GESTURE_FEEDBACK_MS)
     }
 
@@ -1758,6 +1766,10 @@ class PlayerController(
 
     override fun holdSpeed(on: Boolean) {
         if (released) return
+        if (tv != null) {
+            if (on) showLabel("A TV plays at its own speed")
+            return
+        }
         // Not the chosen speed: nothing is saved, and letting go puts the chosen one back.
         mediaPlayer.setRate(if (on) HOLD_RATE else _state.value.rate)
         if (on) showLabel("2× speed")
@@ -1861,7 +1873,8 @@ class PlayerController(
             _playRequested.value = false
             audio.unregisterNoisyReceiver()
         }
-        _state.update { it.copy(upNext = null) }
+        // As when nothing follows: the last frame stays, with Replay in the middle.
+        _state.update { it.copy(upNext = null, finished = it.finished || ended) }
     }
 
     override fun toggleShuffle() {
@@ -2142,9 +2155,19 @@ class PlayerController(
 
     /** Null when the phone is on no Wi-Fi. Its server listens from the first video until the cast ends. */
     private fun newTv(device: DlnaDevice): TvPlayer? {
-        val lan = LanNetwork.find(appContext) ?: return null
-        val control = DlnaControl(lan.client(graph.http), device)
-        return TvPlayer(device, control, LocalVideoServer(lan.address), scope, graph.appScope, tvHost, SystemClock::elapsedRealtime)
+        var lan = LanNetwork.find(appContext) ?: return null
+        fun connect() = DlnaControl(lan.client(graph.http), device) to LocalVideoServer(lan.address)
+        val (control, server) = connect()
+        return TvPlayer(device, control, server, scope, graph.appScope, tvHost, SystemClock::elapsedRealtime) {
+            // Sockets are bound to the Wi-Fi as it was: none works after it went, even with the same address.
+            val current = LanNetwork.find(appContext)
+            if (current == null || current == lan) {
+                null
+            } else {
+                lan = current
+                connect()
+            }
+        }
     }
 
     private fun onPlayerEvent(event: MediaPlayer.Event) {
@@ -2262,6 +2285,13 @@ class PlayerController(
             refreshChapters()
             if (audioChoicePending) applyAudioChoice()
             trySetupSubtitles()
+        } else if (!isCasting) {
+            // Earbuds taken out (or put in) while it was paused: the delay of what plays now.
+            val audioDelayMs = audioDelays.get(audioDelays.currentOutput())
+            if (audioDelayMs != _state.value.audioDelayMs) {
+                mediaPlayer.setAudioDelay(audioDelayMs * 1_000)
+                _state.update { it.copy(audioDelayMs = audioDelayMs) }
+            }
         }
         when {
             unwanted -> {
@@ -2373,6 +2403,11 @@ class PlayerController(
         val repeat = _state.value.repeatMode
         upNextJob?.cancel()
         _state.update { it.copy(upNext = null) }
+        if (repeat != RepeatMode.OFF && silentRuns.giveUp(queue.size)) {
+            PlayerDiagnostics.record("repeat: ended again without playing, stopped")
+            endHere()
+            return
+        }
         if (repeat == RepeatMode.ONE || (repeat == RepeatMode.ALL && !usesQueue)) {
             _playRequested.value = true
             restartFromEnd(startAtMs = 0)
@@ -2431,6 +2466,8 @@ class PlayerController(
      * the controls up and Replay in the middle. Playing in the background, it closes instead.
      */
     private fun endHere() {
+        // Nothing is to play any more: leaving now must not go on in the background, awake.
+        _playRequested.value = false
         if (inBackground) finishPlayback() else _state.update { it.copy(finished = true) }
     }
 
@@ -2574,6 +2611,7 @@ class PlayerController(
         if (seekTracker.onTime(timeMs, now)) PlayerDiagnostics.record("seek landed at ${formatPosition(timeMs)}")
         // Still the old place: the position stays at the target.
         if (seekTracker.pending) return
+        if (timeMs > 0L) silentRuns.onPlayed()
         if (now - lastPositionUpdate < POSITION_UPDATE_INTERVAL_MS) return
         lastPositionUpdate = now
         _position.value = timeMs
@@ -3124,25 +3162,19 @@ class PlayerController(
         // No season (absolute numbering not placed yet) counts as season 1, as in the library.
         val season = current.season ?: 1
         val episode = current.episode ?: return null
-        val videos = graph.library.observeVideos().first()
-        // The whole library: sifted off the main thread.
-        return withContext(Dispatchers.Default) {
-            videos.asSequence()
-                .map { it.video }
-                .filter { it.id != current.id && it.kind == VideoKind.EPISODE && it.showKey == showKey }
-                .filter { other ->
-                    val otherSeason = other.season ?: 1
-                    val otherLast = other.episodeEnd ?: other.episode ?: return@filter false
-                    otherSeason < season || (otherSeason == season && otherLast < episode)
-                }
-                .maxWithOrNull(
-                    compareBy<VideoEntity>(
-                        { it.season ?: 1 },
-                        { it.episode ?: 0 },
-                        { it.fileName.lowercase(Locale.ROOT) },
-                    ),
-                )
-        }
+        return graph.library.shownEpisodes(showKey)
+            .filter { other ->
+                val otherSeason = other.season ?: 1
+                val otherLast = other.episodeEnd ?: other.episode ?: return@filter false
+                other.id != current.id && (otherSeason < season || (otherSeason == season && otherLast < episode))
+            }
+            .maxWithOrNull(
+                compareBy<VideoEntity>(
+                    { it.season ?: 1 },
+                    { it.episode ?: 0 },
+                    { it.fileName.lowercase(Locale.ROOT) },
+                ),
+            )
     }
 
     /** Shows [next] on the up-next card; plays it after [countdown] seconds, or waits for a tap when null. */
@@ -3190,7 +3222,7 @@ class PlayerController(
                 startOver = startAtMs <= 0L,
                 startPositionMs = startAtMs.takeIf { it > 0 },
             ),
-            carry = null,
+            carriedChoices(),
         )
     }
 
@@ -3250,6 +3282,8 @@ class PlayerController(
     }
 
     private fun showError(message: String) {
+        // The next video can't go to the TV: the one before doesn't play on there behind the error.
+        if (!mediaReady) tv?.stop()
         recovery.onFailed(wanted = _playRequested.value)
         _playRequested.value = false
         audio.unregisterNoisyReceiver()

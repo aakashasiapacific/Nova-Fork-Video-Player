@@ -28,6 +28,8 @@ class FakeTv(private val name: String = "Living Room TV") : Closeable {
 
     @Volatile var positionMs = 0L
 
+    @Volatile var duration = "1:00:00"
+
     /** Error number for SetAVTransportURI. */
     @Volatile var refuses: Int? = null
 
@@ -105,7 +107,7 @@ class FakeTv(private val name: String = "Living Room TV") : Closeable {
             "Stop" -> state = "STOPPED"
             "Seek" -> positionMs = DlnaControl.parseTime(body.tag("Target"))
             "GetTransportInfo" -> answer = "<CurrentTransportState>$state</CurrentTransportState><CurrentTransportStatus>OK</CurrentTransportStatus>"
-            "GetPositionInfo" -> answer = "<TrackDuration>1:00:00</TrackDuration><RelTime>${DlnaControl.formatTime(positionMs)}</RelTime>"
+            "GetPositionInfo" -> answer = "<TrackDuration>$duration</TrackDuration><RelTime>${DlnaControl.formatTime(positionMs)}</RelTime>"
         }
         client.send("200 OK", "<s:Envelope xmlns:s=\"x\"><s:Body><u:${action}Response xmlns:u=\"y\">$answer</u:${action}Response></s:Body></s:Envelope>")
     }

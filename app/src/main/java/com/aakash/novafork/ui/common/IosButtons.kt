@@ -16,6 +16,9 @@ import androidx.compose.material3.IconButtonColors
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Shape
@@ -59,6 +62,8 @@ fun IosTextButton(
     content: @Composable RowScope.() -> Unit,
 ) {
     val source = interactionSource ?: remember { MutableInteractionSource() }
+    val alert = LocalAlertActionReady.current
+    if (alert != null) SideEffect { alert.value = enabled }
     M3TextButton(onClick, modifier.iosPressFade(source, TEXT_PRESSED_ALPHA), enabled, shape, colors, elevation, border, contentPadding, source, content)
 }
 
@@ -113,6 +118,9 @@ fun Modifier.iosPressFade(source: InteractionSource, pressedAlpha: Float): Modif
     }
     return graphicsLayer { this.alpha = alpha.value }
 }
+
+/** Set inside an alert's capsule: a text button there says whether it can be pressed, and the capsule colours to match. */
+internal val LocalAlertActionReady = staticCompositionLocalOf<MutableState<Boolean>?> { null }
 
 private const val ICON_PRESSED_ALPHA = 0.35f
 private const val TEXT_PRESSED_ALPHA = 0.35f

@@ -273,11 +273,20 @@ private fun TabletBottomBar(
                 // What the ⋮ menu held, as icons beside them (owner: nothing hidden in a menu).
                 PlayerIconButton(
                     icon = state.aspect.iconRes(),
-                    contentDescription = "Aspect ratio: ${state.aspect.label}",
+                    contentDescription = "Aspect Ratio: ${state.aspect.label}",
                     onClick = { onOpenPanel(PlayerPanel.ASPECT) },
                     buttonSize = 56.dp,
                     iconSize = 26.dp,
                 )
+                if (state.castingTo == null && PlayerButton.CAPTURE.key !in state.hiddenButtons) {
+                    PlayerIconButton(
+                        icon = R.drawable.ic_player_capture,
+                        contentDescription = "Capture",
+                        onClick = actions::captureFrame,
+                        buttonSize = 56.dp,
+                        iconSize = 26.dp,
+                    )
+                }
                 if (PlayerButton.REPEAT.key !in state.hiddenButtons) PlayerIconButton(
                     icon = state.repeatMode.iconRes(),
                     contentDescription = state.repeatMode.label,
@@ -306,7 +315,7 @@ private fun TabletBottomBar(
                 }
                 if (PlayerButton.BACKGROUND.key !in state.hiddenButtons) PlayerIconButton(
                     icon = R.drawable.ic_player_headphones,
-                    contentDescription = "Play in background",
+                    contentDescription = "Play in Background",
                     onClick = actions::playInBackground,
                     buttonSize = 56.dp,
                     iconSize = 26.dp,
@@ -328,7 +337,7 @@ private fun TabletBottomBar(
             if (state.canEnterPictureInPicture && PlayerButton.POPUP.key !in state.hiddenButtons) {
                 LabelledButton(
                     icon = R.drawable.ic_player_popup,
-                    label = "Picture-in-picture",
+                    label = "Pop-Up Play",
                     onClick = actions::enterPictureInPicture,
                     showLabel = labelSecondary,
                 )

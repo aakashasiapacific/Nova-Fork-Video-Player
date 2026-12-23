@@ -6,6 +6,9 @@ import com.aakash.novafork.data.db.MatchCacheEntity
 import com.aakash.novafork.data.db.MatchState
 import com.aakash.novafork.data.db.MetadataEntity
 import com.aakash.novafork.data.db.VideoKind
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -17,6 +20,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import java.util.concurrent.CopyOnWriteArrayList
 
 /** Identify, clearing metadata and retrying matches, against a real Room database and a fake TMDB. */
 @RunWith(RobolectricTestRunner::class)
@@ -341,6 +345,31 @@ class LibraryMetadataTest {
         assertEquals(MatchState.UNMATCHED, fx.videoAt(CLIP.uri).matchState)
         assertNull(fx.database.matchCacheDao().get(missQuery))
         assertEquals(HEAT_KEY, fx.database.matchCacheDao().get(hitQuery)?.metadataKey)
+    }
+
+    /** The details are only read again when they changed: every way they can has to reach the screens. */
+    @Test
+    fun theLibraryFollowsItsDetails() = runBlocking<Unit> {
+        scan(INCEPTION)
+        val uri = INCEPTION.uri
+        val metas = fx.database.metadataDao()
+        val seen = CopyOnWriteArrayList<Pair<String?, Boolean>>()
+        val job = launch(Dispatchers.IO) {
+            fx.database.videoDao().observePresent().collect { rows -> rows.single().let { seen += it.meta?.title to it.video.watched } }
+        }
+        suspend fun shows(title: String?, watched: Boolean) = awaitUntil("$title $watched, last ${seen.lastOrNull()}") { seen.lastOrNull() == title to watched }
+        shows(null, false)
+        val meta = MetadataEntity(key = "movie:27205", tmdbId = 27205, type = "movie", title = "Inception")
+        metas.upsert(meta)
+        fx.edit(uri) { it.copy(metadataKey = meta.key) }
+        shows("Inception", false)
+        fx.edit(uri) { it.copy(watched = true) }
+        shows("Inception", true)
+        metas.upsert(meta.copy(title = "Other"))
+        shows("Other", true)
+        metas.clear()
+        shows(null, true)
+        job.cancel()
     }
 
     @Test

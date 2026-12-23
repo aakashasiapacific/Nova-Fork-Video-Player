@@ -187,6 +187,13 @@ class NameParserTest(private val case: Case) {
             episode("The.100.S01E01.mkv", "The 100", 1, 1),
             episode("9-1-1.S01E01.mkv", "9-1-1", 1, 1),
             episode("Show.Name.S2024E05.mkv", "Show Name", 2024, 5),
+            episode("Show S01E01-S01E02.mkv", "Show", 1, 1, episodeEnd = 2),
+            episode("Show S01E01 & S01E02 - Pilot.mkv", "Show", 1, 1, episodeEnd = 2, episodeTitle = "Pilot"),
+            episode("Show 1x01-1x02.mkv", "Show", 1, 1, episodeEnd = 2),
+            episode("Show - S01 - E05 - Pilot.mkv", "Show", 1, 5, episodeTitle = "Pilot"),
+            episode("Show - Season 1 - 05 - Pilot.mkv", "Show", 1, 5, episodeTitle = "Pilot"),
+            episode("[Group] Show - 01-02 [720p].mkv", "Show", 1, 1, episodeEnd = 2, absolute = 1, resolution = "720p"),
+            episode("Folge 05.mkv", "Dark", 1, 5, folders = listOf("Staffel 1", "Dark")),
             // Markers in brackets
             episode("Friends [S01E01] The Pilot.mkv", "Friends", 1, 1, episodeTitle = "The Pilot"),
             episode("Friends - [1x01] - Pilot.mkv", "Friends", 1, 1, episodeTitle = "Pilot"),

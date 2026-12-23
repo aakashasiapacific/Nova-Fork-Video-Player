@@ -22,6 +22,7 @@ import com.aakash.novafork.data.db.SourceEntity
 import com.aakash.novafork.data.db.SourceType
 import com.aakash.novafork.data.db.VideoFavoriteEntity
 import com.aakash.novafork.data.db.WatchlistEntity
+import com.aakash.novafork.data.plainMessage
 import java.io.IOException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -101,7 +102,7 @@ class MusicRepository(
 
     /** The songs the library shows right now, once (Autoplay chooses from them). */
     suspend fun shownSongs(): List<SongEntity> = leftOutFolders.first().let { leftOut ->
-        longEnough(songDao.observeShown().first(), minSongMs.first()).filterNot { MusicPicks.isLeftOut(it, leftOut) }
+        longEnough(songDao.observeShown().first(), minSongMs.first()).filterNot { MusicPicks.isLeftOut(it, leftOut) }.map(names::apply)
     }
 
     /** [songs] without the ones under Shortest Song's [minMs]. */
@@ -153,7 +154,7 @@ class MusicRepository(
                 throw e
             } catch (e: Exception) {
                 Log.w(TAG, "Music scan failed", e)
-                errors += e.message ?: e.javaClass.simpleName
+                errors += e.plainMessage("The music couldn't be read")
             } finally {
                 _scanState.value = MusicScanState(scanning = false, lastScanAt = now(), error = errors.firstOrNull())
             }
@@ -180,7 +181,7 @@ class MusicRepository(
         } catch (e: CancellationException) {
             throw e
         } catch (e: IOException) {
-            errors += e.message ?: "Couldn't read ${source.name}"
+            errors += e.plainMessage("Couldn't read ${source.name}")
             null
         } catch (e: Exception) {
             Log.w(TAG, "Music scan of a ${source.type} source failed", e)
@@ -291,7 +292,7 @@ class MusicRepository(
     /** The songs of [ids] that still exist, in the order given. */
     suspend fun songs(ids: List<Long>): List<SongEntity> {
         val byId = ids.filterNot(WebAudio::isWeb).distinct().chunked(SQL_CHUNK).flatMap { songDao.byIds(it) }.associateBy { it.id }
-        return ids.mapNotNull { if (WebAudio.isWeb(it)) web?.song(it) else byId[it] }
+        return ids.mapNotNull { if (WebAudio.isWeb(it)) web?.song(it) else byId[it]?.let(names::apply) }
     }
 
     suspend fun markPlayed(songId: Long) {
@@ -353,7 +354,7 @@ class MusicRepository(
 
     fun observePlaylists(): Flow<List<MusicPlaylistRow>> = playlistSongDao.observePlaylists()
 
-    suspend fun playlistSongs(playlistId: Long): List<SongEntity> = playlistSongDao.shownSongs(playlistId)
+    suspend fun playlistSongs(playlistId: Long): List<SongEntity> = playlistSongDao.shownSongs(playlistId).map(names::apply)
 
     /** A new, empty playlist; its id. */
     suspend fun createPlaylist(name: String): Long {

@@ -33,6 +33,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -60,6 +61,10 @@ class LibraryToolsTest {
         library = fx.repository,
         scope = scope,
         index = { index },
+        freshIndex = {
+            awaitUntil("the library") { index != null }
+            requireNotNull(index)
+        },
         errorText = { it.message.orEmpty() },
         toUi = { IdentifyResultUi(it.tmdbId, it.type == IdentifyType.TV, it.title, it.year) },
         toResult = { TmdbSearchResult(it.tmdbId, if (it.isTv) IdentifyType.TV else IdentifyType.MOVIE, it.title, it.year, null, null) },
@@ -108,6 +113,20 @@ class LibraryToolsTest {
         assertFalse(fx.videoAt(ALIEN.uri).watched)
         assertTrue("not in the file, still watched", fx.videoAt(DUNE.uri).watched)
         assertFalse(fx.videoAt(INCEPTION.uri).watched)
+    }
+
+    /** Android may close the app behind the file picker: the file arrives before the library has been read again. */
+    @Test
+    fun aFilePickedWhileTheLibraryIsStillBeingReadIsImported() = runBlocking<Unit> {
+        scan(HEAT)
+        val read = requireNotNull(index)
+        index = null
+        tools.importWatched(file("watched.csv", "Date,Name,Year\n2024-01-01,Heat,1995"))
+        delay(300)
+        index = read
+        awaitUntil("the import") { !tools.imported.value.working }
+        assertNull(tools.imported.value.error)
+        assertTrue(fx.videoAt(HEAT.uri).watched)
     }
 
     @Test
@@ -197,6 +216,9 @@ class LibraryToolsTest {
         assertEquals("own rating first", listOf("Heat", "Alien"), year.films.map { it.card.title })
         assertEquals("2 episodes", year.shows.single().card.subtitle)
         assertTrue(yearReviews(build(film(1, "Heat", 1995)), emptyMap(), ZoneOffset.UTC).isEmpty())
+        // Opened for a moment, then marked unwatched: nothing to look back on.
+        val glance = build(film(1, "Heat", 1995).played("2023-05-01"), film(2, "Alien", 1979).played("2022-05-01", positionMs = 9_000))
+        assertTrue(yearReviews(glance, emptyMap(), ZoneOffset.UTC).isEmpty())
     }
 
     @Test
@@ -219,6 +241,21 @@ class LibraryToolsTest {
             extras.request("movie:27205")
             extras.certification("movie:27205") == "PG-13"
         }
+    }
+
+    /** Coming Up asks for dozens of ratings, which take a while; the country may be changed meanwhile. */
+    @Test
+    fun aRatingArrivingAfterTheCountryChangedIsKeptForItsOwn() = runBlocking<Unit> {
+        val tmdb = FakeTmdb()
+        tmdb.route("tv/1396/content_ratings", """{"id":1396,"results":[{"iso_3166_1":"IN","rating":"A"},{"iso_3166_1":"US","rating":"TV-MA"}]}""")
+        var country = "IN"
+        tmdb.onRequest = { path -> if (path.endsWith("content_ratings")) country = "US" }
+        val extras = TitleExtras(ApplicationProvider.getApplicationContext(), tmdb.client(), scope, ratingsCountry = { country })
+        extras.request("tv:1396")
+        awaitUntil("the rating") { extras.changes.value > 0 }
+        assertNull("India's rating is not the US one", extras.certification("tv:1396"))
+        country = "IN"
+        assertEquals("A", extras.certification("tv:1396"))
     }
 
     private fun build(vararg videos: VideoEntity) = LibraryIndex.build(videos.map { VideoWithMeta(it, null) }, SOURCES, preferLocalArtwork = false)

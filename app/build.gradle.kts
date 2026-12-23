@@ -105,6 +105,8 @@ android {
                 "META-INF/DEPENDENCIES",
                 "META-INF/INDEX.LIST",
                 "META-INF/versions/9/OSGI-INF/MANIFEST.MF",
+                // Tables of a cipher (Picnic) no network share uses: 1.2 MB.
+                "org/bouncycastle/pqc/**",
             )
         }
     }

@@ -2,6 +2,7 @@ package com.aakash.novafork.ui.tablet
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.verticalScroll
@@ -167,10 +168,10 @@ private fun ShowSideBySide(
                         item(key = "playSeason", span = { GridItemSpan(maxLineSpan) }, contentType = "playSeason") {
                             // In portrait the two do not fit side by side: Shuffle goes under Play.
                             FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                                IosFilledTonalButton(onClick = { actions.playSeason(details.key, season.number) }) {
-                                    ButtonLabel(R.drawable.ic_play_arrow, if (seasons.size > 1) "Play ${season.title}" else "Play All")
+                                AccentPill(onClick = { actions.playSeason(details.key, season.number) }) {
+                                    ButtonLabel(R.drawable.ic_play_arrow, if (seasons.size > 1) "Play Season" else "Play All")
                                 }
-                                IosFilledTonalButton(onClick = { actions.playSeason(details.key, season.number, shuffle = true) }) {
+                                AccentPill(onClick = { actions.playSeason(details.key, season.number, shuffle = true) }) {
                                     ButtonLabel(R.drawable.ic_shuffle, "Shuffle")
                                 }
                             }
@@ -310,10 +311,10 @@ internal fun TabletShowDetailsScreen(
                 if (season.episodes.isNotEmpty()) {
                     item(key = "playSeason", span = { GridItemSpan(maxLineSpan) }, contentType = "playSeason") {
                         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            IosFilledTonalButton(onClick = { actions.playSeason(details.key, season.number) }) {
-                                ButtonLabel(R.drawable.ic_play_arrow, if (seasons.size > 1) "Play ${season.title}" else "Play All")
+                            AccentPill(onClick = { actions.playSeason(details.key, season.number) }) {
+                                ButtonLabel(R.drawable.ic_play_arrow, if (seasons.size > 1) "Play Season" else "Play All")
                             }
-                            IosFilledTonalButton(onClick = { actions.playSeason(details.key, season.number, shuffle = true) }) {
+                            AccentPill(onClick = { actions.playSeason(details.key, season.number, shuffle = true) }) {
                                 ButtonLabel(R.drawable.ic_shuffle, "Shuffle")
                             }
                         }
@@ -402,8 +403,6 @@ private fun ShowHeadline(details: ShowDetailsUi, actions: AppActions) {
         Text(
             text = details.title,
             style = MaterialTheme.typography.displaySmall,
-            maxLines = 3,
-            overflow = TextOverflow.Ellipsis,
         )
         val meta = metaLine(
             details.year?.toString(),
@@ -415,7 +414,13 @@ private fun ShowHeadline(details: ShowDetailsUi, actions: AppActions) {
             Spacer(Modifier.height(12.dp))
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (meta.isNotEmpty()) {
-                    Text(meta, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    // Gives way to the badges: with large text it wraps, not the rating.
+                    Text(
+                        meta,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
                 }
                 MetaBadges(badges)
                 RatingPill(details.rating)
@@ -556,3 +561,11 @@ private fun SeasonSelector(
 
 /** Overview text stays at a readable line length (about 70 characters) on a wide screen. */
 private val ReadableWidth = 640.dp
+
+/** The season's Play and Shuffle: a grey pill with the accent on icon and label, as on the phone. */
+@Composable
+private fun AccentPill(onClick: () -> Unit, content: @Composable RowScope.() -> Unit) = IosFilledTonalButton(
+    onClick = onClick,
+    colors = accentPillColors(),
+    content = content,
+)

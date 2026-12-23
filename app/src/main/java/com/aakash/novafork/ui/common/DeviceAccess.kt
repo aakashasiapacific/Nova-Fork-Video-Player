@@ -2,6 +2,7 @@ package com.aakash.novafork.ui.common
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -81,10 +82,10 @@ fun DeviceAccessCard(
                     )
                 }
             }
-            Row(
+            // Large text: the second button goes under the first instead of breaking its label.
+            FlowRow(
                 Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
-                verticalAlignment = Alignment.CenterVertically,
             ) {
                 IosTextButton(onClick = onOpenSettings) { Text("App Settings") }
                 IosButton(onClick = onAllow) { Text(notice.allowLabel) }
@@ -126,7 +127,7 @@ fun DeviceStorageEmptyState(
             modifier = modifier,
             actionLabel = "Rescan",
             onAction = onRescan,
-            secondaryLabel = "Library diagnostics",
+            secondaryLabel = "Library Diagnostics",
             onSecondary = onDiagnostics,
         )
         else -> EmptyState(
@@ -137,7 +138,7 @@ fun DeviceStorageEmptyState(
             modifier = modifier,
             actionLabel = "Rescan",
             onAction = onRescan,
-            secondaryLabel = "Library diagnostics",
+            secondaryLabel = "Library Diagnostics",
             onSecondary = onDiagnostics,
         )
     }

@@ -50,7 +50,7 @@ internal fun dataUsageGroup(): SettingsGroup = SettingsGroup(
     key = "data-usage",
     title = "Data",
     rows = listOf(
-        SettingsRow("data-usage", "Data used", R.drawable.ic_storage) { shape -> DataUsageRow(shape) },
+        SettingsRow("data-usage", "Data Used", R.drawable.ic_storage) { shape -> DataUsageRow(shape) },
     ),
     footer = "Everything Nova Fork has sent and received since you last reset the count, on Wi-Fi and mobile data " +
         "(scans, artwork, streams). Tap to start again from zero.",
@@ -63,7 +63,7 @@ private fun DataUsageRow(shape: Shape) {
     ActionRow(
         shape = shape,
         icon = R.drawable.ic_storage,
-        title = "Data used",
+        title = "Data Used",
         value = Formatter.formatShortFileSize(context, used),
         onClick = {
             DataUsage.reset(context)

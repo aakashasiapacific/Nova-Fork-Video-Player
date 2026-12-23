@@ -86,3 +86,17 @@ val LocalDeviceLayout = staticCompositionLocalOf { DeviceLayout.PHONE }
 val LocalNovaDimens = staticCompositionLocalOf { PhoneDimens }
 
 fun dimensFor(layout: DeviceLayout): NovaDimens = if (layout.isTablet) TabletDimens else PhoneDimens
+
+/**
+ * The left pane of a two-pane page (Browse, Preferences): [expanded] on a tablet in landscape,
+ * less in portrait, and least on an unfolded foldable, so the page beside it keeps its room.
+ */
+@Composable
+fun sidebarWidth(expanded: Dp): Dp {
+    val width = LocalConfiguration.current.screenWidthDp
+    return when {
+        width >= 840 -> expanded
+        width >= 720 -> 300.dp
+        else -> 236.dp
+    }
+}

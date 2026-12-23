@@ -4,7 +4,8 @@
      holds API keys and the OpenSubtitles password, the database share passwords and server
      sign-ins, and what else the app keeps belongs to the database (library_state.xml describes
      its metadata, the downloaded subtitles are filed under its video ids, a restore's waiting
-     entries are for its videos and playlists) or to this install only (the crash report, ui.xml,
+     entries are for its videos and playlists) or to this install only (the crash report,
+     downloads.json with unfinished downloads, whose files stay on this device, ui.xml,
      media_servers.xml, backup.xml, app_lock.xml).
      A new file of the app's has to be added here, or it is backed up unencrypted. Android adds
      the database's -journal and -wal files to its entry itself.
@@ -21,4 +22,5 @@
     <exclude domain="file" path="subtitles" />
     <exclude domain="file" path="pending_restore.json" />
     <exclude domain="file" path="last_crash.txt" />
+    <exclude domain="file" path="downloads.json" />
 </full-backup-content>

@@ -8,7 +8,9 @@ import androidx.compose.foundation.gestures.drag
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -39,7 +41,8 @@ private const val MAX_SCRUB_SPAN_MS = 600_000L
  *
  * Unlocked: tap, double tap ([onDoubleTap] with the third of the screen it hit), horizontal drag
  * scrubs. A drag down pulls the video down to close the player ([onPullDown] with each move,
- * [onPullDownEnd] with the release speed and the height), as iOS's player closes; other vertical
+ * [onPullDownEnd] with the release speed and the height, the speed null when the system or a
+ * second finger took the drag away), as iOS's player closes; other vertical
  * drags do nothing: brightness and volume are the phone's own (the volume keys show the player's
  * indicator, see PlayerController.onVolumeKey).
  * Locked: only [onLockedTap].
@@ -53,7 +56,7 @@ internal fun PlayerGestureLayer(
     onLockedTap: () -> Unit,
     modifier: Modifier = Modifier,
     onPullDown: (dy: Float) -> Unit = {},
-    onPullDownEnd: (velocity: Float, height: Float) -> Unit = { _, _ -> },
+    onPullDownEnd: (velocity: Float?, height: Float) -> Unit = { _, _ -> },
 ) {
     // Gesture coroutines outlive recompositions (state changes every 250 ms); read the latest through these.
     val currentState by rememberUpdatedState(state)
@@ -65,6 +68,17 @@ internal fun PlayerGestureLayer(
     val currentOnPullDown by rememberUpdatedState(onPullDown)
     val currentOnPullDownEnd by rememberUpdatedState(onPullDownEnd)
     val locked = state.locked
+    // Playing at 2× under a held finger.
+    val boosted = remember { BooleanArray(1) }
+    // Two fingers were down in this touch: a pinch, whatever one of them had begun.
+    val pinched = remember { BooleanArray(1) }
+    fun release() {
+        if (!boosted[0]) return
+        boosted[0] = false
+        currentActions.holdSpeed(false)
+    }
+    // Pop-Up Play takes this layer away under the finger: 2× must not stay on.
+    DisposableEffect(Unit) { onDispose { release() } }
 
     Box(
         modifier
@@ -73,19 +87,18 @@ internal fun PlayerGestureLayer(
                 if (locked) {
                     detectTapGestures(onTap = { currentOnLockedTap() })
                 } else {
-                    var boosted = false
                     detectTapGestures(
                         // Holding anywhere plays at 2× until the finger lifts (owner).
                         onPress = {
-                            tryAwaitRelease()
-                            if (boosted) {
-                                boosted = false
-                                currentActions.holdSpeed(false)
+                            try {
+                                tryAwaitRelease()
+                            } finally {
+                                release()
                             }
                         },
                         onLongPress = {
                             if (currentState.isPlaying) {
-                                boosted = true
+                                boosted[0] = true
                                 currentActions.holdSpeed(true)
                             }
                         },
@@ -100,13 +113,15 @@ internal fun PlayerGestureLayer(
                         state = { currentState },
                         position = { currentPosition() },
                         actions = { currentActions },
+                        holding = { boosted[0] },
+                        pinched = { pinched[0] },
                         onPullDown = { currentOnPullDown(it) },
                         onPullDownEnd = { velocity, height -> currentOnPullDownEnd(velocity, height) },
                     )
                 }
             }
             .pointerInput(locked) {
-                if (!locked) detectPinchZoom(actions = { currentActions })
+                if (!locked) detectPinchZoom(actions = { currentActions }, onPinching = { pinched[0] = it })
             },
     )
 }
@@ -115,15 +130,17 @@ internal fun PlayerGestureLayer(
  * Two fingers spread to fill the screen (cropping the edges) or pinch in to fit the whole picture,
  * as Samsung's and Apple's players do; the player names the new fit.
  */
-private suspend fun PointerInputScope.detectPinchZoom(actions: () -> PlayerActions) {
+private suspend fun PointerInputScope.detectPinchZoom(actions: () -> PlayerActions, onPinching: (Boolean) -> Unit) {
     awaitEachGesture {
         awaitFirstDown(requireUnconsumed = false)
+        onPinching(false)
         var startSpan = 0f
         var decided = false
         do {
             val event = awaitPointerEvent()
             val pressed = event.changes.filter { it.pressed }
             if (pressed.size >= 2) {
+                onPinching(true)
                 val span = (pressed[0].position - pressed[1].position).getDistance()
                 if (startSpan == 0f) {
                     startSpan = span
@@ -199,8 +216,10 @@ private suspend fun PointerInputScope.detectPlayerDrags(
     state: () -> PlayerUiState,
     position: () -> Long,
     actions: () -> PlayerActions,
+    holding: () -> Boolean,
+    pinched: () -> Boolean,
     onPullDown: (Float) -> Unit,
-    onPullDownEnd: (velocity: Float, height: Float) -> Unit,
+    onPullDownEnd: (velocity: Float?, height: Float) -> Unit,
 ) {
     val edge = SystemGestureEdge.toPx()
     awaitEachGesture {
@@ -217,19 +236,26 @@ private suspend fun PointerInputScope.detectPlayerDrags(
         } ?: return@awaitEachGesture
 
         val moved = start.position - down.position
-        if (abs(moved.x) > abs(moved.y)) {
-            scrub(start, overSlop.x, state(), position(), actions)
+        if (holding()) {
+            // A thumb held down for 2× drifts: that is no scrub, and must not close the player.
+            drag(start.id) { it.consume() }
+        } else if (abs(moved.x) > abs(moved.y)) {
+            scrub(start, overSlop.x, state(), position(), actions, pinched)
         } else if (moved.y > 0f) {
             // Down: the video follows the finger, to close the player.
             val tracker = VelocityTracker()
             tracker.addPosition(start.uptimeMillis, start.position)
-            onPullDown(overSlop.y)
-            drag(start.id) { change ->
-                tracker.addPosition(change.uptimeMillis, change.position)
-                onPullDown(change.positionChange().y)
-                change.consume()
+            var lifted = false
+            try {
+                onPullDown(overSlop.y)
+                lifted = drag(start.id) { change ->
+                    tracker.addPosition(change.uptimeMillis, change.position)
+                    onPullDown(change.positionChange().y)
+                    change.consume()
+                }
+            } finally {
+                onPullDownEnd(if (lifted && !pinched()) tracker.calculateVelocity().y else null, height)
             }
-            onPullDownEnd(tracker.calculateVelocity().y, height)
         } else {
             // Swallowed, so a vertical swipe is not read as a tap either.
             drag(start.id) { it.consume() }
@@ -243,6 +269,7 @@ private suspend fun AwaitPointerEventScope.scrub(
     state: PlayerUiState,
     startMs: Long,
     actions: () -> PlayerActions,
+    pinched: () -> Boolean,
 ) {
     val duration = state.durationMs
     if (!state.seekable || duration <= 0L) {
@@ -256,15 +283,17 @@ private suspend fun AwaitPointerEventScope.scrub(
     var committed = false
     try {
         actions().scrub(target(), false)
-        drag(start.id) { change ->
+        val lifted = drag(start.id) { change ->
             dx += change.positionChange().x
             change.consume()
             actions().scrub(target(), false)
         }
-        actions().scrub(target(), true)
-        committed = true
+        if (lifted && !pinched()) {
+            actions().scrub(target(), true)
+            committed = true
+        }
     } finally {
-        // Cancelled mid-drag (lock, PiP, leaving the screen): drop the preview instead of seeking.
+        // Cancelled mid-drag (the system's back swipe, a second finger, lock, PiP): drop the preview instead of seeking.
         if (!committed) actions().endGesture()
     }
 }

@@ -44,6 +44,9 @@ private const val TAG = "MetadataEnricher"
 private const val MATCH_RETRY_AFTER_MS = 7L * 24 * 60 * 60 * 1000
 
 private const val CONCURRENCY = 3
+
+/** This many titles met with a server error in one pass: TMDB itself is down. */
+private const val OUTAGE_ERRORS = 3
 private const val KEY_REJECTED = "TMDB rejected the API key"
 private const val UNREACHABLE = "Couldn't reach TMDB"
 private val PASS_ERRORS = setOf(KEY_REJECTED, UNREACHABLE)
@@ -69,6 +72,7 @@ internal class MetadataEnricher(
     private val videoDao = database.videoDao()
     private val metadataDao = database.metadataDao()
     private val matchCacheDao = database.matchCacheDao()
+    private val noteDao = database.titleNoteDao()
 
     private val savedItems = SavedItems(database)
 
@@ -120,7 +124,7 @@ internal class MetadataEnricher(
         if (!tmdb.isEnabled) return
         val pass = Pass(generation.get())
         val orphanKeys = videoDao.orphanMetadataKeys()
-        // Rows from before schema version 5 get their textless poster and credits once.
+        // Rows from before a schema version that added details get those once.
         val detailKeys = metadataDao.keysWithoutDetails() - orphanKeys.toSet()
         val candidates = videoDao.needingMatch(retryBefore = pass.now - MATCH_RETRY_AFTER_MS)
         if (orphanKeys.isEmpty() && detailKeys.isEmpty() && candidates.isEmpty()) return
@@ -157,6 +161,7 @@ internal class MetadataEnricher(
                     }
                 }
             }
+            if (pass.nothingAnswered) throw StopPass(UNREACHABLE)
             // A pass that went through clears the TMDB error an earlier one left.
             scanState.update { if (it.lastError in PASS_ERRORS) it.copy(lastError = null) else it }
         } catch (e: StopPass) {
@@ -194,6 +199,11 @@ internal class MetadataEnricher(
     /** State of one pass: its start time and the seasons fetched so far. */
     private inner class Pass(private val passGeneration: Int) {
         val now: Long = System.currentTimeMillis()
+        private val answered = AtomicInteger()
+        private val serverErrors = AtomicInteger()
+
+        /** TMDB had only server errors to give. */
+        val nothingAnswered: Boolean get() = answered.get() == 0 && serverErrors.get() > 0
         private val seasons = ConcurrentHashMap<Pair<Int, Int>, SeasonLookup>()
 
         /** Matches every video of one title (same [LibraryKeys.matchQueryKey]). */
@@ -203,7 +213,14 @@ internal class MetadataEnricher(
                 val cached = matchCacheDao.get(query)
                 val cachedKey = cached?.metadataKey
                 when {
-                    cachedKey != null && cachedKey.startsWith(keyPrefix(group)) -> applyCachedMatch(cachedKey, group)
+                    cachedKey != null && cachedKey.startsWith(keyPrefix(group)) ->
+                        try {
+                            applyCachedMatch(cachedKey, group)
+                        } catch (e: TmdbException) {
+                            if (e.code != 404) throw e
+                            // TMDB removed it, or merged it with another: the name may find that one.
+                            lookUp(query, group)
+                        }
                     cached != null && cachedKey == null && cached.checkedAt >= now - MATCH_RETRY_AFTER_MS ->
                         markUnmatched(group, cached.checkedAt)
                     else -> lookUp(query, group)
@@ -211,15 +228,32 @@ internal class MetadataEnricher(
             }
         }
 
-        /** Fetches a stored movie's or show's details again (not its episodes): textless poster and credits. */
+        /** Fetches a stored movie's or show's details again: what an upgrade added, or the language a backup brought. */
         suspend fun refreshDetails(key: String) {
             ensureCurrent()
             val tmdbId = LibraryKeys.tmdbId(key) ?: return
-            tmdbStep(onNotFound = { metadataDao.markDetailsChecked(key) }) {
-                val row = if (key.startsWith("movie:")) tmdb.movie(tmdbId).toMetadata(now) else tmdb.tv(tmdbId).toMetadata(now)
+            tmdbStep(onNotFound = { metadataDao.markDetailsChecked(key, now) }) {
+                val language = noteDao.language(key)
+                val isMovie = key.startsWith("movie:")
+                val row = if (isMovie) tmdb.movie(tmdbId).toMetadata(now) else tmdb.tv(tmdbId).toMetadata(now)
                 ensureCurrent()
-                metadataDao.upsert(row)
+                // A show with a language of its own came from a backup: its episodes are named in it too.
+                // They go first, so a pass that breaks off here starts this show again.
+                if (!isMovie && language != null) refreshEpisodes(key, tmdbId)
+                storeIn(language, row)
             }
+        }
+
+        /**
+         * Stores [row], fetched while its title's own language was [language]. When another was picked
+         * meanwhile, what came with it stays, and a new pass fetches the title if nothing did.
+         */
+        private suspend fun storeIn(language: String?, row: MetadataEntity): Boolean {
+            val stored = database.withTransaction {
+                (noteDao.language(row.key) == language).also { if (it) metadataDao.upsert(row) }
+            }
+            if (!stored) request()
+            return stored
         }
 
         /** Re-fetches a movie or show some videos point at (manual matches included). */
@@ -227,28 +261,33 @@ internal class MetadataEnricher(
             ensureCurrent()
             val tmdbId = LibraryKeys.tmdbId(key) ?: return
             tmdbStep(onNotFound = { Log.i(TAG, "$key no longer exists on TMDB") }) {
+                val language = noteDao.language(key)
                 if (key.startsWith("movie:")) {
                     val movie = tmdb.movie(tmdbId)
                     ensureCurrent()
-                    metadataDao.upsert(movie.toMetadata(now))
+                    storeIn(language, movie.toMetadata(now))
                 } else {
                     val show = tmdb.tv(tmdbId)
                     ensureCurrent()
-                    metadataDao.upsert(show.toMetadata(now))
-                    for (video in videoDao.byMetadataKey(key)) {
-                        val season = video.season ?: continue
-                        val number = video.episode ?: continue
-                        val episode = episode(tmdbId, season, number) ?: continue
-                        ensureCurrent()
-                        videoDao.setEpisodeDetails(
-                            id = video.id,
-                            episodeTitle = episode.name.nonBlank(),
-                            episodeOverview = episode.overview.nonBlank(),
-                            episodeStillPath = episode.stillPath.nonBlank(),
-                            episodeAirDate = episode.airDate.nonBlank(),
-                        )
-                    }
+                    if (!storeIn(language, show.toMetadata(now))) return@tmdbStep
+                    refreshEpisodes(key, tmdbId)
                 }
+            }
+        }
+
+        private suspend fun refreshEpisodes(key: String, tvId: Int) {
+            for (video in videoDao.byMetadataKey(key)) {
+                val season = video.season ?: continue
+                val number = video.episode ?: continue
+                val episode = episode(tvId, season, number) ?: continue
+                ensureCurrent()
+                videoDao.setEpisodeDetails(
+                    id = video.id,
+                    episodeTitle = episode.name.nonBlank(),
+                    episodeOverview = episode.overview.nonBlank(),
+                    episodeStillPath = episode.stillPath.nonBlank(),
+                    episodeAirDate = episode.airDate.nonBlank(),
+                )
             }
         }
 
@@ -387,6 +426,7 @@ internal class MetadataEnricher(
         private suspend fun tmdbStep(onNotFound: suspend () -> Unit, block: suspend () -> Unit) {
             try {
                 block()
+                answered.incrementAndGet()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: StopPass) {
@@ -396,7 +436,13 @@ internal class MetadataEnricher(
             } catch (e: TmdbException) {
                 when (e.code) {
                     401 -> throw StopPass(KEY_REJECTED)
-                    404 -> onNotFound()
+                    404 -> {
+                        onNotFound()
+                        answered.incrementAndGet()
+                    }
+                    // TMDB can fail on one title and answer the rest: that one waits for the next
+                    // pass. Several of them are an outage.
+                    in 500..599 -> if (serverErrors.incrementAndGet() >= OUTAGE_ERRORS) throw StopPass(UNREACHABLE)
                     else -> throw StopPass(UNREACHABLE)
                 }
             } catch (e: IOException) {

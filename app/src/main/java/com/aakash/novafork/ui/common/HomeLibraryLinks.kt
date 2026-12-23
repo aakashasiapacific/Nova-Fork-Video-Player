@@ -22,6 +22,7 @@ import com.aakash.novafork.ui.model.LibraryCounts
 import com.aakash.novafork.ui.model.LibraryFilter
 import com.aakash.novafork.ui.model.LibrarySort
 import com.aakash.novafork.ui.model.Route
+import com.aakash.novafork.ui.settings.RowChevron
 import com.aakash.novafork.ui.theme.NovaColors
 
 /**
@@ -75,7 +76,7 @@ private fun LibraryLink(@DrawableRes icon: Int, label: String, last: Boolean = f
                     modifier = Modifier.padding(start = 8.dp, end = 6.dp).popOnChange(count),
                 )
             }
-            NovaIcon(R.drawable.ic_chevron_right, contentDescription = null, tint = IosColors.TertiaryLabel)
+            RowChevron()
         }
         if (!last) {
             Box(

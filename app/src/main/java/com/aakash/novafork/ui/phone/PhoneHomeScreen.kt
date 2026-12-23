@@ -247,9 +247,11 @@ private fun HomeFeed(home: HomeUi, scan: ScanUi, permission: PermissionUi, actio
             },
     ) {
         // Portrait: the 16:9 backdrop with the poster, title and Play under it; landscape: wide.
-        val portrait = maxWidth <= maxHeight
         val statusBar = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-        val heroHeight = if (portrait) heroHeightFor(LocalHeroStyle.current, statusBar, maxWidth, dims.detailPosterWidth) else maxHeight * 0.85f
+        val uprightHeight = heroHeightFor(LocalHeroStyle.current, statusBar, maxWidth, dims.detailPosterWidth)
+        // A short window (split screen) takes the wide hero too, or its Play would sit out of view.
+        val portrait = maxWidth <= maxHeight && uprightHeight <= maxHeight - LocalBottomBarSpace.current
+        val heroHeight = if (portrait) uprightHeight else maxHeight * 0.85f
         val homeRows = LocalHomeRows.current
         LazyColumn(
             state = listState,
@@ -285,7 +287,7 @@ private fun HomeFeed(home: HomeUi, scan: ScanUi, permission: PermissionUi, actio
                         notice = deviceNotice,
                         onAllow = actions::requestPermission,
                         onOpenSettings = actions::openAppSettings,
-                        modifier = Modifier.padding(start = dims.gutter, end = dims.gutter, top = 16.dp),
+                        modifier = Modifier.padding(start = dims.gutter, end = dims.gutter, top = 16.dp, bottom = 16.dp),
                     )
                 }
             }

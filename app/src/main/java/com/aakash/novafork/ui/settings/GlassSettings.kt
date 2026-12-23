@@ -44,6 +44,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import com.aakash.novafork.R
 import com.aakash.novafork.ui.common.IosColors
@@ -137,6 +138,8 @@ internal fun IosSlider(
     onValueChangeFinished: () -> Unit,
     modifier: Modifier = Modifier,
     description: String? = null,
+    /** What a screen reader says for where the knob is ("1.25×"); null = its percentage. */
+    valueText: String? = null,
 ) {
     var held by remember { mutableStateOf(false) }
     val change by rememberUpdatedState(onValueChange)
@@ -154,6 +157,7 @@ internal fun IosSlider(
             .height(32.dp)
             .semantics {
                 if (description != null) contentDescription = description
+                if (valueText != null) stateDescription = valueText
                 progressBarRangeInfo = ProgressBarRangeInfo(shown, 0f..1f)
                 setProgress { target ->
                     change(target.coerceIn(0f, 1f))

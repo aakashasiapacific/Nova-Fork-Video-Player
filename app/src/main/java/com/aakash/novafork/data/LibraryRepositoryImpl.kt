@@ -212,6 +212,11 @@ class LibraryRepositoryImpl(
 
     override suspend fun video(id: Long): VideoWithMeta? = withContext(Dispatchers.IO) { videoDao.withMeta(id) }
 
+    override suspend fun videos(ids: Collection<Long>): List<VideoWithMeta> =
+        withContext(Dispatchers.IO) { ids.distinct().chunked(SQL_CHUNK).flatMap { videoDao.withMeta(it) } }
+
+    override suspend fun shownEpisodes(showKey: String): List<VideoEntity> = withContext(Dispatchers.IO) { videoDao.shownEpisodesOf(showKey) }
+
     override suspend fun source(id: Long): SourceEntity? = withContext(Dispatchers.IO) { sourceDao.byId(id) }
 
     override suspend fun findByUri(uri: String): VideoWithMeta? =
@@ -438,7 +443,7 @@ class LibraryRepositoryImpl(
     private suspend fun recordFailure(source: SourceEntity, e: Throwable, startedAt: Long, clock: Long) {
         Log.w(TAG, "Scanning ${source.name} failed", e)
         CrashReporter.log("Scanning a ${source.type.name} source failed", e)
-        val message = e.message?.takeIf { it.isNotBlank() } ?: e.javaClass.simpleName
+        val message = e.plainMessage("The scan was interrupted")
         scanSummaries[source.id] = ScanSummary(
             startedAt = startedAt,
             durationMs = SystemClock.elapsedRealtime() - clock,
@@ -462,6 +467,8 @@ class LibraryRepositoryImpl(
             // The source may have been removed while its scan was running.
             if (sourceDao.byId(source.id) == null) return@withTransaction MergeCounts(0, 0, 0)
             val existing = videoDao.bySource(source.id).associateBy { it.uri }
+            // In a folder that couldn't be read: neither gone nor moved, as far as anyone knows.
+            fun missed(video: VideoEntity) = scanned is PartialScan && scanned.missed(video.folder)
             // What device storage shows already is not listed again from a picked folder.
             val onDevice = if (source.type == SourceType.FOLDER) deviceFiles() else null
             val seen = HashSet<String>(scanned.size * 2)
@@ -514,9 +521,12 @@ class LibraryRepositoryImpl(
                     }
                 }
                 // A row that lost its URI to another file can only be found again this way, so it
-                // stays a candidate; any other hidden row comes back with its URI.
-                val lost = existing.values.filter { (it.present && it.uri !in seen) || it.uri in displaced || it.uri.startsWith(GONE_URI) }
-                val known = MovedVideos.match(source.type, unknown, lost)
+                // stays a candidate. Any other hidden row comes back with its URI, or with its name
+                // and size where that changed meanwhile (a card put back, a rebuilt media list).
+                val (lost, others) = existing.values.partition { (it.present && it.uri !in seen && !missed(it)) || it.uri in displaced || it.uri.startsWith(GONE_URI) }
+                val stillThere = MovedVideos.match(source.type, unknown, lost)
+                val known = stillThere +
+                    MovedVideos.returned(unknown.filter { it.uri !in stillThere }, others.filter { !it.present && it.uri !in seen && !missed(it) })
                 for (file in unknown) {
                     val old = known[file.uri]
                     if (old == null) {
@@ -534,10 +544,14 @@ class LibraryRepositoryImpl(
             updates += moved
             if (updates.isNotEmpty()) videoDao.updateAll(updates)
             if (inserts.isNotEmpty()) videoDao.insertAll(inserts)
-            val missing = (existing.values.filter { it.present && it.uri !in seen && it.id !in movedIds } + gone.filter { it.present }).map { it.id }
+            val missing = (existing.values.filter { it.present && it.uri !in seen && it.id !in movedIds && !missed(it) } + gone.filter { it.present }).map { it.id }
             for ((copy, twin) in copies) handOver(copy, twin.id)
             for (chunk in missing.chunked(SQL_CHUNK)) videoDao.markMissing(chunk)
             if (source.type == SourceType.DEVICE) hideFolderCopies()
+            if (source.type == SourceType.FOLDER && onDevice == null) {
+                val shownBefore = existing.values.filter { it.present }.mapTo(HashSet()) { it.uri }
+                takeOverFromDevice(source.id, scanned.map { it.uri }.filter { it !in shownBefore })
+            }
             storeServerMetadata(source.id, scanned, now)
             val before = existing.values.associateBy { it.id }
             savedItems.followShows(updates.map { before[it.id]?.showKey to it.showKey })
@@ -588,11 +602,29 @@ class LibraryRepositoryImpl(
         }
     }
 
-    /** Gives the device's row [twinId] what the user did with the folder's [copy], where it has nothing of its own. */
+    /**
+     * Device storage is off (or can't be read) and the picked folder [sourceId] lists [uris], which
+     * it did not before: what was watched on the device's rows of those files goes on here.
+     */
+    private suspend fun takeOverFromDevice(sourceId: Long, uris: List<String>) {
+        if (uris.isEmpty()) return
+        val device = sourceDao.device() ?: return
+        val onDevice = DeviceFiles(videoDao.bySource(device.id))
+        for (video in uris.chunked(SQL_CHUNK).flatMap { videoDao.byUris(it) }) {
+            if (video.sourceId != sourceId) continue
+            onDevice.twinOf(video.fileName, video.sizeBytes, video.folder)?.let { handOver(it, video.id) }
+        }
+    }
+
+    /**
+     * Gives the device's row [twinId] what the user did with the folder's [copy] (or the other way
+     * round), where it has nothing of its own or nothing as recent.
+     */
     private suspend fun handOver(copy: VideoEntity, twinId: Long) {
         val twin = videoDao.byId(twinId) ?: return
         val untouched = twin.positionMs == 0L && !twin.watched && twin.lastPlayedAt == null && twin.playCount == 0
-        var updated = if (untouched) {
+        val outdated = (copy.lastPlayedAt ?: 0L) > (twin.lastPlayedAt ?: 0L)
+        var updated = if (untouched || outdated) {
             twin.copy(
                 positionMs = copy.positionMs,
                 watched = copy.watched,
@@ -966,7 +998,7 @@ class LibraryRepositoryImpl(
             // While "Scan device storage" is on the next scan brings it straight back, with fresh ids
             // and none of the watch history removing it threw away. The setting hides it instead.
             require(source.type != SourceType.DEVICE) {
-                "Device storage can't be removed. Turn off \"Scan device storage\" in Settings instead."
+                "Device storage can't be removed. Turn off \"Scan Device Storage\" in Settings instead."
             }
             database.withTransaction {
                 when (source.type) {
