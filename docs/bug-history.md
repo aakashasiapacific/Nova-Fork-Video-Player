@@ -90,6 +90,7 @@ Status words: **Confirmed** means he said it works on his phone. **Fixed (untest
 | 22 Dec | With a network video going on in the small window or the background over mobile data, turning Wi-Fi Only on in Preferences didn't stop it: it used mobile data to its end | The switch was only looked at when a video opened or the network changed; now also when it is turned (`NetworkRecovery`) | Fixed (untested): not confirmed on his phone |
 | 22 Dec | Swiping a large downloaded video away in Preferences could freeze the page while the file was deleted | The file was deleted on the main thread; now off it (`DownloadSettings`). No test: the freeze depends on the phone's storage | Fixed (untested): not confirmed on his phone |
 | 22 Dec | A music sleep timer set in the evening, with the music then paused by hand, could stop the music the next morning, minutes after it was played again | The timer waited on a clock that stands still while the phone sleeps. Playing again now goes by the real time left, and a timer whose time has passed is over (`MusicPlayer.catchUpSleepTimer`) | Fixed (untested): not confirmed on his phone |
+| 22 Dec | On Android 16, a video downloading while a music sleep timer ran: the two notifications replaced each other, and the timer's end could take the download's away | Both used notification number 1003; the sleep timer's is now 1004 (`MusicService`) | Fixed (untested): not confirmed on his phone |
 
 **Earlier fixes, 16 Oct to 26 Oct** (from the full read):
 

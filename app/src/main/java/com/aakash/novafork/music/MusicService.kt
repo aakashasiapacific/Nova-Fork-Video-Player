@@ -405,8 +405,8 @@ class MusicService : Service() {
     companion object {
         private const val TAG = "MusicService"
         private const val CHANNEL_ID = "music"
-        private const val NOTIFICATION_ID = 1002
-        private const val SLEEP_NOTIFICATION_ID = 1003
+        internal const val NOTIFICATION_ID = 1002
+        internal const val SLEEP_NOTIFICATION_ID = 1004
 
         /** The sleep timer's progress bar's length, in steps. */
         private const val SLEEP_PROGRESS_STEPS = 1_000

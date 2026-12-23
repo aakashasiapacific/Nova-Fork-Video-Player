@@ -435,7 +435,7 @@ class DownloadService : Service() {
         /** Movies/<this>, as the owner asked. */
         internal const val FOLDER = "Nova Fork"
         private const val CHANNEL_ID = "downloads"
-        private const val NOTIFICATION_ID = 1003
+        internal const val NOTIFICATION_ID = 1003
         private const val PAUSED_ID = 1998
         private const val DONE_ID = 1999
         private const val FAILED_ID_BASE = 2000
