@@ -447,7 +447,7 @@ internal fun rememberChapterJump(state: PlayerUiState, actions: PlayerActions): 
     }
 }
 
-/** Samsung's speed button: the rate, "1.0x", small in a low grey pill, in a full-size touch target. */
+/** Samsung's speed button: the rate, "1.0x" or "1.25x", small in a low grey pill, in a full-size touch target. */
 @Composable
 private fun SpeedPill(rate: Float, onClick: () -> Unit) {
     Box(
@@ -470,7 +470,7 @@ private fun SpeedPill(rate: Float, onClick: () -> Unit) {
             // Blue while the video plays at any speed other than normal, so it is never missed.
             val changed = kotlin.math.abs(rate - 1f) >= 0.01f
             Text(
-                "%.1fx".format(rate),
+                formatRate(rate).replace('×', 'x'),
                 fontSize = 13.sp,
                 lineHeight = 16.sp,
                 fontWeight = FontWeight.SemiBold,
