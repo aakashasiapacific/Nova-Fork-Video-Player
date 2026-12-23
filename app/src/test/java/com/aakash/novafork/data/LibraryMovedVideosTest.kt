@@ -208,6 +208,54 @@ class LibraryMovedVideosTest {
         assertEquals(300_000L, fx.videoAt(MEDIA + 1).positionMs)
     }
 
+    /** A card taken out and put back, or Android's media list rebuilt: every video is gone for a while, then has a new id. */
+    @Test
+    fun videosThatComeBackUnderNewIdsKeepTheirHistory() = runTest {
+        val heat = onDevice(1, "Heat (1995).mkv", "Movies", 100L)
+        val ronin = onDevice(2, "Ronin (1998).mkv", "Movies", 200L)
+        scanDevice(heat, ronin)
+        val id = fx.videoAt(MEDIA + 1).id
+        repo.savePlayback(id, 300_000, 6_000_000)
+        val playlist = repo.createPlaylist("Mann")
+        repo.addToPlaylist(playlist, listOf(id))
+
+        scanDevice(ronin)
+        assertFalse(fx.videoAt(MEDIA + 1).present)
+        scanDevice(ronin, onDevice(41, "Heat (1995).mkv", "Movies", 100L))
+
+        val back = fx.videoAt(MEDIA + 41)
+        assertEquals(id, back.id)
+        assertEquals(300_000L, back.positionMs)
+        assertTrue(back.present)
+        assertEquals(listOf(id), repo.playlistVideos(playlist).map { it.video.id })
+        assertEquals(setOf(MEDIA + 2, MEDIA + 41), shownUris())
+    }
+
+    /** In a picked folder and on a share the address holds the name, so a new name is a new address. */
+    @Test
+    fun aRenamedFileInAPickedFolderIsStillItself() = runTest {
+        val source = repo.addFolder(TREE, "Movies")
+        val other = inFolder("Ronin (1998).mkv", 200L).copy(dateModified = 7_000L)
+        fx.folders.serve(TREE, inFolder("movie.mkv", 100L).copy(dateModified = 5_000L), other)
+        repo.scanSource(source)
+        val id = fx.videoAt(inFolder("movie.mkv", 100L).uri).id
+        repo.savePlayback(id, 300_000, 6_000_000)
+
+        val renamed = inFolder("Heat (1995).mkv", 100L)
+        fx.folders.serve(TREE, renamed.copy(dateModified = 5_000L), other)
+        repo.scanSource(source)
+
+        val video = fx.videoAt(renamed.uri)
+        assertEquals(id, video.id)
+        assertEquals("Heat", video.parsedTitle)
+        assertEquals(300_000L, video.positionMs)
+
+        // The same size alone proves nothing.
+        fx.folders.serve(TREE, inFolder("Collateral (2004).mkv", 100L).copy(dateModified = 9_000L), other)
+        repo.scanSource(source)
+        assertNotEquals(id, fx.videoAt(inFolder("Collateral (2004).mkv", 100L).uri).id)
+    }
+
     // Finding 5: saved shows
 
     @Test
@@ -292,10 +340,14 @@ class LibraryMovedVideosTest {
             it.repository.scanSource(it.repository.addFolder(TREE, "Movies"))
             assertEquals(listOf(MEDIA + 1), it.repository.observeVideos().first().map { row -> row.video.uri })
 
+            // Watched on the device's row; the folder's copy takes that over with the list.
+            it.repository.savePlayback(it.videoAt(MEDIA + 1).id, 300_000, 6_000_000)
+
             it.settings.update { settings -> settings.copy(scanDeviceStorage = false) }
             awaitUntil("the folder's copy") {
                 it.repository.observeVideos().first().map { row -> row.video.uri } == listOf(inFolder("Heat (1995).mkv", 100L).uri)
             }
+            assertEquals(300_000L, it.videoAt(inFolder("Heat (1995).mkv", 100L).uri).positionMs)
         } finally {
             live.close()
             it.close()
