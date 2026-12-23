@@ -809,7 +809,7 @@ private fun AlbumPage(album: Album, ctx: PageContext) {
         }
         row(ALBUM_COVER_KEY) {
             // A soft glow of the cover's own colours spreads behind it (owner), as the Home hero's.
-            val glow = rememberCoverTint(album.artUri)
+            val coverTint = rememberCoverTint(album.artUri)
             val grid = LocalPageGrid.current
             val pull = LocalPagePull.current
             var coverLarge by remember { mutableStateOf(false) }
@@ -817,6 +817,7 @@ private fun AlbumPage(album: Album, ctx: PageContext) {
                 Modifier
                     .fillMaxWidth()
                     .drawBehind {
+                        val glow = coverTint.value
                         val center = Offset(size.width / 2f, size.width * 0.4f)
                         val radius = size.width * 0.85f
                         drawCircle(
