@@ -90,6 +90,7 @@ Status words: **Confirmed** means he said it works on his phone. **Fixed (untest
 | 22 Dec | With a network video going on in the small window or the background over mobile data, turning Wi-Fi Only on in Preferences didn't stop it: it used mobile data to its end | The switch was only looked at when a video opened or the network changed; now also when it is turned (`NetworkRecovery`) | Fixed (untested): not confirmed on his phone |
 | 22 Dec | Swiping a large downloaded video away in Preferences could freeze the page while the file was deleted | The file was deleted on the main thread; now off it (`DownloadSettings`). No test: the freeze depends on the phone's storage | Fixed (untested): not confirmed on his phone |
 | 23 Dec | After an album whose files are gone had run out, the next album stopped at its first missing song instead of going on to the good ones | The count of songs that failed in a row (`SilentRuns`, added 22 Dec) went on into the next queue. It starts anew for every queue or song picked by hand (`MusicPlayer`) | Fixed (untested): not confirmed on his phone |
+| 23 Dec | IPTV lists that put a comma right after the length showed the logo and group text as the channel name | Since 22 Dec the name began at the first comma. A comma with more attributes behind it is passed over now (`IptvPlaylist`) | Fixed (untested): not confirmed on his phone |
 
 **Earlier fixes, 16 Oct to 26 Oct** (from the full read):
 

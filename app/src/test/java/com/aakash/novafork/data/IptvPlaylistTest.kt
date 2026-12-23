@@ -40,4 +40,20 @@ class IptvPlaylistTest {
             assertEquals(listOf(link.replace("tv.m3u", "stream/1.ts"), "https://tv.example.com/2"), list.map { it.url })
         }
     }
+
+    /** Some lists put a comma after the length too, with the logo and group behind it. */
+    @Test
+    fun aCommaBeforeTheAttributesIsNotTheName() {
+        val list = IptvPlaylist.parse(
+            """
+            #EXTM3U
+            #EXTINF:-1,tvg-name="X" group-title="News, UK",BBC, One
+            http://tv.example.com/1
+            #EXTINF:-1, tvg-id="2", tvg-logo="http://a/b.png",Two
+            http://tv.example.com/2
+            """.trimIndent(),
+        )
+        assertEquals(listOf("BBC, One", "Two"), list.map { it.name })
+        assertEquals("News, UK", list[0].group)
+    }
 }

@@ -46,12 +46,18 @@ object IptvPlaylist {
         return out
     }
 
-    /** What follows the first comma outside quotes: a name may hold commas, and so may an attribute. */
+    /**
+     * What follows the first comma outside quotes: a name may hold commas, and so may an attribute.
+     * A comma with more attributes behind it comes before the name ("-1,tvg-id="1",One").
+     */
     private fun nameOf(line: String): String {
         var quoted = false
         for ((i, c) in line.withIndex()) {
             if (c == '"') quoted = !quoted
-            if (c == ',' && !quoted) return line.substring(i + 1).trim()
+            if (c != ',' || quoted) continue
+            val rest = line.substring(i + 1).trim()
+            if (ATTRIBUTE.matchesAt(rest, 0) && ',' in rest) continue
+            return rest
         }
         return line.substringAfterLast(',', "").trim()
     }
