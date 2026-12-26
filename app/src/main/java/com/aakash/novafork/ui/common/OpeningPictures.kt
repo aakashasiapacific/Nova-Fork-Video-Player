@@ -3,16 +3,17 @@ package com.aakash.novafork.ui.common
 import android.content.Context
 import android.content.res.Configuration
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.drawable.BitmapDrawable
+import android.os.Build
 import android.util.Log
 import android.util.LruCache
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import coil.ImageLoader
 import coil.annotation.ExperimentalCoilApi
+import coil.memory.MemoryCache
 import coil.request.ImageRequest
-import coil.size.Precision
-import coil.size.Scale
 import com.aakash.novafork.StartTimes
 import com.aakash.novafork.data.HeroStyle
 import com.aakash.novafork.ui.audio.coverColors
@@ -73,36 +74,15 @@ internal object OpeningPictures {
     }
 
     private suspend fun load(context: Context, loader: ImageLoader, hero: HeroUi, style: HeroStyle) = coroutineScope {
+        val screen = context.resources.displayMetrics
         val shown = shown(context, hero, style)
-        if (shown != null && onDisk(loader, shown.picture)) {
-            val known = readLook(context, shown)
-            launch {
-                StartTimes.part("picture") {
-                    val screen = context.resources.displayMetrics
-                    val width = if (shown.wide) max(screen.widthPixels, screen.heightPixels) else min(screen.widthPixels, screen.heightPixels)
-                    loader.execute(
-                        ImageRequest.Builder(context)
-                            .data(shown.picture)
-                            // As large as the hero can ask for: Coil then takes it from memory at any smaller size.
-                            .size(width, if (shown.wide) width * 3 / 4 else width * 5 / 4)
-                            .scale(Scale.FILL)
-                            .precision(Precision.INEXACT)
-                            .build(),
-                    )
-                }
-            }
-            if (!known) {
-                launch { StartTimes.part("tint") { ArtTints.find(context, loader, shown.picture, shown.tallest) } }
-                launch { StartTimes.part("brightness") { topBrightness(context, shown.picture, loader) } }
-            }
+        if (shown != null) {
+            val width = if (shown.wide) max(screen.widthPixels, screen.heightPixels) else min(screen.widthPixels, screen.heightPixels)
+            launch { StartTimes.part("picture") { toMemory(loader, shown.picture, width) } }
+            if (!readLook(context, shown)) launch { StartTimes.part("look") { measure(loader, shown) } }
         }
-        val logo = hero.artwork.logoUrl
-        if (logo != null && onDisk(loader, logo)) {
-            launch {
-                StartTimes.part("logo") {
-                    loader.execute(ImageRequest.Builder(context).data(logo).size(coil.size.Size.ORIGINAL).build())
-                }
-            }
+        hero.artwork.logoUrl?.let { logo ->
+            launch { StartTimes.part("logo") { toMemory(loader, logo, min(screen.widthPixels, screen.heightPixels)) } }
         }
     }
 
@@ -117,18 +97,65 @@ internal object OpeningPictures {
         return Shown(picture, if (upright) UPRIGHT_HERO else 1f, wide)
     }
 
+    /** The file [url] was kept in when it was last shown; null when it has to be downloaded. */
+    @OptIn(ExperimentalCoilApi::class)
+    private fun <T> kept(loader: ImageLoader, url: String, read: (String) -> T?): T? =
+        if (url.startsWith("http")) loader.diskCache?.openSnapshot(url)?.use { read(it.data.toString()) } else null
+
+    /**
+     * Puts [url]'s picture where Coil looks first. Not by asking Coil for it: its requests begin on
+     * the main thread, which is making the screen just then, so the picture would come after it.
+     * [width]: how wide it can be shown.
+     */
+    private fun toMemory(loader: ImageLoader, url: String, width: Int) {
+        val memory = loader.memoryCache ?: return
+        val key = MemoryCache.Key(url)
+        if (memory[key] != null) return
+        val smaller = kept(loader, url) { file ->
+            val hardware = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) decode(file, width, Bitmap.Config.HARDWARE) else null
+            hardware ?: decode(file, width, Bitmap.Config.ARGB_8888)
+        } ?: return
+        memory[key] = MemoryCache.Value(smaller.bitmap, mapOf("coil#is_sampled" to (smaller.by > 1)))
+    }
+
+    /** A decoded picture, [by] times smaller than its file. */
+    private class Smaller(val bitmap: Bitmap, val by: Int)
+
+    /** [file] decoded to at least [width] pixels across, or its own size when that is less. */
+    private fun decode(file: String, width: Int, config: Bitmap.Config): Smaller? {
+        val size = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(file, size)
+        if (size.outWidth <= 0) return null
+        var by = 1
+        while (size.outWidth / (by * 2) >= width) by *= 2
+        val options = BitmapFactory.Options().apply {
+            inSampleSize = by
+            inPreferredConfig = config
+        }
+        return BitmapFactory.decodeFile(file, options)?.let { Smaller(it, by) }
+    }
+
+    /** Works out the colour and the brightness of what Home opens on, unless they are known; false when the picture isn't kept. */
+    private fun measure(loader: ImageLoader, shown: Shown): Boolean {
+        if (ArtTints.of(shown.picture, shown.tallest) != null && knownTopBrightness(shown.picture) != null) return true
+        val small = kept(loader, shown.picture) { decode(it, MEASURED_PX, Bitmap.Config.ARGB_8888)?.bitmap } ?: return false
+        ArtTints.know(shown.picture, shown.tallest, ArtTints.foot(small, shown.tallest))
+        averageLuminance(small, TOP_OF_PICTURE)?.let { knowTopBrightness(shown.picture, it) }
+        return true
+    }
+
     /**
      * Writes down the colour and the brightness of the picture the next start opens on, so that start
-     * only decodes it once, to show it, instead of twice more to measure it.
+     * decodes it once, to show it, and not once more to measure it.
      */
     suspend fun keepLook(context: Context, loader: ImageLoader, hero: HeroUi?, style: HeroStyle) {
         if (hero == null || hero.artwork.frameOnly) return
         try {
             withContext(Dispatchers.IO) {
                 val shown = shown(context, hero, style) ?: return@withContext
-                if (!onDisk(loader, shown.picture)) return@withContext
-                val tint = ArtTints.find(context, loader, shown.picture, shown.tallest) ?: return@withContext
-                val brightness = topBrightness(context, shown.picture, loader) ?: return@withContext
+                if (!measure(loader, shown)) return@withContext
+                val tint = ArtTints.of(shown.picture, shown.tallest) ?: return@withContext
+                val brightness = knownTopBrightness(shown.picture) ?: return@withContext
                 val look = "${shown.picture}\n${shown.tallest}\n${tint.toArgb()}\n$brightness"
                 val file = File(context.filesDir, LOOK_FILE)
                 if (!file.isFile || file.readText() != look) file.writeText(look)
@@ -151,9 +178,8 @@ internal object OpeningPictures {
         return true
     }
 
-    @OptIn(ExperimentalCoilApi::class)
-    private fun onDisk(loader: ImageLoader, url: String): Boolean =
-        url.startsWith("http") && loader.diskCache?.openSnapshot(url)?.use { true } == true
+    /** Wide enough to measure a picture's colours by. */
+    private const val MEASURED_PX = 64
 }
 
 /** An upright hero's height for its width: a square under the status bar. */
@@ -185,8 +211,10 @@ internal object ArtTints {
         } catch (e: Exception) {
             null
         } ?: return null
-        return withContext(Dispatchers.Default) { coverColors(shownPart(bitmap, tallest)).bottom }.also { known.put(key, it) }
+        return withContext(Dispatchers.Default) { foot(bitmap, tallest) }.also { known.put(key, it) }
     }
+
+    fun foot(bitmap: Bitmap, tallest: Float): Color = coverColors(shownPart(bitmap, tallest)).bottom
 
     private fun shownPart(bitmap: Bitmap, tallest: Float): Bitmap {
         val rows = (bitmap.width * tallest).roundToInt().coerceAtLeast(3)

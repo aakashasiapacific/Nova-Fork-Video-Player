@@ -690,7 +690,7 @@ class MainActivity : ComponentActivity() {
         /** How long the launch screen takes to fade into Home. */
         const val SPLASH_FADE_MS = 150L
         const val COLD_START_HOLD_MS = 800L
-        const val PICTURE_HOLD_MS = 120L
+        const val PICTURE_HOLD_MS = 60L
 
         /** The first screen has the phone to itself this long before the scans and other work begin. */
         const val OPENED_AFTER_MS = 600L

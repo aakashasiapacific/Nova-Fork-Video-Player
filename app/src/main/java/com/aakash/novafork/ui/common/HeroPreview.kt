@@ -225,7 +225,9 @@ internal fun rememberTopBrightness(model: String?): Float? {
 
 private val knownBrightness = LruCache<String, Float>(64)
 
-/** Written down by an earlier start (see [OpeningPictures]). */
+internal fun knownTopBrightness(model: String): Float? = knownBrightness.get(model)
+
+/** Written down by an earlier start, or measured before this one is drawn (see [OpeningPictures]). */
 internal fun knowTopBrightness(model: String, brightness: Float) {
     knownBrightness.put(model, brightness)
 }
@@ -245,7 +247,7 @@ internal suspend fun topBrightness(context: Context, model: String, loader: Imag
     } catch (e: Exception) {
         null
     } ?: return null
-    return withContext(Dispatchers.Default) { averageLuminance(bitmap, topFraction = 0.12f) }?.also { knownBrightness.put(model, it) }
+    return withContext(Dispatchers.Default) { averageLuminance(bitmap, TOP_OF_PICTURE) }?.also { knownBrightness.put(model, it) }
 }
 
 /** Mean luminance of the top [topFraction] of [bitmap]. */
@@ -266,3 +268,6 @@ internal fun averageLuminance(bitmap: Bitmap, topFraction: Float): Float? {
 }
 
 private const val BRIGHTNESS_SAMPLE_PX = 64
+
+/** The part of a picture that the clock and the status icons lie on. */
+internal const val TOP_OF_PICTURE = 0.12f

@@ -303,7 +303,7 @@ bodySmall = Footnote 13, labelMedium/labelSmall = Captions 12/11. Nothing heavie
 
 What makes the first frame, in order: `NovaApp` reads the last Home (`HomeSnapshot.peek`) and decodes its
 first picture and logo on background threads (`OpeningPictures`) while the activity is made; `MainActivity`
-holds the splash for them at most 120 ms, so Home appears whole; `AppGraph.onOpened()` then lets the scans,
+holds the splash for them at most 60 ms, so Home appears whole; `AppGraph.onOpened()` then lets the scans,
 the backup check, the widgets and the shortcuts go (`awaitOpened()`, never over 4 s).
 
 `StartTimes` notes the moments of each start; Library Diagnostics lists them. The code that a start needs is
