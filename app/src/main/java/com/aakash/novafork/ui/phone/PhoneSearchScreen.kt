@@ -515,6 +515,8 @@ private fun SearchField(
                     style = MaterialTheme.typography.bodyLarge,
                     color = IosColors.TertiaryLabel,
                     maxLines = 1,
+                    // Clear of the caret, which stood on the first letter.
+                    modifier = Modifier.padding(start = 3.dp),
                 )
             }
             BasicTextField(

@@ -642,7 +642,8 @@ internal fun rememberTitleCollapse(listState: LazyListState, backdropHeight: Dp)
 }
 
 /** iOS's bar material once content runs under it. */
-private val CollapsedBarColor = Color(0xF2121214)
+// Solid like the tab bar: what scrolls under a see-through one shows as ghosts of its words.
+private val CollapsedBarColor = Color(0xFF121214)
 
 /** Shown while details for the current route are loading. */
 @Composable

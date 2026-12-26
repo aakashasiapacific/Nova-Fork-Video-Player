@@ -340,11 +340,19 @@ def speed(seconds):
 
 
 def set_pref(key, value):
-    """A switch in the app's settings, while it is closed."""
-    f = f"/data/data/{PKG}/shared_prefs/{PREFS}.xml"
-    name = PREF_KEYS[key]
-    shell(f"grep -q '\"{name}\"' {f} && sed -i 's/name=\"{name}\" value=\"[a-z]*\"/name=\"{name}\" value=\"{value}\"/' {f} || sed -i 's#</map>#<boolean name=\"{name}\" value=\"{value}\" /></map>#' {f}")
-    log("setting:", shell(f"grep -o 'name=\"{name}\"[^/]*' {f}").strip())
+    """A switch in the app's settings, while it is closed. The file is only there once one was changed."""
+    folder = f"/data/data/{PKG}/shared_prefs"
+    f, name = f"{folder}/{PREFS}.xml", PREF_KEYS[key]
+    kept = shell(f"cat {f} 2>/dev/null") if "yes" in shell(f"[ -f {f} ] && echo yes") else "<map>\n</map>\n"
+    kept = re.sub(rf'\s*<boolean name="{name}"[^>]*/>', "", kept).replace("<map />", "<map>\n</map>")
+    kept = kept.replace("</map>", f'<boolean name="{name}" value="{value}" />\n</map>')
+    if "<?xml" not in kept:
+        kept = "<?xml version='1.0' encoding='utf-8' standalone='yes' ?>\n" + kept
+    with open("/tmp/prefs.xml", "w") as out:
+        out.write(kept)
+    adb("push /tmp/prefs.xml /data/local/tmp/prefs.xml")
+    shell(f"mkdir -p {folder}; cp /data/local/tmp/prefs.xml {f}; U=$(stat -c %u /data/data/{PKG}); chown -R $U:$U {folder}; chmod 771 {folder}; chmod 660 {f}; restorecon -R {folder}")
+    log("setting:", shell(f"grep '{name}' {f}").strip())
 
 
 def save_profile():

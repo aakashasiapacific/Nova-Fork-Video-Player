@@ -577,6 +577,24 @@ class MainViewModel(app: Application, private val savedState: SavedStateHandle) 
     /** The backup file read and checked, waiting for the user's go ([BackupUi.confirm]). Memory only. */
     private var restoreCandidate: NovaBackup? = null
 
+    /** Continue Watching cards whose new-episode dot was seen (their show's page was opened since). */
+    private val seenNewDots: MutableSet<Long> by lazy {
+        prefsOf(SEEN_DOTS_PREFS).getStringSet(SEEN_DOTS_KEY, emptySet()).orEmpty().mapNotNull { it.toLongOrNull() }.toMutableSet()
+    }
+
+    /** Import Watched and Match Files. */
+    private val tools: LibraryTools by lazy {
+        LibraryTools(graph.app.contentResolver, graph.database, graph.library, graph.appScope, { latestIndex }, ::currentIndex, ::tmdbErrorText, { it.toUi() }, { it.toSearchResult() })
+    }
+
+    private val deviceRenames = Channel<DeviceRename>(Channel.BUFFERED)
+
+    /** Device videos to rename, for MainActivity to ask permission for and rename in MediaStore. */
+    val deviceRenameRequests: Flow<DeviceRename> = deviceRenames.receiveAsFlow()
+
+    // The last thing of the class to be set up: the work it starts runs on other threads at once, so
+    // whatever that uses has to be declared above. A field further down is still null for it on a
+    // quick start, and the app closed as it opened (26 Dec: seenNewDots).
     init {
         keepPages()
         viewModelScope.launch(Dispatchers.Default) { buildScreens() }
@@ -858,11 +876,6 @@ class MainViewModel(app: Application, private val savedState: SavedStateHandle) 
     }
 
     // Navigation
-
-    /** Continue Watching cards whose new-episode dot was seen (their show's page was opened since). */
-    private val seenNewDots: MutableSet<Long> by lazy {
-        prefsOf(SEEN_DOTS_PREFS).getStringSet(SEEN_DOTS_KEY, emptySet()).orEmpty().mapNotNull { it.toLongOrNull() }.toMutableSet()
-    }
 
     private fun prefsOf(name: String) = getApplication<Application>().getSharedPreferences(name, android.content.Context.MODE_PRIVATE)
 
@@ -1833,10 +1846,6 @@ class MainViewModel(app: Application, private val savedState: SavedStateHandle) 
 
     // Import Watched and Match Files (see LibraryTools)
 
-    private val tools: LibraryTools by lazy {
-        LibraryTools(graph.app.contentResolver, graph.database, graph.library, graph.appScope, { latestIndex }, ::currentIndex, ::tmdbErrorText, { it.toUi() }, { it.toSearchResult() })
-    }
-
     override fun importWatchedState(): StateFlow<ImportWatchedUi> = tools.imported
     override fun matchFilesState(): StateFlow<MatchFilesUi> = tools.matching
     override fun openMatchFiles() = tools.openMatching()
@@ -1979,11 +1988,6 @@ class MainViewModel(app: Application, private val savedState: SavedStateHandle) 
 
     // Renaming files: a share is renamed here; a device file needs the system's say-so, so
     // MainActivity does it (see deviceRenameRequests, finishDeviceRename).
-
-    private val deviceRenames = Channel<DeviceRename>(Channel.BUFFERED)
-
-    /** Device videos to rename, for MainActivity to ask permission for and rename in MediaStore. */
-    val deviceRenameRequests: Flow<DeviceRename> = deviceRenames.receiveAsFlow()
 
     override fun renameVideoFile(videoId: Long, newBaseName: String) {
         viewModelScope.launch {

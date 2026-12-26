@@ -107,7 +107,7 @@ internal fun sectionSummary(section: SettingsSection, state: SettingsUi): String
             listOfNotNull(language, key).joinToString(" · ")
         }
         SettingsSection.PLAYER ->
-            "Hardware Decoding ${settings.hardwareDecoding.label} · Seek ${settings.seekStepSeconds} s"
+            "Decoding ${settings.hardwareDecoding.label} · Seek ${settings.seekStepSeconds}\u00A0s"
         SettingsSection.APPEARANCE ->
             "Layout ${settings.layoutMode.label} · Haptics ${if (settings.haptics) "on" else "off"}"
         SettingsSection.ABOUT ->
