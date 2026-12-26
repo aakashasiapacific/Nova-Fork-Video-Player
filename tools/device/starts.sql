@@ -1,6 +1,7 @@
 INCLUDE PERFETTO MODULE android.startup.startups;
 WITH s AS (SELECT startup_id, ts, ts_end, dur FROM android_startups WHERE package = 'com.aakash.novafork' ORDER BY ts LIMIT 1),
-p AS (SELECT upid FROM android_startup_processes JOIN s USING (startup_id) LIMIT 1),
+-- Not by android_startup_processes: it is empty for some traces.
+p AS (SELECT t.upid FROM slice sl JOIN thread_track tt ON sl.track_id = tt.id JOIN thread t USING (utid) WHERE sl.name GLOB 'performCreate:com.aakash.novafork*' ORDER BY sl.ts LIMIT 1),
 main AS (SELECT utid FROM thread JOIN p USING (upid) WHERE is_main_thread = 1),
 ms AS (SELECT sl.ts, sl.dur, sl.name, sl.depth FROM slice sl JOIN thread_track tt ON sl.track_id = tt.id JOIN main USING (utid)),
 rt AS (SELECT sl.ts, sl.dur, sl.name FROM slice sl JOIN thread_track tt ON sl.track_id = tt.id JOIN thread t USING (utid) JOIN p USING (upid) WHERE t.name = 'RenderThread'),
@@ -13,7 +14,7 @@ SELECT
   round((SELECT sum(dur) FROM st WHERE state <> 'S') / 1e6) AS busy,
   round((SELECT sum(dur) FROM st WHERE state = 'S') / 1e6) AS waiting,
   round((SELECT sum(dur) FROM st WHERE state = 'Running') / 1e6) AS running,
-  round((SELECT min(ts) + 0 - s.ts FROM ms, s WHERE name = 'bindApplication') / 1e6) AS bind_from,
+  round((SELECT min(ms.ts) - s.ts FROM ms, s WHERE name = 'bindApplication') / 1e6) AS bind_from,
   round((SELECT max(ms.ts + ms.dur) - s.ts FROM ms, s WHERE name = 'bindApplication') / 1e6) AS bind_to,
   round((SELECT min(ms.ts + ms.dur) - s.ts FROM ms, s WHERE name = 'activityResume') / 1e6) AS resumed,
   round((SELECT min(ms.ts) - s.ts FROM ms, s, d WHERE name GLOB 'Choreographer#doFrame*' AND ms.ts < d.ts) / 1e6) AS first_layout,

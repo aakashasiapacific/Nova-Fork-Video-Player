@@ -75,6 +75,7 @@ jobs:
   tests:
     if: ${{ !contains(github.event.head_commit.message, '[no build]') && !contains(github.event.head_commit.message, '[no tests]') }}
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -86,7 +87,9 @@ jobs:
       - name: Tests and screens
         run: |
           set -o pipefail
-          gradle :app:testDebugUnitTest --continue --no-daemon --stacktrace 2>&1 | tee test.log
+          run() { gradle :app:testDebugUnitTest --continue --no-daemon --stacktrace 2>&1 | tee test.log; }
+          # Once more only when the machine couldn't download what the tests run on.
+          run || { grep -q "Failed to fetch maven artifact" test.log && run; }
       - name: Publish
         if: always()
         run: |
@@ -147,7 +150,7 @@ jobs:
       - name: Read the traces
         if: always()
         run: |
-          curl -fsSL https://get.perfetto.dev/trace_processor -o /tmp/trace_processor && chmod +x /tmp/trace_processor
+          curl -fsSL https://get.perfetto.dev/trace_processor -o /tmp/trace_processor && chmod +x /tmp/trace_processor && /tmp/trace_processor --version
           ls /tmp/st_*.pftrace >/dev/null 2>&1 && python3 tools/device/starts.py /tmp/trace_processor /tmp/st_*.pftrace > /tmp/out/starts.txt 2>&1 || true
           cp /tmp/st_306_installed-kept_00.pftrace /tmp/trace_306.pftrace 2>/dev/null || true
           cp /tmp/st_new_installed-kept_00.pftrace /tmp/trace_new.pftrace 2>/dev/null || true
