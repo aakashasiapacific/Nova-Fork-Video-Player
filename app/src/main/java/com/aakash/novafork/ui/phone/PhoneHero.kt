@@ -63,13 +63,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -457,8 +457,13 @@ private fun heroMeta(hero: HeroUi): String? {
     return metaLine(rating, hero.metaLine).ifEmpty { null }
 }
 
-/** Fades the picture drawn in this layer out towards its foot (a mask), so it melts into the tint below. */
+/**
+ * Fades the picture drawn in this layer out towards its foot (a mask), so it melts into the tint
+ * below. The last row is left out: nothing of the picture is left to see in it, and on one screen
+ * size (seen at 720 x 1560) it came out unmasked, as a thin bright line under the hero.
+ */
 private fun Modifier.fadeOutFoot(from: Float): Modifier = this
+    .drawWithContent { clipRect(bottom = size.height - 1f) { this@drawWithContent.drawContent() } }
     .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
     .drawWithContent {
         drawContent()
@@ -471,7 +476,7 @@ private fun BackdropHeroHeader(hero: HeroUi) {
     val dims = LocalNovaDimens.current
     val statusBar = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        Box(Modifier.fillMaxWidth().height(backdropHeaderHeight(statusBar, maxWidth)).clipToBounds()) {
+        Box(Modifier.fillMaxWidth().height(backdropHeaderHeight(statusBar, maxWidth))) {
             Box(Modifier.fillMaxSize().fadeOutFoot(from = 0.7f)) {
                 PortraitHeroArt(artwork = hero.artwork, modifier = Modifier.fillMaxSize().slowZoom())
                 // Under the text: darker towards the foot.

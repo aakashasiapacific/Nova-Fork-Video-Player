@@ -135,6 +135,22 @@ def pictures():
     n.log("pictures whole:", whole, "not whole:", broken)
 
 
+def over_306():
+    """The new build put over 306 the way a phone does it (no downgrade allowed): the library and the places stay."""
+    ask = ("select (select count(*) from videos), (select count(*) from videos where positionMs > 0), "
+           "(select count(*) from metadata)")
+    n.install(REAL)
+    n.launch(6)
+    n.shot("home_306")
+    n.shell(f"am force-stop {n.PKG}")
+    before = n.db(ask).strip()
+    n.log("over 306:", n.adb(f"install -r {NEW}", timeout=600).strip()[-60:].replace("\n", " "))
+    n.launch(8)
+    n.shot("home_over_306")
+    n.shell(f"am force-stop {n.PKG}")
+    n.log("videos, started, details:", before, "->", n.db(ask).strip())
+
+
 def held_speed(label, apk):
     """2x under a finger, and Pop-Up Play entered with the finger still down: how fast does the video run in there?"""
     n.install(apk)
@@ -228,7 +244,7 @@ def main():
         step(profile)
     else:
         n.smaller_screen()
-        n.install(NEW)
+        step(over_306)
         step(held_speed, "new", NEW)
         step(held_speed, "306", REAL)
         n.install(NEW)

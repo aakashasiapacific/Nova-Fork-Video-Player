@@ -20,8 +20,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -312,18 +310,9 @@ fun easedVerticalFade(
     return Brush.verticalGradient(*stops.toTypedArray())
 }
 
-/**
- * Fades what this layer has drawn so far out towards its foot (a mask; the layer has to be an
- * offscreen one). A pixel larger all round: at some screen scales the picture reaches one row past
- * the layer's size, and that row stayed as a thin bright line under the hero.
- */
+/** Fades what this layer has drawn so far out towards its foot (a mask; the layer has to be an offscreen one). */
 internal fun DrawScope.maskFoot(from: Float) {
-    drawRect(
-        easedVerticalFade(Color.Black, start = from, fromAlpha = 1f, toAlpha = 0f),
-        topLeft = Offset(-1f, -1f),
-        size = Size(size.width + 2f, size.height + 2f),
-        blendMode = BlendMode.DstIn,
-    )
+    drawRect(easedVerticalFade(Color.Black, start = from, fromAlpha = 1f, toAlpha = 0f), blendMode = BlendMode.DstIn)
 }
 
 /** Darkens the start edge (tablet heroes keep text on the left over the backdrop). */
