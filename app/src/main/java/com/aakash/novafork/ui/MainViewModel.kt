@@ -1261,7 +1261,7 @@ class MainViewModel(app: Application, private val savedState: SavedStateHandle) 
     fun addFolder(treeUri: String, displayName: String) {
         launchSafely("Couldn't add the folder") {
             library.addFolder(treeUri, displayName)
-            showMessage("Added $displayName — scanning")
+            showMessage("Added $displayName, scanning it now")
         }
     }
 
@@ -1356,7 +1356,7 @@ class MainViewModel(app: Application, private val savedState: SavedStateHandle) 
                 local.update { state ->
                     state.copy(
                         dialog = state.dialog.takeUnless { it is DialogUi.SmbServer },
-                        message = if (clean.id == null) "Added $name — scanning" else "Saved $name — scanning",
+                        message = if (clean.id == null) "Added $name, scanning it now" else "Saved $name, scanning it now",
                     )
                 }
             } catch (e: CancellationException) {
@@ -1608,7 +1608,7 @@ class MainViewModel(app: Application, private val savedState: SavedStateHandle) 
                 local.update { state ->
                     state.copy(
                         dialog = state.dialog.takeUnless { it is DialogUi.NetworkServer || it is DialogUi.UpnpServers },
-                        message = if (id == null) "Added $name — scanning" else "Saved $name — scanning",
+                        message = if (id == null) "Added $name, scanning it now" else "Saved $name, scanning it now",
                     )
                 }
             } catch (e: CancellationException) {
@@ -1913,7 +1913,7 @@ class MainViewModel(app: Application, private val savedState: SavedStateHandle) 
     override fun clearMetadata() {
         launchSafely("Couldn't clear metadata") {
             library.clearMetadata()
-            showMessage("Metadata cleared — fetching it again")
+            showMessage("Metadata cleared, fetching it again")
         }
     }
 

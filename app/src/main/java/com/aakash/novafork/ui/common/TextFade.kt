@@ -1,5 +1,6 @@
 package com.aakash.novafork.ui.common
 
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -16,8 +17,13 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.TextUnit
 
 /**
  * Cut-off text fades away at the end of its last line instead of ending in "…" (iOS 27). Pair
@@ -59,5 +65,57 @@ fun FadingText(text: String, style: TextStyle, color: Color, lines: Int, modifie
         overflow = TextOverflow.Clip,
         onTextLayout = { cut = it.hasVisualOverflow },
         modifier = modifier.fadeLastLine(lines) { cut },
+    )
+}
+
+/**
+ * The app's Text for anything that may be longer than its place (a title, a file or folder name):
+ * what doesn't fit fades out at the end of the last line instead of ending in "…" (owner).
+ */
+@Composable
+fun FadeText(
+    text: String,
+    modifier: Modifier = Modifier,
+    color: Color = Color.Unspecified,
+    fontSize: TextUnit = TextUnit.Unspecified,
+    fontWeight: FontWeight? = null,
+    textAlign: TextAlign? = null,
+    lineHeight: TextUnit = TextUnit.Unspecified,
+    maxLines: Int = 1,
+    onTextLayout: (TextLayoutResult) -> Unit = {},
+    style: TextStyle = LocalTextStyle.current,
+) = FadeText(AnnotatedString(text), modifier, color, fontSize, fontWeight, textAlign, lineHeight, maxLines, onTextLayout, style)
+
+@Composable
+fun FadeText(
+    text: AnnotatedString,
+    modifier: Modifier = Modifier,
+    color: Color = Color.Unspecified,
+    fontSize: TextUnit = TextUnit.Unspecified,
+    fontWeight: FontWeight? = null,
+    textAlign: TextAlign? = null,
+    lineHeight: TextUnit = TextUnit.Unspecified,
+    maxLines: Int = 1,
+    onTextLayout: (TextLayoutResult) -> Unit = {},
+    style: TextStyle = LocalTextStyle.current,
+) {
+    var cut by remember(text) { mutableStateOf(false) }
+    Text(
+        text = text,
+        modifier = modifier.fadeLastLine(maxLines) { cut },
+        color = color,
+        fontSize = fontSize,
+        fontWeight = fontWeight,
+        textAlign = textAlign,
+        lineHeight = lineHeight,
+        maxLines = maxLines,
+        // One line runs on under the fade; wrapped, it would drop its last word unseen.
+        softWrap = maxLines > 1,
+        overflow = TextOverflow.Clip,
+        onTextLayout = {
+            cut = it.hasVisualOverflow
+            onTextLayout(it)
+        },
+        style = style,
     )
 }

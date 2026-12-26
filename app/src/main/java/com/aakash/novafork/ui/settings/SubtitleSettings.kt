@@ -72,7 +72,7 @@ internal fun subtitleDownloadGroups(settings: Settings, actions: AppActions): Li
             switchRow(
                 "auto-download-subtitles",
                 R.drawable.ic_cloud,
-                "Download automatically",
+                "Download Automatically",
                 settings.autoDownloadSubtitles,
                 tile = IosPalette.Blue,
             ) { on -> actions.updateSettings { it.copy(autoDownloadSubtitles = on) } },

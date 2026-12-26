@@ -89,6 +89,7 @@ import com.aakash.novafork.StartTimes
 import com.aakash.novafork.data.HeroStyle
 import com.aakash.novafork.ui.adaptive.LocalDeviceLayout
 import com.aakash.novafork.ui.adaptive.LocalNovaDimens
+import com.aakash.novafork.ui.common.FadeText
 import com.aakash.novafork.ui.common.fadeLastLine
 import com.aakash.novafork.ui.common.ArtImage
 import com.aakash.novafork.ui.common.ArtPlaceholder
@@ -357,12 +358,11 @@ private fun WideHeroText(hero: HeroUi, modifier: Modifier = Modifier) {
             logoHeight = 110.dp,
         )
         heroMeta(hero)?.let { meta ->
-            Text(
+            FadeText(
                 text = meta,
                 style = MaterialTheme.typography.bodyMedium,
                 color = Color.White.copy(alpha = 0.72f),
                 maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(top = 10.dp),
             )
         }
@@ -504,13 +504,12 @@ private fun BackdropHeroHeader(hero: HeroUi) {
                     logoHeight = 84.dp,
                 )
                 heroMeta(hero)?.let { meta ->
-                    Text(
+                    FadeText(
                         text = meta,
                         style = MaterialTheme.typography.bodyMedium,
                         color = Color.White.copy(alpha = 0.78f),
                         // Two only with large text, where one would lose the genres.
                         maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
                         textAlign = TextAlign.Center,
                         modifier = Modifier.padding(top = 6.dp),
                     )
@@ -564,13 +563,12 @@ private fun PosterHeroHeader(hero: HeroUi) {
                         logoHeight = 52.dp,
                     )
                     heroMeta(hero)?.let { meta ->
-                        Text(
+                        FadeText(
                             text = meta,
                             style = MaterialTheme.typography.bodyMedium,
                             color = Color.White.copy(alpha = 0.72f),
                             // Two only with large text, where one would lose the genres.
                         maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
                             textAlign = TextAlign.Center,
                             modifier = Modifier.padding(top = 4.dp),
                         )
@@ -600,12 +598,11 @@ private fun BothHeroHeader(hero: HeroUi) {
             logoHeight = 48.dp,
         )
         heroMeta(hero)?.let { meta ->
-            Text(
+            FadeText(
                 text = meta,
                 style = MaterialTheme.typography.bodyMedium,
                 color = Color.White.copy(alpha = 0.72f),
                 maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(top = 4.dp),
             )
         }
@@ -642,23 +639,21 @@ private fun FrameHeroPage(hero: HeroUi, openTarget: () -> Unit, play: () -> Unit
             .clickable(onClickLabel = "Details", onClick = openTarget),
     ) {
         FramePicture(artwork = hero.artwork, modifier = Modifier.weight(1f))
-        Text(
+        FadeText(
             text = hero.title,
             style = MaterialTheme.typography.headlineSmall,
             fontWeight = FontWeight.Bold,
             color = Color.White,
             maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(start = dims.gutter, end = dims.gutter, top = 4.dp),
         )
         val meta = hero.metaLine
         if (!meta.isNullOrBlank()) {
-            Text(
+            FadeText(
                 text = meta,
                 style = MaterialTheme.typography.bodyMedium,
                 color = Color.White.copy(alpha = 0.72f),
                 maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(start = dims.gutter, end = dims.gutter, top = 2.dp),
             )
         }
@@ -747,12 +742,11 @@ private fun HeroActions(
             contentPadding = PaddingValues(horizontal = 16.dp),
         ) {
             NovaIcon(R.drawable.ic_play_arrow, contentDescription = null, modifier = Modifier.size(24.dp))
-            Text(
+            FadeText(
                 text = hero.playLabel,
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(start = 6.dp),
             )
         }

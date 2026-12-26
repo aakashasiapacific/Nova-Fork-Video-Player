@@ -34,7 +34,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.aakash.novafork.R
 import com.aakash.novafork.ui.common.IosColors
-import com.aakash.novafork.ui.common.IosIconButton
 import com.aakash.novafork.ui.common.NovaDropdownMenu
 import com.aakash.novafork.ui.common.NovaIcon
 import com.aakash.novafork.ui.common.NovaMenuDivider
@@ -86,9 +85,7 @@ fun PhoneLibraryScreen(
                         Text("Done", fontWeight = FontWeight.SemiBold)
                     }
                 } else {
-                    IosIconButton(onClick = { actions.navigate(Route.Search) }) {
-                        NovaIcon(R.drawable.ic_search, contentDescription = "Search")
-                    }
+                    ScrimIconButton(R.drawable.ic_search, contentDescription = "Search", onClick = { actions.navigate(Route.Search) })
                     // What to show and Select sit in this menu with the order (owner: not on the page
                     // itself). The Watchlist and Favorites pages are lists of their own, without it.
                     if (library.filter.isChip) {
@@ -154,9 +151,7 @@ private fun SortMenu(
 ) {
     var expanded by remember { mutableStateOf(false) }
     Box {
-        IosIconButton(onClick = { expanded = true }) {
-            NovaIcon(R.drawable.ic_sort, contentDescription = "Sort")
-        }
+        ScrimIconButton(R.drawable.ic_sort, contentDescription = "Sort", onClick = { expanded = true })
         NovaDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             if (onSelect != null) {
                 NovaMenuItem(

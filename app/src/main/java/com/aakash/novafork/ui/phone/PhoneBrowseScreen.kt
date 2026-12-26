@@ -33,7 +33,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.aakash.novafork.R
 import com.aakash.novafork.data.db.SourceType
@@ -41,6 +40,7 @@ import com.aakash.novafork.ui.adaptive.LocalNovaDimens
 import com.aakash.novafork.ui.common.DeviceAccessCard
 import com.aakash.novafork.ui.common.DeviceAccessNotice
 import com.aakash.novafork.ui.common.EndOfListGap
+import com.aakash.novafork.ui.common.FadeText
 import com.aakash.novafork.ui.common.Hairline
 import com.aakash.novafork.ui.common.IosColors
 import com.aakash.novafork.ui.common.IosIconButton
@@ -89,9 +89,7 @@ fun PhoneBrowseScreen(
             title = "Sources",
             onBack = actions::back,
             actions = {
-                IosIconButton(onClick = actions::refresh, enabled = !scan.running) {
-                    NovaIcon(R.drawable.ic_refresh, contentDescription = "Rescan all")
-                }
+                ScrimIconButton(R.drawable.ic_refresh, contentDescription = "Rescan all", onClick = actions::refresh, enabled = !scan.running)
             },
         )
         Box(
@@ -284,11 +282,11 @@ private fun SourceRow(source: SourceUi, actions: AppActions) {
     CardRow(
         modifier = Modifier.clickable { actions.openSource(source.id) },
         leadingContent = { RowIcon(source.type.iconRes()) },
-        headlineContent = { Text(source.name, maxLines = 2, overflow = TextOverflow.Ellipsis) },
+        headlineContent = { FadeText(source.name, maxLines = 2) },
         supportingContent = {
             Column {
                 if (source.detail.isNotBlank()) {
-                    Text(source.detail, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    FadeText(source.detail, maxLines = 2)
                 }
                 Text(countLabel(source.videoCount, "video"), maxLines = 2)
                 val error = source.error
@@ -350,9 +348,9 @@ private fun StreamRow(stream: VideoCardUi, onClick: () -> Unit, onLongClick: () 
     CardRow(
         modifier = Modifier.rightClick(onLongClick).combinedClickable(onClick = onClick, onLongClick = onLongClick),
         leadingContent = { RowIcon(R.drawable.ic_live_tv) },
-        headlineContent = { Text(stream.title, maxLines = 2, overflow = TextOverflow.Ellipsis) },
+        headlineContent = { FadeText(stream.title, maxLines = 2) },
         supportingContent = if (!subtitle.isNullOrBlank()) {
-            { Text(subtitle, maxLines = 2, overflow = TextOverflow.Ellipsis) }
+            { FadeText(subtitle, maxLines = 2) }
         } else {
             null
         },
@@ -367,7 +365,7 @@ private fun PlaylistRow(playlist: PlaylistUi, onClick: () -> Unit) {
     CardRow(
         modifier = Modifier.clickable(onClick = onClick),
         leadingContent = { RowIcon(R.drawable.ic_playlist_play) },
-        headlineContent = { Text(playlist.name, maxLines = 2, overflow = TextOverflow.Ellipsis) },
+        headlineContent = { FadeText(playlist.name, maxLines = 2) },
         supportingContent = { Text(playlistCountLabel(playlist.itemCount), maxLines = 2) },
         trailingContent = {
             RowChevron()

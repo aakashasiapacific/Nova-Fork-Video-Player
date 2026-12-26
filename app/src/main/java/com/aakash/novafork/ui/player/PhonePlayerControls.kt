@@ -36,12 +36,12 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.coerceAtMost
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aakash.novafork.R
+import com.aakash.novafork.ui.common.FadeText
 import com.aakash.novafork.ui.common.playerGlass
 import com.aakash.novafork.ui.common.RollingText
 import com.aakash.novafork.ui.common.rememberEndsAt
@@ -148,22 +148,20 @@ private fun PhoneTopBar(state: PlayerUiState, modifier: Modifier = Modifier, com
             .fillMaxWidth()
             .padding(start = if (compact) 16.dp else 20.dp, end = if (compact) 16.dp else 20.dp, top = if (compact) 6.dp else 12.dp),
     ) {
-        Text(
+        FadeText(
             text = state.title,
             style = if (compact) MaterialTheme.typography.titleMedium else MaterialTheme.typography.headlineSmall,
             fontWeight = FontWeight.Bold,
             color = Color.White,
             maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
         )
         // An episode says which one, in grey under the show's name ("S2 · E3 · Who Is Alive?").
         state.subtitle?.takeIf { !compact && EpisodeLine.containsMatchIn(it) }?.let { episode ->
-            Text(
+            FadeText(
                 text = episode,
                 style = MaterialTheme.typography.bodyMedium,
                 color = Color.White.copy(alpha = 0.78f),
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
             )
         }
         EndsAt(state)

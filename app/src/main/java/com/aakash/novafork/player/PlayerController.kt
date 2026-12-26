@@ -1895,7 +1895,7 @@ class PlayerController(
         PlayerDiagnostics.record(if (on) "user: shuffle on" else "user: shuffle off")
         publishQueue()
         updateNavigation()
-        showLabel(if (on) "Shuffle on" else "Shuffle off")
+        showLabel(if (on) "Shuffle On" else "Shuffle Off")
         reofferAfterEnd()
     }
 
@@ -3545,11 +3545,11 @@ class PlayerController(
         fun seekStepMs(settings: Settings): Long = settings.seekStepSeconds.coerceAtLeast(1) * 1_000L
 
         fun castErrorMessage(deviceName: String): String =
-            "Can't play this on $deviceName — check that it is on and on the same network"
+            "Can't play this on $deviceName. Check that it is on and on the same network"
 
         fun errorMessage(kind: UriKind?): String = when (kind) {
-            UriKind.SMB -> "Can't play this file — check the share and login"
-            UriKind.NETWORK -> "Can't play this file — check the URL and your connection"
+            UriKind.SMB -> "Can't play this file. Check the share and login"
+            UriKind.NETWORK -> "Can't play this file. Check the URL and your connection"
             UriKind.CONTENT, UriKind.FILE, null -> "Can't play this file"
         }
 

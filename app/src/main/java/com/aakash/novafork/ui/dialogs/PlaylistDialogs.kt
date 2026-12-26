@@ -35,10 +35,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import com.aakash.novafork.R
+import com.aakash.novafork.ui.common.FadeText
 import com.aakash.novafork.ui.common.IosSheet
 import com.aakash.novafork.ui.common.IosSpinner
 import com.aakash.novafork.ui.common.IosTextButton
@@ -75,7 +75,7 @@ internal fun AddToPlaylistSheet(dialog: DialogUi.AddToPlaylist, playlists: List<
                 ListItem(
                     modifier = Modifier.clickable { actions.addVideosToPlaylist(playlist.id, dialog.videoIds) },
                     leadingContent = { PlaylistThumb(artwork = playlist.artwork) },
-                    headlineContent = { Text(playlist.name, maxLines = 2, overflow = TextOverflow.Ellipsis) },
+                    headlineContent = { FadeText(playlist.name, maxLines = 2) },
                     supportingContent = { Text(playlistCountLabel(playlist.itemCount)) },
                     colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                 )

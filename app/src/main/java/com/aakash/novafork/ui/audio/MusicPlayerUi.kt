@@ -109,7 +109,6 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -130,6 +129,7 @@ import com.aakash.novafork.data.music.MusicLibrary
 import com.aakash.novafork.music.MusicPlayerState
 import com.aakash.novafork.music.SleepTimer
 import com.aakash.novafork.ui.common.EqualizerSheet
+import com.aakash.novafork.ui.common.FadeText
 import com.aakash.novafork.ui.common.IosColors
 import com.aakash.novafork.ui.common.IosIconButton
 import com.aakash.novafork.ui.common.Motion
@@ -721,23 +721,21 @@ fun MiniPlayerBar(
                 .padding(horizontal = 12.dp),
         ) {
             Crossfade(targetState = now?.title ?: "Loading…", animationSpec = tween(MINI_FADE_MS), label = "miniTitle") { title ->
-                Text(
+                FadeText(
                     title,
                     style = androidx.compose.material3.MaterialTheme.typography.bodyLarge,
                     fontWeight = if (docked) FontWeight.Normal else FontWeight.SemiBold,
                     color = Color.White,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
                 )
             }
             // The old docked one names only the song, unless something went wrong.
             if (!docked || player.error != null) {
-                Text(
+                FadeText(
                     player.error ?: now?.artist.orEmpty(),
                     style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
                     color = if (player.error != null) IosColors.Red else Color.White.copy(alpha = 0.6f),
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }
@@ -1010,13 +1008,12 @@ private fun NowPlayingButtons(
     }
     // Apple Music names where the sound goes: "AirPods Pro", "Car Audio", "Headphones".
     rememberAudioOutputName()?.let { name ->
-        Text(
+        FadeText(
             name,
             fontSize = 13.sp,
             fontWeight = FontWeight.Medium,
             color = NovaColors.AppleMusicRed.copy(alpha = 0.9f),
             maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(top = 6.dp, start = 32.dp, end = 32.dp),
         )
     }
@@ -1079,8 +1076,8 @@ private fun SongTitles(player: MusicPlayerState, modifier: Modifier = Modifier, 
             error ?: listOfNotNull(now?.artist, now?.album.takeUnless { small }).joinToString(" — "),
             fontSize = if (small) 15.sp else 18.sp,
             color = if (error != null) IosColors.Red else Color.White.copy(alpha = 0.6f),
-            maxLines = 1,
-            overflow = if (error != null) TextOverflow.Ellipsis else TextOverflow.Clip,
+            // What went wrong is read whole, on a second line when it needs one.
+            maxLines = if (error != null) 3 else 1,
             modifier = if (error != null) Modifier else Modifier.basicMarquee(initialDelayMillis = 2_000),
         )
         if (quality != null && error == null) LosslessBadge(quality, Modifier.padding(top = 4.dp), onDark = true)
@@ -1531,13 +1528,12 @@ private fun QueuePane(player: MusicPlayerState, actions: AudioActions, upNext: L
                 ) {
                     Cover(MusicLibrary.artUri(song), size = 44, corner = 6)
                     Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                        Text(song.title, fontSize = 16.sp, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(
+                        FadeText(song.title, fontSize = 16.sp, color = Color.White, maxLines = 1)
+                        FadeText(
                             song.artist ?: song.albumArtist ?: "Unknown artist",
                             fontSize = 13.sp,
                             color = Color.White.copy(alpha = 0.6f),
                             maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
                         )
                     }
                     // Apple Music's handle: dragging it moves the song straight away.
@@ -1828,8 +1824,8 @@ private fun SleepButton(sleep: SleepTimer?, actions: AudioActions) {
                 RollingText(
                     when (sleep) {
                         is SleepTimer.At -> "${((sleep.endsAt - now).coerceAtLeast(0L) + 59_999L) / 60_000L} min"
-                        SleepTimer.EndOfSong -> "End of song"
-                        SleepTimer.EndOfAlbum -> "End of album"
+                        SleepTimer.EndOfSong -> "End of Song"
+                        SleepTimer.EndOfAlbum -> "End of Album"
                     },
                     style = LocalTextStyle.current.copy(fontSize = 11.sp),
                     color = Color.White.copy(alpha = 0.7f),

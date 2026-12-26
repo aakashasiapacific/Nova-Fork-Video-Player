@@ -417,7 +417,7 @@ class PlayerActivity : ComponentActivity(), PlayerController.Host {
     }
 
     private val shortcutsHelp by lazy {
-        com.aakash.novafork.ui.common.ShortcutsOverlay(this, "Keyboard shortcuts", com.aakash.novafork.ui.common.ShortcutsOverlay.Player)
+        com.aakash.novafork.ui.common.ShortcutsOverlay(this, "Keyboard Shortcuts", com.aakash.novafork.ui.common.ShortcutsOverlay.Player)
     }
 
     /**

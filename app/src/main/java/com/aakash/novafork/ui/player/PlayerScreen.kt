@@ -49,11 +49,11 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.aakash.novafork.data.Settings
 import com.aakash.novafork.ui.adaptive.DeviceLayout
 import com.aakash.novafork.ui.common.EqualizerSheet
+import com.aakash.novafork.ui.common.FadeText
 import com.aakash.novafork.ui.common.Motion
 import com.aakash.novafork.ui.model.PlayerActions
 import com.aakash.novafork.ui.model.PlayerUiState
@@ -585,25 +585,23 @@ private fun PausedInfo(state: PlayerUiState, frame: ImageBitmap?) {
                 },
         ) {
             Text("You're watching", style = MaterialTheme.typography.labelLarge, color = Color.White.copy(alpha = 0.65f))
-            Text(
+            FadeText(
                 state.title,
                 style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.Bold,
                 color = Color.White,
                 maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(top = 4.dp),
             )
             state.subtitle?.let {
                 Text(it, style = MaterialTheme.typography.titleSmall, color = Color.White.copy(alpha = 0.75f), maxLines = 1, modifier = Modifier.padding(top = 4.dp))
             }
             state.overview?.let {
-                Text(
+                FadeText(
                     it,
                     style = MaterialTheme.typography.bodyMedium,
                     color = Color.White.copy(alpha = 0.85f),
                     maxLines = 4,
-                    overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(top = 12.dp),
                 )
             }

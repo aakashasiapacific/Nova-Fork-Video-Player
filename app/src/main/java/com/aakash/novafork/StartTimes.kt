@@ -44,7 +44,7 @@ object StartTimes {
     /** A process older than this when the screen comes was started for something else (a widget, a scan). */
     private const val COLD_WITHIN_MS = 4_000L
 
-    private val processAt = Process.getStartElapsedRealtime()
+    private val processAt by lazy { Process.getStartElapsedRealtime() }
     private var appAt = 0L
     private var screenAt = 0L
     private var drawnAt = 0L

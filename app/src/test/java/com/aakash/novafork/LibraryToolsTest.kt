@@ -272,7 +272,7 @@ class LibraryToolsTest {
 
     private companion object {
         const val MINUTE = 60_000L
-        val SOURCES = listOf(SourceEntity(id = 1, type = SourceType.DEVICE, name = "Device storage", location = "device"))
+        val SOURCES = listOf(SourceEntity(id = 1, type = SourceType.DEVICE, name = "Device Storage", location = "device"))
         val HEAT = movie("Heat.1995.mkv")
         val ALIEN = movie("Alien (1979).mkv")
         val DUNE = movie("Dune.2021.mkv")

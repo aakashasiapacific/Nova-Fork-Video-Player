@@ -1,5 +1,6 @@
 package com.aakash.novafork.ui.phone
 
+import com.aakash.novafork.ui.common.FadeText
 import com.aakash.novafork.ui.common.TitlePersonalMenuItems
 import com.aakash.novafork.ui.common.TitlePersonalRow
 import com.aakash.novafork.ui.common.breakableName
@@ -43,7 +44,6 @@ import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.aakash.novafork.R
 import com.aakash.novafork.core.format.Formats
@@ -307,11 +307,10 @@ private fun PlaySection(details: VideoDetailsUi, actions: AppActions, modifier: 
             ) {
                 NovaIcon(R.drawable.ic_play_arrow, contentDescription = null, modifier = Modifier.size(24.dp))
                 Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-                Text(
+                FadeText(
                     details.playLabel,
                     style = MaterialTheme.typography.titleSmall,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }
@@ -362,7 +361,7 @@ private fun FromShowCard(showTitle: String, onClick: () -> Unit, modifier: Modif
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text("From", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(showTitle, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                FadeText(showTitle, style = MaterialTheme.typography.titleSmall, maxLines = 2)
             }
             RowChevron()
         }

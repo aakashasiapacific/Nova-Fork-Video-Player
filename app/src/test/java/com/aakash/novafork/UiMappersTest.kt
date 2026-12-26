@@ -582,7 +582,7 @@ class UiMappersTest {
         assertEquals("Goa trip - Palolem sunset", clip.title)
         assertFalse(clip.isMatched)
         assertNull(clip.overview)
-        assertEquals("Device storage › DCIM/Trips", clip.location)
+        assertEquals("Device Storage › DCIM/Trips", clip.location)
         assertEquals("Play", clip.playLabel)
 
         val stream = requireNotNull(UiMappers.videoDetails(index, BUNNY))
@@ -817,9 +817,9 @@ class UiMappersTest {
         assertFalse(enriching.running)
         assertTrue(enriching.fetchingArtwork)
         // A file scan during a poster fetch is what the buttons wait for.
-        val both = UiMappers.scan(ScanState(running = true, sourceName = "Device storage", enriching = true))
+        val both = UiMappers.scan(ScanState(running = true, sourceName = "Device Storage", enriching = true))
         assertTrue(both.running)
-        assertEquals("Scanning Device storage", both.label)
+        assertEquals("Scanning Device Storage", both.label)
     }
 
     @Test
@@ -845,7 +845,7 @@ class UiMappersTest {
 
     // Fixtures
 
-    private val device = SourceEntity(id = DEVICE, type = SourceType.DEVICE, name = "Device storage", location = "device")
+    private val device = SourceEntity(id = DEVICE, type = SourceType.DEVICE, name = "Device Storage", location = "device")
     private val nas = SourceEntity(id = NAS, type = SourceType.SMB, name = "NAS", location = "smb://nas.local/Media")
 
     private fun row(video: VideoEntity) = VideoWithMeta(video, null)

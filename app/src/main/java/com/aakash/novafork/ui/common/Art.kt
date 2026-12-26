@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -28,7 +27,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
@@ -262,14 +260,13 @@ fun ArtPlaceholder(seed: String, title: String?, modifier: Modifier = Modifier) 
         contentAlignment = Alignment.Center,
     ) {
         if (!title.isNullOrBlank()) {
-            Text(
+            FadeText(
                 text = title,
                 modifier = Modifier.padding(10.dp),
                 color = Color.White.copy(alpha = 0.92f),
                 style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold, lineHeight = 18.sp),
                 textAlign = TextAlign.Center,
                 maxLines = 4,
-                overflow = TextOverflow.Ellipsis,
             )
         }
     }

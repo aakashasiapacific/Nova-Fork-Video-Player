@@ -33,11 +33,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.dp
 import com.aakash.novafork.R
 import com.aakash.novafork.ui.common.BackdropArt
+import com.aakash.novafork.ui.common.FadeText
 import com.aakash.novafork.ui.common.IosTextButton
 import com.aakash.novafork.ui.common.LandscapeArt
 import com.aakash.novafork.ui.common.Motion
@@ -212,11 +212,10 @@ private fun PreviewLayout(
                         .weight(1f)
                         .padding(bottom = 4.dp),
                 ) {
-                    Text(
+                    FadeText(
                         text = title,
                         style = MaterialTheme.typography.headlineSmall,
                         maxLines = 3,
-                        overflow = TextOverflow.Ellipsis,
                     )
                     if (meta.isNotEmpty() || (rating ?: 0f) > 0f) {
                         Spacer(Modifier.height(8.dp))
@@ -225,12 +224,11 @@ private fun PreviewLayout(
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
                             if (meta.isNotEmpty()) {
-                                Text(
+                                FadeText(
                                     text = meta,
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.weight(1f, fill = false),
                                 )
                             }
@@ -269,11 +267,10 @@ private fun PreviewText(tagline: String?, overview: String?) {
         )
     }
     if (!overview.isNullOrBlank()) {
-        Text(
+        FadeText(
             text = overview,
             style = MaterialTheme.typography.bodyLarge,
             maxLines = 6,
-            overflow = TextOverflow.Ellipsis,
         )
     }
 }
@@ -308,11 +305,10 @@ private fun NextUpRow(episode: EpisodeUi, onClick: () -> Unit) {
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                Text(
+                FadeText(
                     text = episode.title,
                     style = MaterialTheme.typography.titleSmall,
                     maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
                 )
             }
             NovaIcon(

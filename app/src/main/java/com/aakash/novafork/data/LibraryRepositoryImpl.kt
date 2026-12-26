@@ -72,7 +72,7 @@ import kotlin.coroutines.cancellation.CancellationException
 import kotlin.math.max
 
 private const val TAG = "LibraryRepository"
-private const val DEVICE_SOURCE_NAME = "Device storage"
+private const val DEVICE_SOURCE_NAME = "Device Storage"
 private const val DEVICE_SOURCE_LOCATION = "device"
 private const val KEY_SETTLE_MS = 1_500L
 private const val DEFAULT_SMB_PORT = 445
@@ -849,6 +849,8 @@ class LibraryRepositoryImpl(
                 sourceDao.setEnabled(device.id, enabled)
                 device.copy(enabled = enabled)
             }
+            // Made by a build that still wrote it "Device storage".
+            device != null && device.name != DEVICE_SOURCE_NAME -> device.copy(name = DEVICE_SOURCE_NAME).also { sourceDao.update(it) }
             else -> device
         }
     }

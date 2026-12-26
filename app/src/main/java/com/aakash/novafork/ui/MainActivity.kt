@@ -704,7 +704,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private val shortcutsHelp by lazy {
-        ShortcutsOverlay(this, "Keyboard shortcuts", ShortcutsOverlay.App)
+        ShortcutsOverlay(this, "Keyboard Shortcuts", ShortcutsOverlay.App)
     }
 
     private fun isQuestionMark(keyCode: Int, event: android.view.KeyEvent): Boolean =

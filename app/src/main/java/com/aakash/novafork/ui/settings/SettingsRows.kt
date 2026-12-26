@@ -39,11 +39,11 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aakash.novafork.R
+import com.aakash.novafork.ui.common.FadeText
 import com.aakash.novafork.ui.common.Hairline
 import com.aakash.novafork.ui.common.IosColors
 import com.aakash.novafork.ui.common.IosSwitch
@@ -336,12 +336,11 @@ internal fun tileColor(@DrawableRes icon: Int): Color = when (icon) {
 @Composable
 internal fun RowTitle(title: String, modifier: Modifier = Modifier, color: Color = MaterialTheme.colorScheme.onSurface) {
     val style = MaterialTheme.typography.bodyLarge
-    Text(
+    FadeText(
         text = title,
         style = style,
         color = color,
         maxLines = 3,
-        overflow = TextOverflow.Ellipsis,
         modifier = modifier.layout { measurable, constraints ->
             val text = measurable.measure(constraints)
             val room = if (text.height > style.lineHeight.toPx() * 1.5f) 6.dp.roundToPx() else 0
@@ -353,12 +352,11 @@ internal fun RowTitle(title: String, modifier: Modifier = Modifier, color: Color
 /** The grey value at a row's end ("Automatic", "Allowed"). */
 @Composable
 internal fun RowValue(text: String, color: Color = IosColors.SecondaryLabel) {
-    Text(
+    FadeText(
         text = text,
         style = MaterialTheme.typography.bodyLarge,
         color = color,
         maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
         modifier = Modifier.widthIn(max = 170.dp),
     )
 }
@@ -449,7 +447,7 @@ internal fun <T> ChoiceRow(
             ) {
                 options.forEach { option ->
                     NovaMenuItem(
-                        text = { Text(option.label, maxLines = 2, overflow = TextOverflow.Ellipsis) },
+                        text = { FadeText(option.label, maxLines = 2) },
                         checked = option.value == selected,
                         onClick = {
                             open = false

@@ -2,6 +2,7 @@ package com.aakash.novafork.player
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -164,7 +165,10 @@ class PlayerControlsTest {
         assertEquals(listOf(true), asked.held)
         // The finger is still down: the controls go from under it.
         shown.value = shown.value.copy(inPictureInPicture = true)
+        // With the clock held by hand a change of state has to be handed over by hand too, or nothing is redrawn.
+        Snapshot.sendApplyNotifications()
         compose.mainClock.advanceTimeBy(500)
+        compose.waitForIdle()
         assertEquals(listOf(true, false), asked.held)
     }
 

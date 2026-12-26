@@ -98,6 +98,7 @@ import com.aakash.novafork.ui.common.ArtImage
 import com.aakash.novafork.ui.common.ArtPlaceholder
 import com.aakash.novafork.ui.common.ArtViewer
 import com.aakash.novafork.ui.common.BackdropArt
+import com.aakash.novafork.ui.common.FadeText
 import com.aakash.novafork.ui.common.Hairline
 import com.aakash.novafork.ui.common.HeroTitle
 import com.aakash.novafork.ui.common.IosColors
@@ -438,12 +439,11 @@ internal fun PhoneDetailsHeader(
             maxLines = Int.MAX_VALUE,
         )
         if (!originalTitle.isNullOrBlank() && originalTitle != title) {
-            Text(
+            FadeText(
                 text = originalTitle,
                 style = MaterialTheme.typography.bodySmall,
                 color = secondary,
                 maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
             )
         }
         if (meta.isNotEmpty() || badges.isNotEmpty()) {
@@ -466,7 +466,7 @@ internal fun PhoneDetailsHeader(
         }
         if (genres.isNotEmpty()) {
             Spacer(Modifier.height(8.dp))
-            Text(
+            FadeText(
                 // Each name opens its genre's page; it looks the same as before.
                 text = buildAnnotatedString {
                     genres.forEachIndexed { index, genre ->
@@ -477,7 +477,6 @@ internal fun PhoneDetailsHeader(
                 style = MaterialTheme.typography.bodySmall,
                 color = secondary,
                 maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
             )
         }
         if (!note.isNullOrBlank()) {
@@ -552,10 +551,12 @@ internal fun ScrimIconButton(
     contentDescription: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    tint: Color = Color.White,
 ) {
     // The same glass circle as every other page's Back button (one family of buttons).
-    GlassCircle(onClick = onClick, description = contentDescription, size = 40.dp, modifier = modifier) {
-        NovaIcon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
+    GlassCircle(onClick = onClick, description = contentDescription, size = 40.dp, modifier = modifier, enabled = enabled) {
+        NovaIcon(icon, contentDescription = null, tint = if (enabled) tint else tint.copy(alpha = 0.3f), modifier = Modifier.size(20.dp))
     }
 }
 
@@ -594,13 +595,12 @@ internal fun PhoneDetailsTopBar(
             .padding(horizontal = 12.dp, vertical = 8.dp),
     ) {
         if (title != null) {
-            Text(
+            FadeText(
                 text = title,
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
                 color = Color.White,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
                 textAlign = TextAlign.Center,
                 modifier = Modifier
                     .align(Alignment.Center)
@@ -691,7 +691,7 @@ private fun nameSpans(names: String, base: Int): List<NameSpan> {
 private fun CreditLine(label: String, names: String, onName: ((String) -> Unit)?) {
     val spans = remember(label, names) { nameSpans(names, base = label.length + 2) }
     var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
-    Text(
+    FadeText(
         buildAnnotatedString {
             withStyle(SpanStyle(color = Color.White, fontWeight = FontWeight.SemiBold)) { append(label) }
             append("  ")
@@ -700,7 +700,6 @@ private fun CreditLine(label: String, names: String, onName: ((String) -> Unit)?
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         maxLines = 2,
-        overflow = TextOverflow.Ellipsis,
         onTextLayout = { layout = it },
         modifier = if (onName == null) {
             Modifier

@@ -93,7 +93,7 @@ internal fun sectionSummary(section: SettingsSection, state: SettingsUi): String
             listOfNotNull(
                 if (folders > 0) (if (folders == 1) "1 folder" else "$folders folders") else null,
                 if (shares > 0) (if (shares == 1) "1 network share" else "$shares network shares") else null,
-            ).joinToString(" · ").ifEmpty { if (settings.scanDeviceStorage) "Device storage" else "No sources" }
+            ).joinToString(" · ").ifEmpty { if (settings.scanDeviceStorage) "Device Storage" else "No sources" }
         }
         SettingsSection.ARTWORK -> {
             val language = DetailsLanguages.firstOrNull { it.value == settings.tmdbLanguage }?.label ?: settings.tmdbLanguage
@@ -146,7 +146,7 @@ private fun libraryGroups(state: SettingsUi, actions: AppActions): List<Settings
                 actionRow("name-help", R.drawable.ic_info, "File Names") { actions.navigate(Route.NameHelp) },
                 actionRow("import-watched", R.drawable.ic_history, "Import Watched") { actions.navigate(Route.ImportWatched) },
                 actionRow("export-library", R.drawable.ic_video_library, "Export Library List") { actions.exportLibrary() },
-                SettingsRow("all-files", "All files access", R.drawable.ic_folder_special) { shape ->
+                SettingsRow("all-files", "All Files Access", R.drawable.ic_folder_special) { shape ->
                     AllFilesAccessRow(
                         shape = shape,
                         granted = state.allFilesAccess,
@@ -254,7 +254,7 @@ private fun hiddenFoldersGroup(state: SettingsUi, actions: AppActions): Settings
 private fun AllFilesAccessRow(shape: Shape, granted: Boolean, canRequest: Boolean, onRequest: () -> Unit) {
     RowSurface(shape = shape, onClick = if (canRequest) onRequest else null) {
         RowIcon(R.drawable.ic_folder_special)
-        RowTitle("All files access", Modifier.weight(1f))
+        RowTitle("All Files Access", Modifier.weight(1f))
         RowValue(
             when {
                 granted -> "Allowed"
@@ -605,7 +605,7 @@ private val SubtitleSizes = listOf(
     Option(75, "Small"),
     Option(100, "Default"),
     Option(130, "Large"),
-    Option(160, "Extra large"),
+    Option(160, "Extra Large"),
 )
 
 private val SubtitleColors = listOf(
@@ -617,17 +617,17 @@ private val SubtitleColors = listOf(
 )
 
 private val ScanSchedules = listOf(
-    Option(0, "Only when Nova opens"),
-    Option(6, "Every 6 hours"),
-    Option(12, "Every 12 hours"),
-    Option(24, "Once a day"),
+    Option(0, "Only When Nova Opens"),
+    Option(6, "Every 6 Hours"),
+    Option(12, "Every 12 Hours"),
+    Option(24, "Once a Day"),
 )
 
 private val NetworkBuffers = listOf(
     Option(1500, "Short (1.5 s)"),
     Option(3000, "Normal (3 s)"),
     Option(6000, "Long (6 s)"),
-    Option(12_000, "Extra long (12 s)"),
+    Option(12_000, "Extra Long (12 s)"),
 )
 
 private val SubtitlePositions = listOf(
@@ -674,7 +674,7 @@ private val SeekSteps = listOf(5, 10, 15, 30).map { Option(it, "$it seconds") }
 /** Android's own font families, which libVLC's text renderer finds by name. */
 private val SubtitleFonts = listOf(
     Option("", "Default"),
-    Option("sans-serif", "Sans serif"),
+    Option("sans-serif", "Sans Serif"),
     Option("serif", "Serif"),
     Option("monospace", "Monospace"),
     Option("sans-serif-condensed", "Condensed"),
@@ -688,7 +688,7 @@ private val SubtitleOutlines = listOf(Option(0, "None"), Option(2, "Thin"), Opti
 
 private val DeinterlaceChoices = listOf(Option(-1, "Automatic"), Option(0, "Off"), Option(1, "On"))
 
-private val DoubleTapZones = listOf(Option(25, "Narrow"), Option(33, "Normal"), Option(40, "Wide"), Option(50, "Half each"))
+private val DoubleTapZones = listOf(Option(25, "Narrow"), Option(33, "Normal"), Option(40, "Wide"), Option(50, "Half Each"))
 
 /** Each player button's row shows that button's own glyph, as it looks in the player. */
 private fun PlayerButton.prefIconRes(): Int = when (this) {

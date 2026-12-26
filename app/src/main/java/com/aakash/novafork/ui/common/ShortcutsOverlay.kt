@@ -153,7 +153,7 @@ class ShortcutsOverlay(
                 ),
             ),
             Section(
-                "Sound and picture",
+                "Sound and Picture",
                 listOf(
                     "↑ / ↓" to "Volume up or down",
                     "M" to "Mute",
