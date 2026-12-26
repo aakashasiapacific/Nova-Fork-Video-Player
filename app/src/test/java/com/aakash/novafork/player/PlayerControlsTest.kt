@@ -157,6 +157,18 @@ class PlayerControlsTest {
     }
 
     @Test
+    fun `2x under a held finger ends as Pop-Up Play takes the video`() {
+        val asked = show()
+        compose.onRoot().performTouchInput { down(free()) }
+        compose.mainClock.advanceTimeBy(1_000)
+        assertEquals(listOf(true), asked.held)
+        // The finger is still down: the controls go from under it.
+        shown.value = shown.value.copy(inPictureInPicture = true)
+        compose.mainClock.advanceTimeBy(500)
+        assertEquals(listOf(true, false), asked.held)
+    }
+
+    @Test
     fun `the seek bar let go of by Pop-Up Play ends its preview`() {
         val asked = show()
         compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo))
