@@ -1,0 +1,56 @@
+device: google/sdk_gphone64_x86_64/emu64xa:16/BE2A.250530.026.F3/13894323:userdebug/dev-keys Physical size: 1080x2340 Physical density: 450 4 cores
+videos in MediaStore: 69
+songs in MediaStore: 28
+-- seed took 125 s
+install 306.apk Performing Streamed Install
+Success
+first screen: ['Shōgun', '★ 8.4 · 2024 · 1 season · Drama, War & Politics', 'Play S1 · E1', 'Add to Favorites', 'Add to Watchlist', 'Library', 'Favorites', '0', 'All Videos', '38', 'History', 'Surprise Me', 'Coming Up', 'Streams and playlists', 'Shōgun']
+not looked up yet: 0
+
+databases: ['nova.db', 'nova.db-shm', 'nova.db-wal']
+in progress: 5
+
+-- first_run took 65 s
+install named.apk Performing Streamed Install
+Success
+Success
+profiles now: /data/misc/profiles/cur/0/com.aakash.novafork:
+total 0
+
+/data/misc/profiles/ref/com.aakash.novafork:
+total 0
+Waiting for app processes to flush profiles...
+App processes flushed profiles in 428ms
+Profile saved to '/data/misc/profman/com.aakash.novafork-primary.prof.txt'
+profile files: ['com.aakash.novafork-primary.prof.txt']
+Starting: Intent { cmp=com.aakash.novafork/.player.PlayerActivity (has extras) }
+Waiting for app processes to flush profiles...
+App processes flushed profiles in 192ms
+Profile saved to '/data/misc/profman/com.aakash.novafork-primary.prof.txt'
+profile files: ['com.aakash.novafork-primary.prof.txt']
+NOT FOUND: All Videos
+Waiting for app processes to flush profiles...
+App processes flushed profiles in 185ms
+Profile saved to '/data/misc/profman/com.aakash.novafork-primary.prof.txt'
+profile files: ['com.aakash.novafork-primary.prof.txt']
+-- profile took 141 s
+crashes: --------- beginning of crash
+12-26 06:00:26.539  5716  5741 E AndroidRuntime: FATAL EXCEPTION: DefaultDispatcher-worker-5
+12-26 06:00:26.539  5716  5741 E AndroidRuntime: Process: com.aakash.novafork, PID: 5716
+12-26 06:00:26.539  5716  5741 E AndroidRuntime: java.lang.NullPointerException: Attempt to invoke interface method 'java.lang.Object kotlin.Lazy.getValue()' on a null object reference
+12-26 06:00:26.539  5716  5741 E AndroidRuntime: 	at com.aakash.novafork.ui.MainViewModel.getSeenNewDots(MainViewModel.kt:863)
+12-26 06:00:26.539  5716  5741 E AndroidRuntime: 	at com.aakash.novafork.ui.MainViewModel.withSeenNewDots(MainViewModel.kt:882)
+12-26 06:00:26.539  5716  5741 E AndroidRuntime: 	at com.aakash.novafork.ui.MainViewModel.assemble(MainViewModel.kt:708)
+12-26 06:00:26.539  5716  5741 E AndroidRuntime: 	at com.aakash.novafork.ui.MainViewModel.access$assemble(MainViewModel.kt:155)
+12-26 06:00:26.539  5716  5741 E AndroidRuntime: 	at com.aakash.novafork.ui.MainViewModel$buildScreens$3.emit(MainViewModel.kt:478)
+12-26 06:00:26.539  5716  5741 E AndroidRuntime: 	at com.aakash.novafork.ui.MainViewModel$buildScreens$3.emit(MainViewModel.kt:475)
+12-26 06:00:26.539  5716  5741 E AndroidRuntime: 	at kotlinx.coroutines.flow.FlowKt__ChannelsKt.emitAllImpl$FlowKt__ChannelsKt(Channels.kt:33)
+12-26 06:00:26.539  5716  5741 E AndroidRuntime: 	at kotlinx.coroutines.flow.FlowKt__ChannelsKt.access$emitAllImpl$FlowKt__ChannelsKt(Channels.kt:1)
+12-26 06:00:26.539  5716  5741 E AndroidRuntime: 	at kotlinx.coroutines.flow.FlowKt__ChannelsKt$emitAllImpl$1.invokeSuspend(Unknown Source:14)
+12-26 06:00:26.539  5716  5741 E AndroidRuntime: 	at kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith(ContinuationImpl.kt:33)
+12-26 06:00:26.539  5716  5741 E AndroidRuntime: 	at kotlinx.coroutines.DispatchedTask.run(DispatchedTask.kt:101)
+12-26 06:00:26.539  5716  5741 E AndroidRuntime: 	at kotlinx.coroutines.scheduling.CoroutineScheduler.runSafely(CoroutineScheduler.kt:589)
+12-26 06:00:26.539  5716  5741 E AndroidRuntime: 	at kotlinx.coroutines.scheduling.CoroutineScheduler$Worker.executeTask(CoroutineScheduler.kt:832)
+12-26 06:00:26.539  5716  5741 E AndroidRuntime: 	at kotlinx.coroutines.scheduling.CoroutineScheduler$Worker.runWorker(CoroutineScheduler.kt:720)
+12-26 06:00:26.539  5716  5741 E AndroidRuntime: 	at kotlinx.coroutines.scheduling.CoroutineScheduler$Worker.run(CoroutineScheduler.kt:707)
+12-26 06:00:26.539  5716  5741 E AndroidRuntime: 	Suppressed: kotlinx.coroutines.internal.DiagnosticCoroutineContextException: [StandaloneCoroutine{Cancelling}@8cece40, Dispatchers.Default]
