@@ -14,7 +14,7 @@ env:
   NOVA_BUILD_NUMBER: "307"
   BASE_APK_COMMIT: 82f135f17dbcaa6c82c89aec5b350e75a02c4cf4
   # 306 with nothing but the start recorder (StartTimes) and the Watchlist row added: what a new build is timed against.
-  TIMED_APK_COMMIT: TIMED
+  TIMED_APK_COMMIT: 5d2a976e3d4ef04119d3ba09a52e917f335e58fd
 
 jobs:
   probe:

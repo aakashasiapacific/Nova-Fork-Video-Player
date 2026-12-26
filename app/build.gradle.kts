@@ -1,5 +1,6 @@
 import com.android.tools.profgen.ArtProfile
 import com.android.tools.profgen.ArtProfileSerializer
+import com.android.tools.profgen.MetadataVersion
 
 plugins {
     id("com.android.application")
@@ -158,7 +159,7 @@ abstract class InstallProfile : DefaultTask() {
         val details = checkNotNull(ArtProfile(metadata.file("baseline.profm").get().asFile)) { "The baseline profile has no metadata" }
         val out = assets.file("art-profile/baseline.prof").get().asFile
         out.parentFile.mkdirs()
-        out.outputStream().use { profile.addMetadata(details, ArtProfileSerializer.METADATA_0_0_2).save(it, ArtProfileSerializer.V0_1_5_S) }
+        out.outputStream().use { profile.addMetadata(details, MetadataVersion.values().last()).save(it, ArtProfileSerializer.V0_1_5_S) }
     }
 }
 
