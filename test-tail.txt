@@ -1,0 +1,60 @@
+> Task :app:preDebugUnitTestBuild UP-TO-DATE
+> Task :app:javaPreCompileDebugUnitTest
+> Task :app:mergeDebugShaders
+> Task :app:compileDebugShaders NO-SOURCE
+> Task :app:generateDebugAssets UP-TO-DATE
+> Task :app:mergeDebugAssets
+> Task :app:processDebugResources
+> Task :app:packageDebugUnitTestForUnitTest
+> Task :app:generateDebugUnitTestConfig
+> Task :core:compileKotlin
+> Task :core:compileJava NO-SOURCE
+> Task :core:classes UP-TO-DATE
+> Task :core:jar
+> Task :app:kspDebugKotlin
+> Task :app:compileDebugKotlin
+w: file:///home/runner/work/Nova-Fork-Video-Player/Nova-Fork-Video-Player/app/src/main/java/com/aakash/novafork/player/CableScreen.kt:113:103 'static field FLAG_FULLSCREEN: Int' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/Nova-Fork-Video-Player/Nova-Fork-Video-Player/app/src/main/java/com/aakash/novafork/player/PlayerActivity.kt:168:99 'fun Rect.toAndroidRect(): Rect' is deprecated. Converting Rect to android.graphics.Rect is lossy, and requires rounding. The behavior of toAndroidRect() truncates to an integral Rect, but you should choose the method of rounding most suitable for your use case.
+w: file:///home/runner/work/Nova-Fork-Video-Player/Nova-Fork-Video-Player/app/src/main/java/com/aakash/novafork/player/PlayerController.kt:1483:26 Condition is always 'true'.
+w: file:///home/runner/work/Nova-Fork-Video-Player/Nova-Fork-Video-Player/app/src/main/java/com/aakash/novafork/player/PlayerController.kt:2113:23 Condition is always 'true'.
+w: file:///home/runner/work/Nova-Fork-Video-Player/Nova-Fork-Video-Player/app/src/main/java/com/aakash/novafork/ui/common/DeviceAuth.kt:41:19 'fun createConfirmDeviceCredentialIntent(p0: CharSequence!, p1: CharSequence!): Intent!' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/Nova-Fork-Video-Player/Nova-Fork-Video-Player/app/src/main/java/com/aakash/novafork/ui/settings/SettingsSections.kt:420:30 'constructor(p0: String!, p1: String!): Locale' is deprecated. Deprecated in Java.
+
+> Task :app:compileDebugJavaWithJavac
+> Task :app:processDebugJavaRes
+> Task :app:bundleDebugClassesToRuntimeJar
+> Task :app:bundleDebugClassesToCompileJar
+> Task :app:kspDebugUnitTestKotlin
+
+> Task :app:compileDebugUnitTestKotlin
+w: file:///home/runner/work/Nova-Fork-Video-Player/Nova-Fork-Video-Player/app/src/test/java/com/aakash/novafork/FakeImages.kt:63:22 This declaration needs opt-in. Its usage should be marked with '@coil.annotation.ExperimentalCoilApi' or '@OptIn(coil.annotation.ExperimentalCoilApi::class)'
+w: file:///home/runner/work/Nova-Fork-Video-Player/Nova-Fork-Video-Player/app/src/test/java/com/aakash/novafork/FakeImages.kt:63:44 This declaration needs opt-in. Its usage should be marked with '@coil.annotation.ExperimentalCoilApi' or '@OptIn(coil.annotation.ExperimentalCoilApi::class)'
+w: file:///home/runner/work/Nova-Fork-Video-Player/Nova-Fork-Video-Player/app/src/test/java/com/aakash/novafork/FakeImages.kt:66:14 This declaration needs opt-in. Its usage should be marked with '@coil.annotation.ExperimentalCoilApi' or '@OptIn(coil.annotation.ExperimentalCoilApi::class)'
+w: file:///home/runner/work/Nova-Fork-Video-Player/Nova-Fork-Video-Player/app/src/test/java/com/aakash/novafork/FakeImages.kt:67:14 This declaration needs opt-in. Its usage should be marked with '@coil.annotation.ExperimentalCoilApi' or '@OptIn(coil.annotation.ExperimentalCoilApi::class)'
+w: file:///home/runner/work/Nova-Fork-Video-Player/Nova-Fork-Video-Player/app/src/test/java/com/aakash/novafork/FakeImages.kt:72:25 This declaration needs opt-in. Its usage should be marked with '@coil.annotation.ExperimentalCoilApi' or '@OptIn(coil.annotation.ExperimentalCoilApi::class)'
+w: file:///home/runner/work/Nova-Fork-Video-Player/Nova-Fork-Video-Player/app/src/test/java/com/aakash/novafork/FakeImages.kt:86:64 This declaration needs opt-in. Its usage should be marked with '@coil.annotation.ExperimentalCoilApi' or '@OptIn(coil.annotation.ExperimentalCoilApi::class)'
+w: file:///home/runner/work/Nova-Fork-Video-Player/Nova-Fork-Video-Player/app/src/test/java/com/aakash/novafork/FakeImages.kt:284:22 This declaration needs opt-in. Its usage should be marked with '@com.github.takahirom.roborazzi.ExperimentalRoborazziApi' or '@OptIn(com.github.takahirom.roborazzi.ExperimentalRoborazziApi::class)'
+w: file:///home/runner/work/Nova-Fork-Video-Player/Nova-Fork-Video-Player/app/src/test/java/com/aakash/novafork/LibraryFeatureScreensTest.kt:85:9 This declaration needs opt-in. Its usage should be marked with '@com.github.takahirom.roborazzi.ExperimentalRoborazziApi' or '@OptIn(com.github.takahirom.roborazzi.ExperimentalRoborazziApi::class)'
+w: file:///home/runner/work/Nova-Fork-Video-Player/Nova-Fork-Video-Player/app/src/test/java/com/aakash/novafork/NetworkPicksScreensTest.kt:83:9 This declaration needs opt-in. Its usage should be marked with '@com.github.takahirom.roborazzi.ExperimentalRoborazziApi' or '@OptIn(com.github.takahirom.roborazzi.ExperimentalRoborazziApi::class)'
+w: file:///home/runner/work/Nova-Fork-Video-Player/Nova-Fork-Video-Player/app/src/test/java/com/aakash/novafork/PhoneScreensTest.kt:162:9 This declaration needs opt-in. Its usage should be marked with '@com.github.takahirom.roborazzi.ExperimentalRoborazziApi' or '@OptIn(com.github.takahirom.roborazzi.ExperimentalRoborazziApi::class)'
+w: file:///home/runner/work/Nova-Fork-Video-Player/Nova-Fork-Video-Player/app/src/test/java/com/aakash/novafork/TabletScreensTest.kt:131:9 This declaration needs opt-in. Its usage should be marked with '@com.github.takahirom.roborazzi.ExperimentalRoborazziApi' or '@OptIn(com.github.takahirom.roborazzi.ExperimentalRoborazziApi::class)'
+w: file:///home/runner/work/Nova-Fork-Video-Player/Nova-Fork-Video-Player/app/src/test/java/com/aakash/novafork/download/DownloadServiceTest.kt:75:20 'fun withIntent(p0: Intent!): ServiceController<DownloadService!>!' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/Nova-Fork-Video-Player/Nova-Fork-Video-Player/app/src/test/java/com/aakash/novafork/download/DownloadServiceTest.kt:156:18 'fun withIntent(p0: Intent!): ServiceController<DownloadService!>!' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/Nova-Fork-Video-Player/Nova-Fork-Video-Player/app/src/test/java/com/aakash/novafork/sources/media/MediaServerReporterTest.kt:64:33 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Nova-Fork-Video-Player/Nova-Fork-Video-Player/app/src/test/java/com/aakash/novafork/sources/media/MediaServerReporterTest.kt:74:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Nova-Fork-Video-Player/Nova-Fork-Video-Player/app/src/test/java/com/aakash/novafork/sources/media/MediaServerReporterTest.kt:76:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Nova-Fork-Video-Player/Nova-Fork-Video-Player/app/src/test/java/com/aakash/novafork/sources/media/MediaServerReporterTest.kt:78:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Nova-Fork-Video-Player/Nova-Fork-Video-Player/app/src/test/java/com/aakash/novafork/sources/media/MediaServerReporterTest.kt:112:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Nova-Fork-Video-Player/Nova-Fork-Video-Player/app/src/test/java/com/aakash/novafork/sources/media/MediaServerReporterTest.kt:125:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Nova-Fork-Video-Player/Nova-Fork-Video-Player/app/src/test/java/com/aakash/novafork/sources/media/MediaServerReporterTest.kt:136:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Nova-Fork-Video-Player/Nova-Fork-Video-Player/app/src/test/java/com/aakash/novafork/sources/media/MediaServerReporterTest.kt:137:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Nova-Fork-Video-Player/Nova-Fork-Video-Player/app/src/test/java/com/aakash/novafork/sources/media/MediaServerReporterTest.kt:139:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Nova-Fork-Video-Player/Nova-Fork-Video-Player/app/src/test/java/com/aakash/novafork/sources/media/MediaServerReporterTest.kt:140:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+
+> Task :app:compileDebugUnitTestJavaWithJavac NO-SOURCE
+> Task :app:processDebugUnitTestJavaRes
+> Task :app:testDebugUnitTest
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1798266720047.json
+
+BUILD SUCCESSFUL in 5m 27s
+32 actionable tasks: 32 executed
