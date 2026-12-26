@@ -688,7 +688,7 @@ class MainActivity : ComponentActivity() {
         const val KEY_ASKED_STORAGE = "asked_storage_permission"
 
         /** How long the launch screen takes to fade into Home. */
-        const val SPLASH_FADE_MS = 120L
+        const val SPLASH_FADE_MS = 150L
         const val COLD_START_HOLD_MS = 800L
         const val PICTURE_HOLD_MS = 120L
 

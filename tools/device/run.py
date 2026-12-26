@@ -155,35 +155,50 @@ def held_speed(label, apk):
 
 # Profile -----------------------------------------------------------------------------------------
 
+def clean_profile():
+    """Nothing recorded, nothing compiled. The app itself hands Android its built-in profile once, some
+    seconds into its first run (androidx.profileinstaller), and that would count as recorded."""
+    n.shell(f"am force-stop {n.PKG}")
+    n.log(n.shell(f"cmd package compile --reset {n.PKG}").strip()[-200:])
+    for f in (f"/data/misc/profiles/cur/0/{n.PKG}/primary.prof", f"/data/misc/profiles/ref/{n.PKG}/primary.prof"):
+        n.shell(f"[ -f {f} ] && : > {f}")
+    n.log("profiles now:", n.shell(f"ls -l /data/misc/profiles/cur/0/{n.PKG}/ /data/misc/profiles/ref/{n.PKG}/").strip())
+
+
 def profile():
     n.install(NAMED)
-    n.shell(f"cmd package compile --reset {n.PKG}")
-    n.shell(f"rm -f /data/misc/profiles/cur/0/{n.PKG}/primary.prof /data/misc/profiles/ref/{n.PKG}/primary.prof")
-    for _ in range(4):
+    n.launch(14)
+    clean_profile()
+    for _ in range(5):
         n.shell(f"am force-stop {n.PKG}")
         time.sleep(1)
-        n.launch(6)
+        n.launch(5)
         n.save_profile()
     n.dump_profile("startup")
     n.launch(4)
-    for y in (500, 400, 1700):
-        n.swipe(540, 1500, 540, y, 300, 1)
-    n.fresh()
+    for _ in range(2):
+        for y0, y1 in ((1700, 700), (1700, 500), (700, 1700), (500, 1700)):
+            n.swipe(540, y0, 540, y1, 250, 0.8)
+    if n.tap("All Videos", exact=False, wait=2):
+        for y0, y1 in ((1700, 500), (1700, 500), (500, 1700)):
+            n.swipe(540, y0, 540, y1, 250, 0.8)
+        n.back()
+    n.fresh(4)
     n.tap_xy(540, 600, 3)
-    n.swipe(540, 1700, 540, 600, 300, 1)
-    n.back()
+    for y0, y1 in ((1700, 600), (1700, 600), (600, 1700)):
+        n.swipe(540, y0, 540, y1, 250, 0.8)
+    n.save_profile()
+    n.fresh(4)
     for name in ("Audio", "Preferences", "Search", "Video"):
         tab(name, 2)
-        n.swipe(540, 1500, 540, 600, 300, 1)
-        n.swipe(540, 600, 540, 1500, 300, 1)
-    if n.tap("All Videos", exact=False, wait=2):
-        n.swipe(540, 1700, 540, 500, 250, 1)
-        n.back()
+        n.shot("walk_" + name.lower())
+        for y0, y1 in ((1700, 600), (600, 1700)):
+            n.swipe(540, y0, 540, y1, 250, 0.8)
     n.save_profile()
     vid = n.db("select id from videos where fileName like 'Interstellar%'").strip()
     n.play(vid)
-    time.sleep(5)
-    n.tap_xy(540, 1170)
+    time.sleep(6)
+    n.tap_xy(1170, 540)
     time.sleep(2)
     n.save_profile()
     n.dump_profile("all")
