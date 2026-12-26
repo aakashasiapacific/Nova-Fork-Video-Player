@@ -1,4 +1,5 @@
 """What the emulator does on this push, by $PLAN. Edited from round to round; see nova.py for the steps."""
+import glob
 import json
 import os
 import re
@@ -49,48 +50,104 @@ def bench():
 
 # Screens -----------------------------------------------------------------------------------------
 
+TABS = {"Video": 143, "Audio": 412, "Preferences": 684, "Search": 954}
+
+
+def tab(name, wait=2.5):
+    """The tab bar by place: its labels aren't in uiautomator's list. Home at rest hides it, so a touch first."""
+    n.tap_xy(TABS[name], 2200, wait)
+
+
 def tour(prefix=""):
-    n.launch(6)
+    n.fresh(4)
     n.shot(prefix + "home_1")
-    n.log("home:", n.words())
-    n.swipe(540, 1700, 540, 700, 400, 2)
+    n.swipe(540, 1700, 540, 900, 400, 1)
     n.shot(prefix + "home_2")
-    n.swipe(540, 1700, 540, 500, 400, 2)
+    n.swipe(540, 1700, 540, 500, 400, 1)
     n.shot(prefix + "home_3")
-    for tab in ("Audio", "Preferences", "Search", "Video"):
-        n.tap(tab, wait=2.5)
-        n.shot(f"{prefix}tab_{tab.lower()}")
-        n.log(tab, ":", n.words()[:60])
+    if n.tap("All Videos", exact=False, wait=3):
+        n.shot(prefix + "all_videos")
+    n.fresh(4)
+    tab("Audio")
+    n.shot(prefix + "tab_audio")
+    n.log("audio:", n.words()[:40])
+    if n.tap("Night Drive", exact=False, wait=2.5):
+        n.shot(prefix + "album")
+        if n.tap("Harbor Lights", exact=False, wait=3):
+            n.shot(prefix + "album_playing")
+            n.tap_xy(400, 2010, 3)
+            n.shot(prefix + "now_playing")
+            n.shell("input keyevent KEYCODE_MEDIA_PAUSE")
+    n.fresh(4)
+    tab("Preferences")
+    n.shot(prefix + "tab_preferences")
+    for row in ("Player", "Appearance", "About"):
+        if n.tap(row, wait=2):
+            n.shot(prefix + "pref_" + row.lower())
+            n.back()
+    tab("Search")
+    n.shot(prefix + "tab_search")
+    n.shell("input text dun")
+    time.sleep(2)
+    n.shot(prefix + "search_dun")
+    n.back()
 
 
 def pages(prefix=""):
-    n.fresh()
-    n.tap("Details", exact=True) or n.tap_xy(540, 600)
-    time.sleep(2)
+    """The first Home pages as they turn, and the page of whatever is on."""
+    n.fresh(3)
+    for i in range(8):
+        n.shot(f"{prefix}hero_{i}")
+        n.tap_xy(1070, 2000, 2.6)  # an empty place: a touch keeps Home from resting
+    n.fresh(4)
+    n.tap_xy(540, 600, 3)
     n.shot(prefix + "title")
     n.log("title page:", n.words()[:60])
+    n.swipe(540, 1700, 540, 600, 400, 1.5)
+    n.shot(prefix + "title_2")
+
+
+def pictures():
+    """Kept pictures that are not whole: a JPEG ends in ff d9."""
+    n.shell(f"rm -rf /data/local/tmp/cache; cp -r /data/data/{n.PKG}/cache/image_cache /data/local/tmp/cache; chmod -R 755 /data/local/tmp/cache")
+    n.adb("pull /data/local/tmp/cache /tmp/cache")
+    whole = broken = 0
+    for f in glob.glob("/tmp/cache/**/*.1", recursive=True):
+        b = open(f, "rb").read()
+        if b[:2] != b"\xff\xd8":
+            continue
+        if b.rstrip(b"\0")[-2:] == b"\xff\xd9":
+            whole += 1
+        else:
+            broken += 1
+            head = open(f[:-2] + ".0", errors="replace").read()[:900]
+            n.log("NOT WHOLE", os.path.basename(f), len(b), "bytes;", head.replace("\n", " | "))
+            os.system(f"cp {f} {n.OUT}/broken_{broken}.jpg")
+    n.log("pictures whole:", whole, "not whole:", broken)
 
 
 def held_speed(label, apk):
     """2x under a finger, and Pop-Up Play entered with the finger still down: how fast does the video run in there?"""
     n.install(apk)
+    n.shell(f"am force-stop {n.PKG}")
+    n.set_pref("PIP", "true")
     n.fresh()
     vid = n.db("select id from videos where fileName like 'Interstellar%'").strip()
-    n.log("Interstellar is video", vid)
     n.play(vid)
     time.sleep(7)
     n.shot(f"player_{label}")
-    before = n.speed(6)
-    n.shell("input motionevent DOWN 270 1100")
+    before = n.speed(5)
+    # The player is sideways: 2340 across, 1080 down.
+    n.shell("input motionevent DOWN 600 400")
     time.sleep(1.5)
     held = n.speed(5)
     n.shot(f"held_{label}")
     n.shell("input keyevent KEYCODE_HOME")
     time.sleep(2.5)
-    inside = n.speed(8)
+    inside = n.speed(6)
     n.shot(f"popup_{label}")
-    n.shell("input motionevent UP 270 1100")
-    after = n.speed(6)
+    n.shell("input motionevent UP 600 400")
+    after = n.speed(5)
     line = {"build": label, "before": before, "held": held, "popup": inside, "after the finger is lifted": after}
     n.log("SPEED", json.dumps(line))
     n.shell(f"am force-stop {n.PKG}")
@@ -115,8 +172,8 @@ def profile():
     n.tap_xy(540, 600, 3)
     n.swipe(540, 1700, 540, 600, 300, 1)
     n.back()
-    for tab in ("Audio", "Preferences", "Search", "Video"):
-        n.tap(tab, wait=2)
+    for name in ("Audio", "Preferences", "Search", "Video"):
+        tab(name, 2)
         n.swipe(540, 1500, 540, 600, 300, 1)
         n.swipe(540, 600, 540, 1500, 300, 1)
     if n.tap("All Videos", exact=False, wait=2):
@@ -145,6 +202,7 @@ def main():
         n.install(NEW)
         step(tour)
         step(pages)
+        step(pictures)
         step(held_speed, "new", NEW)
         step(held_speed, "306", REAL)
     n.log("crashes:", n.adb("logcat -d -b crash").strip()[-3000:])

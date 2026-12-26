@@ -13,6 +13,9 @@ import xml.etree.ElementTree as ET
 
 PKG = "com.aakash.novafork"
 MAIN = PKG + "/.ui.MainActivity"
+# The app's settings file, and the switches a check turns (PrefsSettingsStore's names).
+PREFS = "settings"
+PREF_KEYS = {"PIP": "pip_on_leave"}
 OUT = os.environ.get("OUT", "/tmp/out")
 os.makedirs(OUT, exist_ok=True)
 
@@ -290,20 +293,35 @@ VIDEO_EXTRA = "com.aakash.novafork.extra.VIDEO_ID"
 
 
 def playback():
-    """(position, when it was true) in ms, from the app's media session."""
+    """Where the video is now, in ms, and the phone's clock, from the app's media session."""
     out = shell("dumpsys media_session")
+    now = float(shell("cat /proc/uptime").split()[0]) * 1000
     m = re.search(re.escape(PKG) + r".*?state=PlaybackState \{state=\w+\(?(\d*)\)?, position=(\d+),.*?speed=([\d.]+), updated=(\d+)", out, re.S)
-    return (int(m.group(2)), int(m.group(4)), float(m.group(3))) if m else None
+    if not m:
+        return None
+    position, rate, updated = int(m.group(2)), float(m.group(3)), int(m.group(4))
+    return position + (now - updated) * rate, now
 
 
 def speed(seconds):
-    """How many seconds of video go by in one second, measured over [seconds]."""
+    """
+    How many seconds of video go by in one second, over [seconds]. The app tells its session a new
+    place only once it is 1.5 s off what the last one leads to, so short looks are up to that much out.
+    """
     a = playback()
     time.sleep(seconds)
     b = playback()
-    if not a or not b or b[1] == a[1]:
-        return {"from": a, "to": b}
+    if not a or not b:
+        return None
     return round((b[0] - a[0]) / (b[1] - a[1]), 2)
+
+
+def set_pref(key, value):
+    """A switch in the app's settings, while it is closed."""
+    f = f"/data/data/{PKG}/shared_prefs/{PREFS}.xml"
+    name = PREF_KEYS[key]
+    shell(f"grep -q '\"{name}\"' {f} && sed -i 's/name=\"{name}\" value=\"[a-z]*\"/name=\"{name}\" value=\"{value}\"/' {f} || sed -i 's#</map>#<boolean name=\"{name}\" value=\"{value}\" /></map>#' {f}")
+    log("setting:", shell(f"grep -o 'name=\"{name}\"[^/]*' {f}").strip())
 
 
 def save_profile():

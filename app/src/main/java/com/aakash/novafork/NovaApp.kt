@@ -1,6 +1,7 @@
 package com.aakash.novafork
 
 import android.app.Activity
+import android.app.ActivityManager
 import android.app.Application
 import android.content.Context
 import android.os.Bundle
@@ -29,7 +30,9 @@ class NovaApp : Application(), ImageLoaderFactory {
         com.aakash.novafork.player.MediaSource.loadPerVideoDecoding(this)
         graph = AppGraph(this)
         graph.appScope.launch(Dispatchers.IO) {
-            OpeningPictures.load(this@NovaApp, { graph.imageLoader }, HomeSnapshot.peek()?.hero?.firstOrNull(), graph.settings.settings.value.heroStyle)
+            // Not for a process Android starts for a scan or a widget: nobody is looking.
+            val hero = if (opensScreen()) HomeSnapshot.peek()?.hero?.firstOrNull() else null
+            OpeningPictures.load(this@NovaApp, { graph.imageLoader }, hero, graph.settings.settings.value.heroStyle)
         }
         registerActivityLifecycleCallbacks(MainScreenLaunches())
         // Preferences › Appearance › Lock Nova Fork: covers every activity until the owner is confirmed.
@@ -42,6 +45,13 @@ class NovaApp : Application(), ImageLoaderFactory {
                 .distinctUntilChanged()
                 .collect { hours -> com.aakash.novafork.data.ScanSchedule.apply(this@NovaApp, hours) }
         }
+    }
+
+    /** Whether this process was started to show something, as opposed to working in the background. */
+    private fun opensScreen(): Boolean {
+        val state = ActivityManager.RunningAppProcessInfo()
+        ActivityManager.getMyMemoryState(state)
+        return state.importance == ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND
     }
 
     /** Opening the main screen is an app launch for the library (see AppGraph.onMainScreenCreated). */

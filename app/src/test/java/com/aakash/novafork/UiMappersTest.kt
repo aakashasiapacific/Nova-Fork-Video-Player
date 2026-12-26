@@ -565,7 +565,7 @@ class UiMappersTest {
         assertEquals("Who Is Alive?", episode.title)
         assertEquals("Severance", episode.showTitle)
         assertEquals(SEVERANCE_KEY, episode.showKey)
-        assertEquals("S02E03", episode.episodeCode)
+        assertEquals("S2 · E3", episode.episodeCode)
         assertEquals("2025-01-31", episode.airDate)
         assertEquals(2025, episode.year)
         assertEquals("52m", episode.runtimeLabel)
