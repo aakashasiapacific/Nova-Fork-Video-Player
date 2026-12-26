@@ -56,6 +56,7 @@ import com.aakash.novafork.sources.net.FileServerSources
 import com.aakash.novafork.player.OwnSubtitleFont
 import com.aakash.novafork.ui.common.FileRenames
 import com.aakash.novafork.ui.common.FolderBookmarks
+import com.aakash.novafork.ui.common.OpeningPictures
 import com.aakash.novafork.ui.model.AppActions
 import com.aakash.novafork.ui.model.AppUiState
 import com.aakash.novafork.ui.model.BackupUi
@@ -605,6 +606,7 @@ class MainViewModel(app: Application, private val savedState: SavedStateHandle) 
                 // Left the app, or leaving it while this waits: it may not run much longer.
                 withTimeoutOrNull(HOME_SNAPSHOT_DELAY_MS) { onScreen.first { !it } }
                 withContext(Dispatchers.IO) { HomeSnapshot.write(getApplication<Application>().filesDir, home) }
+                OpeningPictures.keepLook(getApplication(), graph.imageLoader, home.hero.firstOrNull(), settingsStore.settings.value.heroStyle)
             }
         }
         viewModelScope.launch {

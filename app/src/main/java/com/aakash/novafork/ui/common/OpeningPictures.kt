@@ -7,6 +7,7 @@ import android.graphics.drawable.BitmapDrawable
 import android.util.Log
 import android.util.LruCache
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import coil.ImageLoader
 import coil.annotation.ExperimentalCoilApi
 import coil.request.ImageRequest
@@ -17,6 +18,7 @@ import com.aakash.novafork.data.HeroStyle
 import com.aakash.novafork.ui.audio.coverColors
 import com.aakash.novafork.ui.model.Artwork
 import com.aakash.novafork.ui.model.HeroUi
+import java.io.File
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -45,6 +47,8 @@ internal object OpeningPictures {
     /** Tablets, in dp: their hero is the wide one whichever way they are held. */
     private const val TABLET_DP = 600
 
+    private const val LOOK_FILE = "opening_look.txt"
+
     private val loaded = CompletableDeferred<Unit>()
 
     /** Nothing more is coming: what was on disk is in memory by now. */
@@ -69,31 +73,28 @@ internal object OpeningPictures {
     }
 
     private suspend fun load(context: Context, loader: ImageLoader, hero: HeroUi, style: HeroStyle) = coroutineScope {
-        val config = context.resources.configuration
-        val wide = config.orientation == Configuration.ORIENTATION_LANDSCAPE || config.smallestScreenWidthDp >= TABLET_DP
-        val screen = context.resources.displayMetrics
-        val width = if (wide) max(screen.widthPixels, screen.heightPixels) else min(screen.widthPixels, screen.heightPixels)
-        val picture = heroPictures(hero.artwork, wide = wide || style != HeroStyle.BACKDROP).firstOrNull()
-        if (picture != null && onDisk(loader, picture)) {
+        val shown = shown(context, hero, style)
+        if (shown != null && onDisk(loader, shown.picture)) {
+            val known = readLook(context, shown)
             launch {
                 StartTimes.part("picture") {
+                    val screen = context.resources.displayMetrics
+                    val width = if (shown.wide) max(screen.widthPixels, screen.heightPixels) else min(screen.widthPixels, screen.heightPixels)
                     loader.execute(
                         ImageRequest.Builder(context)
-                            .data(picture)
+                            .data(shown.picture)
                             // As large as the hero can ask for: Coil then takes it from memory at any smaller size.
-                            .size(width, if (wide) width * 3 / 4 else width * 5 / 4)
+                            .size(width, if (shown.wide) width * 3 / 4 else width * 5 / 4)
                             .scale(Scale.FILL)
                             .precision(Precision.INEXACT)
                             .build(),
                     )
                 }
             }
-            launch {
-                StartTimes.part("tint") {
-                    ArtTints.find(context, loader, picture, if (wide || style != HeroStyle.BACKDROP) 1f else UPRIGHT_HERO)
-                }
+            if (!known) {
+                launch { StartTimes.part("tint") { ArtTints.find(context, loader, shown.picture, shown.tallest) } }
+                launch { StartTimes.part("brightness") { topBrightness(context, shown.picture, loader) } }
             }
-            launch { StartTimes.part("brightness") { topBrightness(context, picture, loader) } }
         }
         val logo = hero.artwork.logoUrl
         if (logo != null && onDisk(loader, logo)) {
@@ -103,6 +104,51 @@ internal object OpeningPictures {
                 }
             }
         }
+    }
+
+    /** What Home opens on: its picture, how much of it shows (see [ArtTints]) and whether the hero is the wide one. */
+    private class Shown(val picture: String, val tallest: Float, val wide: Boolean)
+
+    private fun shown(context: Context, hero: HeroUi, style: HeroStyle): Shown? {
+        val config = context.resources.configuration
+        val wide = config.orientation == Configuration.ORIENTATION_LANDSCAPE || config.smallestScreenWidthDp >= TABLET_DP
+        val upright = !wide && style == HeroStyle.BACKDROP
+        val picture = heroPictures(hero.artwork, wide = !upright).firstOrNull() ?: return null
+        return Shown(picture, if (upright) UPRIGHT_HERO else 1f, wide)
+    }
+
+    /**
+     * Writes down the colour and the brightness of the picture the next start opens on, so that start
+     * only decodes it once, to show it, instead of twice more to measure it.
+     */
+    suspend fun keepLook(context: Context, loader: ImageLoader, hero: HeroUi?, style: HeroStyle) {
+        if (hero == null || hero.artwork.frameOnly) return
+        try {
+            withContext(Dispatchers.IO) {
+                val shown = shown(context, hero, style) ?: return@withContext
+                if (!onDisk(loader, shown.picture)) return@withContext
+                val tint = ArtTints.find(context, loader, shown.picture, shown.tallest) ?: return@withContext
+                val brightness = topBrightness(context, shown.picture, loader) ?: return@withContext
+                val look = "${shown.picture}\n${shown.tallest}\n${tint.toArgb()}\n$brightness"
+                val file = File(context.filesDir, LOOK_FILE)
+                if (!file.isFile || file.readText() != look) file.writeText(look)
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "The next start measures its picture itself", e)
+        }
+    }
+
+    /** Whether what [keepLook] wrote is about this picture; if so it is known from here on. */
+    private fun readLook(context: Context, shown: Shown): Boolean {
+        val lines = File(context.filesDir, LOOK_FILE).takeIf { it.isFile }?.readLines() ?: return false
+        if (lines.size != 4 || lines[0] != shown.picture || lines[1].toFloatOrNull() != shown.tallest) return false
+        val tint = lines[2].toIntOrNull() ?: return false
+        val brightness = lines[3].toFloatOrNull() ?: return false
+        ArtTints.know(shown.picture, shown.tallest, Color(tint))
+        knowTopBrightness(shown.picture, brightness)
+        return true
     }
 
     @OptIn(ExperimentalCoilApi::class)
@@ -118,6 +164,10 @@ internal object ArtTints {
     private val known = LruCache<String, Color>(128)
 
     fun of(url: String?, tallest: Float): Color? = url?.let { known.get("$tallest $it") }
+
+    fun know(url: String, tallest: Float, tint: Color) {
+        known.put("$tallest $url", tint)
+    }
 
     /**
      * The colour of the foot of [url]'s picture, made richer and kept dark; null when it doesn't

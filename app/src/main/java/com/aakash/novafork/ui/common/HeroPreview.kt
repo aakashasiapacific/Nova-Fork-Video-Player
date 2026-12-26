@@ -225,6 +225,11 @@ internal fun rememberTopBrightness(model: String?): Float? {
 
 private val knownBrightness = LruCache<String, Float>(64)
 
+/** Written down by an earlier start (see [OpeningPictures]). */
+internal fun knowTopBrightness(model: String, brightness: Float) {
+    knownBrightness.put(model, brightness)
+}
+
 /** How bright the top of [model] is; remembered, so the clock is right from the first moment the next time. */
 internal suspend fun topBrightness(context: Context, model: String, loader: ImageLoader = context.imageLoader): Float? {
     knownBrightness.get(model)?.let { return it }
