@@ -33,8 +33,16 @@ def adb(cmd, **kw):
     return sh("adb " + cmd, **kw)
 
 
-def shell(cmd, **kw):
-    return sh(["adb", "shell", cmd] if False else "adb shell " + quote(cmd), **kw)
+def shell(cmd, timeout=150, **kw):
+    try:
+        out = sh("adb shell " + quote(cmd), timeout=timeout, **kw)
+    except subprocess.TimeoutExpired:
+        out = "error: no answer"
+    if out.startswith(("adb: no devices", "error: no devices", "error: no answer", "adb: device offline", "error: device offline")):
+        # Nothing more comes from it: what there is gets published, and the run fails at once.
+        log("THE EMULATOR STOPPED at:", cmd[:200])
+        raise SystemExit(1)
+    return out
 
 
 def quote(s):
