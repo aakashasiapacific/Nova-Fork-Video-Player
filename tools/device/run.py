@@ -29,40 +29,28 @@ def step(f, *a):
 
 def bench():
     """
-    Both builds in turns: the very first start after an install, later starts as it was installed, and starts
-    once Android has compiled it from its profile; from storage ("files read") and with its files still in memory.
+    Both builds in turns, as an install by hand leaves them, from storage ("read") and with the app's files still
+    in memory ("kept"): first without drawing, then with it. This emulator draws in software and takes longer
+    over the first picture than the whole rest of a start; a phone's graphics chip takes a moment. Without
+    drawing, what is left is the app's part and Android's.
     """
-    # A quarter of the pixels: the emulator draws on the processor, which no phone does.
+    # A quarter of the pixels, for the starts that draw.
     n.shell("wm size 540x1170; wm density 225")
     for r in range(4):
         for name, apk in (("306", BASE), ("new", NEW)):
             n.install(apk)
             if r == 0:
                 n.log(name, "after install:", n.dexopt_state())
-            n.trace(f"st_{name}_first_{r}", 5)
+            n.shell("setprop debug.hwui.drawing_enabled false")
+            n.trace(f"st_{name}_first_{r}", 5, own=True)
             n.launch(5)
+            for i in range(4):
+                n.trace(f"st_{name}_kept_{r}{i}", 5, drop=False, own=True)
             for i in range(2):
-                n.trace(f"st_{name}_installed-read_{r}{i}", 5)
-                n.trace(f"st_{name}_installed-kept_{r}{i}", 5, drop=False)
-    for r in range(2):
-        for name, apk in (("306", BASE), ("new", NEW)):
-            n.install(apk)
-            n.shell(f"cmd package compile -m speed-profile -f {n.PKG}")
-            n.launch(5)
-            n.launch(5)
-            for i in range(3):
-                n.trace(f"st_{name}_prepared-read_{r}{i}", 5)
-                n.trace(f"st_{name}_prepared-kept_{r}{i}", 5, drop=False)
-            if r == 0:
-                # What the graphics thread makes for the first frame, by name.
-                n.shell("setprop debug.hwui.skia_tracing_enabled true; setprop debug.hwui.skia_use_perfetto_track_events false")
-                n.trace(f"skia_{name}", 5)
-                n.shell("setprop debug.hwui.skia_tracing_enabled false")
-                # Without drawing at all, if this Android can: a phone's graphics are far faster than the emulator's.
-                n.shell("setprop debug.hwui.drawing_enabled false")
-                for i in range(2):
-                    n.trace(f"st_{name}_nodraw_{i}", 5, drop=False)
-                n.shell("setprop debug.hwui.drawing_enabled true")
+                n.trace(f"st_{name}_read_{r}{i}", 5, own=True)
+            n.shell("setprop debug.hwui.drawing_enabled true")
+            for i in range(2):
+                n.trace(f"st_{name}_drawn-kept_{r}{i}", 5, drop=False, own=True)
 
 
 # Screens -----------------------------------------------------------------------------------------

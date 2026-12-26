@@ -17,6 +17,8 @@ SELECT
   round((SELECT min(ms.ts) - s.ts FROM ms, s WHERE name = 'bindApplication') / 1e6) AS bind_from,
   round((SELECT max(ms.ts + ms.dur) - s.ts FROM ms, s WHERE name = 'bindApplication') / 1e6) AS bind_to,
   round((SELECT min(ms.ts + ms.dur) - s.ts FROM ms, s WHERE name = 'activityResume') / 1e6) AS resumed,
+  -- From the screen being ready for a frame to that frame being handed over: making Home.
+  round((SELECT d.ts - max(ms.ts + ms.dur) FROM ms, d WHERE name = 'activityResume' AND ms.ts < d.ts) / 1e6) AS making,
   round((SELECT min(ms.ts) - s.ts FROM ms, s, d WHERE name GLOB 'Choreographer#doFrame*' AND ms.ts < d.ts) / 1e6) AS first_layout,
   round((SELECT max(rt.ts + rt.dur) - s.ts FROM rt, s WHERE name GLOB '*reloadGlContext*') / 1e6) AS gpu_ready,
   round((SELECT dur FROM rt WHERE name GLOB 'DrawFrame*' ORDER BY ts LIMIT 1) / 1e6) AS gpu_first,

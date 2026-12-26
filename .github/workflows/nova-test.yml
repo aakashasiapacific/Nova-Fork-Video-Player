@@ -154,8 +154,8 @@ jobs:
           sudo dmesg | tail -25 > /tmp/out/machine.txt || true; free -m >> /tmp/out/machine.txt
           curl -fsSL https://get.perfetto.dev/trace_processor -o /tmp/trace_processor && chmod +x /tmp/trace_processor && /tmp/trace_processor --version
           ls /tmp/st_*.pftrace >/dev/null 2>&1 && python3 tools/device/starts.py /tmp/trace_processor /tmp/st_*.pftrace > /tmp/out/starts.txt 2>&1 || true
-          cp /tmp/st_306_installed-kept_00.pftrace /tmp/trace_306.pftrace 2>/dev/null || true
-          cp /tmp/st_new_installed-kept_00.pftrace /tmp/trace_new.pftrace 2>/dev/null || true
+          cp /tmp/st_306_kept_00.pftrace /tmp/trace_306.pftrace 2>/dev/null || true
+          cp /tmp/st_new_kept_00.pftrace /tmp/trace_new.pftrace 2>/dev/null || true
           rm -f /tmp/st_*.pftrace
           for t in /tmp/*.pftrace; do [ -f "$t" ] && python3 tools/device/trace.py /tmp/trace_processor "$t" > "/tmp/out/trace_$(basename "$t" .pftrace).txt" 2>&1 || true; done
       - name: Publish

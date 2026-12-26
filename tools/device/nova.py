@@ -206,9 +206,11 @@ def report(rounds):
             f.write(json.dumps({**line, "runs": runs}) + "\n")
 
 
-def trace(name, seconds=7, drop=True):
-    """A system trace of one cold start, for tools/device/trace.sql and starts.sql."""
+def trace(name, seconds=7, drop=True, own=False):
+    """A system trace of one cold start, for tools/device/trace.sql and starts.sql. [own]: also what the app measured itself."""
     shell(f"am force-stop {PKG}")
+    if own:
+        adb("logcat -c")
     if drop:
         shell("sync; echo 3 > /proc/sys/vm/drop_caches")
     time.sleep(1.2)
@@ -220,6 +222,9 @@ def trace(name, seconds=7, drop=True):
     p.communicate(timeout=60)
     adb(f"pull /data/misc/perfetto-traces/{name}.pftrace /tmp/{name}.pftrace")
     shell(f"rm -f /data/misc/perfetto-traces/{name}.pftrace")
+    if own:
+        time.sleep(1)
+        log("OWN", name, adb("logcat -d -s NovaStart:I | grep -o 'drawn.*'").strip())
     home()
 
 
