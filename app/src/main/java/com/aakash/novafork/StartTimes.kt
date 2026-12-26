@@ -54,6 +54,9 @@ object StartTimes {
     /** Set once the first start of this process is written down (or there is none to write). */
     private var done = false
 
+    /** Home has been on screen: what comes to it from here on may arrive with a movement. */
+    val homeShown: Boolean get() = drawnAt != 0L
+
     fun onAppCreate() {
         appAt = SystemClock.elapsedRealtime()
     }

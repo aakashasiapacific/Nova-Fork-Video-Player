@@ -6,6 +6,7 @@ import android.graphics.SurfaceTexture
 import android.graphics.drawable.BitmapDrawable
 import android.os.ParcelFileDescriptor
 import android.util.Log
+import android.util.LruCache
 import android.view.Surface
 import android.view.TextureView
 import androidx.compose.animation.core.animateFloatAsState
@@ -22,6 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
+import coil.ImageLoader
 import coil.imageLoader
 import coil.request.ImageRequest
 import coil.request.SuccessResult
@@ -215,26 +217,30 @@ private class PreviewPlayer(private val context: Context) {
 @Composable
 internal fun rememberTopBrightness(model: String?): Float? {
     val context = LocalContext.current
-    val brightness by produceState<Float?>(initialValue = null, model) {
+    val brightness by produceState(model?.let { knownBrightness.get(it) }, model) {
         value = if (model == null) null else topBrightness(context, model)
     }
     return brightness
 }
 
-private suspend fun topBrightness(context: Context, model: String): Float? {
+private val knownBrightness = LruCache<String, Float>(64)
+
+/** How bright the top of [model] is; remembered, so the clock is right from the first moment the next time. */
+internal suspend fun topBrightness(context: Context, model: String, loader: ImageLoader = context.imageLoader): Float? {
+    knownBrightness.get(model)?.let { return it }
     val request = ImageRequest.Builder(context)
         .data(model)
         .size(BRIGHTNESS_SAMPLE_PX)
         .allowHardware(false)
         .build()
     val bitmap = try {
-        ((context.imageLoader.execute(request) as? SuccessResult)?.drawable as? BitmapDrawable)?.bitmap
+        ((loader.execute(request) as? SuccessResult)?.drawable as? BitmapDrawable)?.bitmap
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
         null
     } ?: return null
-    return withContext(Dispatchers.Default) { averageLuminance(bitmap, topFraction = 0.12f) }
+    return withContext(Dispatchers.Default) { averageLuminance(bitmap, topFraction = 0.12f) }?.also { knownBrightness.put(model, it) }
 }
 
 /** Mean luminance of the top [topFraction] of [bitmap]. */

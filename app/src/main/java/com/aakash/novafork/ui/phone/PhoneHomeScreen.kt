@@ -1,5 +1,6 @@
 package com.aakash.novafork.ui.phone
 
+import android.content.res.Configuration
 import androidx.compose.runtime.SideEffect
 import com.aakash.novafork.ui.common.HomeRow
 import com.aakash.novafork.ui.common.LocalHomeRows
@@ -76,6 +77,7 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -87,6 +89,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.currentStateAsState
 import com.aakash.novafork.R
+import com.aakash.novafork.StartTimes
+import com.aakash.novafork.data.HeroStyle
 import com.aakash.novafork.ui.adaptive.LocalNovaDimens
 import com.aakash.novafork.ui.common.BackdropArt
 import com.aakash.novafork.ui.common.DeviceAccessCard
@@ -113,6 +117,7 @@ import com.aakash.novafork.ui.common.VideoMenuBox
 import com.aakash.novafork.ui.common.bottomScrim
 import com.aakash.novafork.ui.common.deviceAccessNotice
 import com.aakash.novafork.ui.common.fadeEndEdge
+import com.aakash.novafork.ui.common.heroPictures
 import com.aakash.novafork.ui.common.metaLine
 import com.aakash.novafork.ui.common.rememberRowSnap
 import com.aakash.novafork.ui.common.softTopEdge
@@ -199,8 +204,10 @@ private fun HomeFeed(home: HomeUi, scan: ScanUi, permission: PermissionUi, actio
     val resumed = lifecycleState.isAtLeast(Lifecycle.State.RESUMED)
     // The hero's picture runs under the status bar, in portrait as in landscape: its icons
     // follow the picture (owner: no black shade under the clock).
+    val upright = LocalConfiguration.current.let { it.orientation != Configuration.ORIENTATION_LANDSCAPE } && LocalHeroStyle.current == HeroStyle.BACKDROP
     PictureStatusBar(
-        model = home.hero.getOrNull(pagerState.settledPage)?.artwork?.let { it.backdropUrl ?: it.stillUrl ?: it.posterUrl },
+        // The picture that is shown: upright it is the portrait key art, which can be bright where the backdrop is dark.
+        model = home.hero.getOrNull(pagerState.settledPage)?.artwork?.let { art -> heroPictures(art, wide = !upright).firstOrNull { it != art.frameSource } },
         active = hasHero && heroOnScreen,
     )
     // Rest when idle: only in the real app (previews and tests never rest), at the very top of
@@ -428,7 +435,8 @@ private const val RowEntranceTotalMs = RowEntranceStepMs * (RowEntranceCount - 1
 
 @Composable
 private fun rememberRowEntrance(): Animatable<Float, AnimationVector1D> {
-    var played by rememberSaveable { mutableStateOf(false) }
+    // A row the app opens with is simply there, like the rest of the page.
+    var played by rememberSaveable { mutableStateOf(!StartTimes.homeShown) }
     val clock = remember { Animatable(if (played) RowEntranceTotalMs else 0f) }
     LaunchedEffect(Unit) {
         if (!played) {

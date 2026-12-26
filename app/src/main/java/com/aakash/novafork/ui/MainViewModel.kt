@@ -579,10 +579,16 @@ class MainViewModel(app: Application, private val savedState: SavedStateHandle) 
     init {
         keepPages()
         viewModelScope.launch(Dispatchers.Default) { buildScreens() }
-        launchSafely("Couldn't scan the library") { library.refreshAll() }
+        // With last time's Home on screen nobody waits for the scan: it runs once the app is open.
+        val showsLastHome = !screens.value.home.isEmpty
+        launchSafely("Couldn't scan the library") {
+            if (showsLastHome) graph.awaitOpened()
+            library.refreshAll()
+        }
         // Weekly automatic backup: on start, if the last one is a week old, write one quietly.
         graph.appScope.launch {
             try {
+                if (showsLastHome) graph.awaitOpened()
                 withContext(Dispatchers.IO) { publishAutoBackup() }
                 if (autoBackup.runIfDue() != null) withContext(Dispatchers.IO) { publishAutoBackup() }
             } catch (e: CancellationException) {

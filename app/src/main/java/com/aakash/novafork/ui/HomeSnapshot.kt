@@ -95,6 +95,9 @@ object HomeSnapshot {
         thread(name = "home-snapshot") { task.home.run() }
     }
 
+    /** The snapshot being read ahead, once it is read; null when there is none or it has been used. */
+    fun peek(): HomeUi? = ahead.get()?.home?.get()
+
     fun read(dir: File): HomeUi? {
         val file = file(dir)
         // Used once, and only while the file is still the one it was read from.

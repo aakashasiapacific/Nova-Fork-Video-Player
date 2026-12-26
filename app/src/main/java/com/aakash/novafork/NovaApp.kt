@@ -9,6 +9,8 @@ import coil.ImageLoaderFactory
 import com.aakash.novafork.ui.AppLock
 import com.aakash.novafork.ui.HomeSnapshot
 import com.aakash.novafork.ui.MainActivity
+import com.aakash.novafork.ui.common.OpeningPictures
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
@@ -26,11 +28,15 @@ class NovaApp : Application(), ImageLoaderFactory {
         HomeSnapshot.readAhead(filesDir)
         com.aakash.novafork.player.MediaSource.loadPerVideoDecoding(this)
         graph = AppGraph(this)
+        graph.appScope.launch(Dispatchers.IO) {
+            OpeningPictures.load(this@NovaApp, { graph.imageLoader }, HomeSnapshot.peek()?.hero?.firstOrNull(), graph.settings.settings.value.heroStyle)
+        }
         registerActivityLifecycleCallbacks(MainScreenLaunches())
         // Preferences › Appearance › Lock Nova Fork: covers every activity until the owner is confirmed.
         AppLock.install(this)
         // Preferences › Sources › Scan schedule: keeps the background scan in step with the setting.
         graph.appScope.launch {
+            graph.awaitOpened()
             graph.settings.settings
                 .map { it.scanEveryHours }
                 .distinctUntilChanged()

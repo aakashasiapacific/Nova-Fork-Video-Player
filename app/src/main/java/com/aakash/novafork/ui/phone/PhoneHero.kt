@@ -1,6 +1,5 @@
 package com.aakash.novafork.ui.phone
 
-import android.graphics.drawable.BitmapDrawable
 import android.os.SystemClock
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedContent
@@ -85,16 +84,15 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil.imageLoader
-import coil.request.ImageRequest
 import com.aakash.novafork.R
 import com.aakash.novafork.StartTimes
 import com.aakash.novafork.data.HeroStyle
 import com.aakash.novafork.ui.adaptive.LocalDeviceLayout
 import com.aakash.novafork.ui.adaptive.LocalNovaDimens
-import com.aakash.novafork.ui.audio.coverColors
 import com.aakash.novafork.ui.common.fadeLastLine
 import com.aakash.novafork.ui.common.ArtImage
 import com.aakash.novafork.ui.common.ArtPlaceholder
+import com.aakash.novafork.ui.common.ArtTints
 import com.aakash.novafork.ui.common.BackdropArt
 import com.aakash.novafork.ui.common.HeroTitle
 import com.aakash.novafork.ui.common.HeroVideoPreview
@@ -106,8 +104,10 @@ import com.aakash.novafork.ui.common.LocalHeroStyle
 import com.aakash.novafork.ui.common.Motion
 import com.aakash.novafork.ui.common.NovaIcon
 import com.aakash.novafork.ui.common.PosterArt
+import com.aakash.novafork.ui.common.UPRIGHT_HERO
 import com.aakash.novafork.ui.common.easedVerticalFade
 import com.aakash.novafork.ui.common.glassRim
+import com.aakash.novafork.ui.common.heroPictures
 import com.aakash.novafork.ui.common.metaLine
 import com.aakash.novafork.ui.common.popOnChange
 import com.aakash.novafork.ui.common.pressScale
@@ -412,10 +412,10 @@ private fun DetailsStyleHeroPage(
         return
     }
     val style = LocalHeroStyle.current
-    // The page behind the hero carries on the backdrop's own colour (owner: the poster's clashed
-    // with the backdrop): the shade of the backdrop's foot, fading into black above Continue
+    // The page behind the hero carries on the colour of the picture it shows (owner: the poster's
+    // clashed with the backdrop): the shade of that picture's foot, fading into black above Continue
     // Watching, so the picture flows into it.
-    val tint = rememberArtTint(hero.artwork.backdropUrl ?: hero.artwork.stillUrl ?: hero.artwork.posterUrl)
+    val tint = rememberArtTint(heroPictures(hero.artwork, wide = style != HeroStyle.BACKDROP).firstOrNull(), if (style == HeroStyle.BACKDROP) UPRIGHT_HERO else 1f)
     // Read only while drawing: it eases in as the hero turns, and read here it built this page again every frame.
     val eased = animateColorAsState(tint, tween(600), label = "heroTint")
     Column(
@@ -615,7 +615,7 @@ private fun BothHeroHeader(hero: HeroUi) {
 /** Portrait key art when TMDB has it, else the backdrop, cropped from the top: what fills a square hero. */
 @Composable
 private fun PortraitHeroArt(artwork: Artwork, modifier: Modifier = Modifier) {
-    val candidates = listOfNotNull(artwork.tallUrl, artwork.backdropUrl, artwork.stillUrl, artwork.frameSource, artwork.posterUrl).distinct()
+    val candidates = remember(artwork) { heroPictures(artwork, wide = false) }
     ArtImage(
         candidates = candidates,
         contentDescription = null,
@@ -837,7 +837,7 @@ private fun RoundHeroButton(
  */
 @Composable
 private fun WideHeroArt(artwork: Artwork, modifier: Modifier = Modifier, alignment: Alignment = Alignment.TopCenter) {
-    val candidates = listOfNotNull(artwork.backdropUrl, artwork.stillUrl, artwork.frameSource, artwork.tallUrl, artwork.posterUrl).distinct()
+    val candidates = remember(artwork) { heroPictures(artwork, wide = true) }
     ArtImage(
         candidates = candidates,
         contentDescription = null,
@@ -898,17 +898,15 @@ private fun MuteButton(muted: Boolean, onClick: () -> Unit) {
     }
 }
 
-/** The colour of the bottom of [url]'s picture, made richer and kept dark; clear until it is known. */
+/**
+ * The colour of the foot of [url]'s picture, made richer and kept dark; clear until it is known.
+ * [tallest]: how much of a tall picture shows, as its height over its width (see [ArtTints]).
+ */
 @Composable
-internal fun rememberArtTint(url: String?): Color {
+internal fun rememberArtTint(url: String?, tallest: Float = 1f): Color {
     val context = LocalContext.current
-    val tint by produceState(Color.Transparent, url) {
-        value = url?.let {
-            runCatching {
-                val request = ImageRequest.Builder(context).data(it).size(24).allowHardware(false).build()
-                (context.imageLoader.execute(request).drawable as? BitmapDrawable)?.bitmap?.let { bitmap -> coverColors(bitmap).bottom }
-            }.getOrNull()
-        } ?: Color.Transparent
+    val tint by produceState(ArtTints.of(url, tallest) ?: Color.Transparent, url) {
+        value = url?.let { ArtTints.find(context, context.imageLoader, it, tallest) } ?: Color.Transparent
     }
     return tint
 }
