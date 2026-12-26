@@ -1,0 +1,105 @@
+device: google/sdk_gphone64_x86_64/emu64xa:16/BE2A.250530.026.F3/13894323:userdebug/dev-keys Physical size: 1080x2340 Physical density: 450 4 cores
+videos in MediaStore: 69
+songs in MediaStore: 28
+-- seed took 145 s
+install 306.apk Performing Streamed Install
+Success
+first screen: ['The Batman', '★ 7.7 · 2022 · 2h 57m · Crime, Mystery, Thriller', 'Play', 'Add to Favorites', 'Add to Watchlist', 'Library', 'Favorites', '0', 'All Videos', '38', 'History', 'Surprise Me', 'Coming Up', 'Streams and playlists']
+not looked up yet: 0
+
+databases: ['nova.db', 'nova.db-shm', 'nova.db-wal']
+in progress: 5
+
+-- first_run took 69 s
+install base.apk Performing Streamed Install
+Success
+306 after install: path: /data/app/~~x3y-mvQ6wEwYLVOiqbZAbw==/com.aakash.novafork-YcztiAwmZWY0YoNLR1-6nA==/base.apk x86_64: [status=verify] [reason=install] [primary-abi] [location is /data/app/~~x3y-mvQ6wEwYLVOiqbZAbw==/com.aakash.novafork-YcztiAwmZWY0YoNLR1-6nA==/oat/x86_64/base.odex]
+OWN st_306_first_0 drawn 827 ms, picture 827 ms, app 86, screen 127, from process
+OWN st_306_kept_00 drawn 870 ms, picture 870 ms, app 39, screen 50, from process
+OWN st_306_kept_01 drawn 867 ms, picture 867 ms, app 58, screen 123, from process
+OWN st_306_kept_02 drawn 898 ms, picture 898 ms, app 57, screen 146, from process
+OWN st_306_kept_03 drawn 848 ms, picture 848 ms, app 64, screen 107, from process
+OWN st_306_read_00 drawn 904 ms, picture 904 ms, app 103, screen 180, from process
+OWN st_306_read_01 drawn 1039 ms, picture 1040 ms, app 68, screen 111, from process
+OWN st_306_drawn-kept_00 drawn 1689 ms, picture 1689 ms, app 99, screen 132, from process
+OWN st_306_drawn-kept_01 drawn 1767 ms, picture 1767 ms, app 28, screen 61, from process
+install new.apk Performing Streamed Install
+Success
+new after install: path: /data/app/~~O_zRJ50KwcNHkcXHTPq8ug==/com.aakash.novafork-ADH6Nkl1vhnv_oQSQQOR2g==/base.apk x86_64: [status=speed-profile] [reason=install] [primary-abi] [location is /data/app/~~O_zRJ50KwcNHkcXHTPq8ug==/com.aakash.novafork-ADH6Nkl1vhnv_oQSQQOR2g==/oat/x86_64/base.odex]
+OWN st_new_first_0 drawn 681 ms, picture 681 ms, app 149, screen 201, from process
+OWN st_new_kept_00 drawn 725 ms, picture 725 ms, app 77, screen 135, from process
+OWN st_new_kept_01 drawn 723 ms, picture 723 ms, app 43, screen 125, from process
+OWN st_new_kept_02 drawn 825 ms, picture 825 ms, app 70, screen 100, from process
+OWN st_new_kept_03 drawn 623 ms, picture 623 ms, app 60, screen 101, from process
+OWN st_new_read_00 drawn 765 ms, picture 765 ms, app 248, screen 337, from process
+OWN st_new_read_01 drawn 829 ms, picture 829 ms, app 111, screen 164, from process
+OWN st_new_drawn-kept_00 drawn 2202 ms, picture 2202 ms, app 66, screen 133, from process
+OWN st_new_drawn-kept_01 drawn 1995 ms, picture 1995 ms, app 35, screen 88, from process
+install base.apk Performing Streamed Install
+Success
+OWN st_306_first_1 drawn 984 ms, picture 984 ms, app 535, screen 579, from process
+OWN st_306_kept_10 drawn 881 ms, picture 881 ms, app 49, screen 101, from process
+OWN st_306_kept_11 drawn 859 ms, picture 860 ms, app 36, screen 73, from process
+OWN st_306_kept_12 drawn 849 ms, picture 849 ms, app 23, screen 73, from process
+OWN st_306_kept_13 drawn 797 ms, picture 797 ms, app 65, screen 91, from process
+OWN st_306_read_10 drawn 395 ms, picture 395 ms, app 59, screen 75, from process
+OWN st_306_read_11 drawn 914 ms, picture 914 ms, app 487, screen 513, from process
+OWN st_306_drawn-kept_10 drawn 1771 ms, picture 1771 ms, app 51, screen 84, from process
+OWN st_306_drawn-kept_11 drawn 1941 ms, picture 1941 ms, app 55, screen 94, from process
+install new.apk Performing Streamed Install
+Success
+OWN st_new_first_1 drawn 286 ms, picture 286 ms, app 72, screen 93, from process
+OWN st_new_kept_10 drawn 930 ms, picture 930 ms, app 64, screen 132, from process
+OWN st_new_kept_11 drawn 657 ms, picture 657 ms, app 36, screen 84, from process
+OWN st_new_kept_12 drawn 718 ms, picture 718 ms, app 78, screen 125, from process
+OWN st_new_kept_13 drawn 682 ms, picture 682 ms, app 18, screen 78, from process
+OWN st_new_read_10 drawn 258 ms, picture 258 ms, app 61, screen 75, from process
+OWN st_new_read_11 drawn 270 ms, picture 270 ms, app 51, screen 65, from process
+OWN st_new_drawn-kept_10 drawn 2067 ms, picture 2067 ms, app 40, screen 149, from process
+OWN st_new_drawn-kept_11 drawn 1897 ms, picture 1897 ms, app 49, screen 101, from process
+install base.apk Performing Streamed Install
+Success
+OWN st_306_first_2 drawn 1018 ms, picture 1018 ms, app 523, screen 561, from process
+OWN st_306_kept_20 drawn 868 ms, picture 869 ms, app 45, screen 69, from process
+OWN st_306_kept_21 drawn 862 ms, picture 862 ms, app 107, screen 219, from process
+OWN st_306_kept_22 drawn 833 ms, picture 833 ms, app 57, screen 109, from process
+OWN st_306_kept_23 drawn 834 ms, picture 834 ms, app 51, screen 130, from process
+OWN st_306_read_20 drawn 446 ms, picture 446 ms, app 43, screen 56, from process
+OWN st_306_read_21 drawn 725 ms, picture 725 ms, app 300, screen 353, from process
+OWN st_306_drawn-kept_20 drawn 1645 ms, picture 1645 ms, app 45, screen 65, from process
+OWN st_306_drawn-kept_21 drawn 1763 ms, picture 1763 ms, app 50, screen 124, from process
+install new.apk Performing Streamed Install
+Success
+OWN st_new_first_2 drawn 1080 ms, picture 1080 ms, app 398, screen 440, from process
+OWN st_new_kept_20 drawn 778 ms, picture 778 ms, app 69, screen 145, from process
+OWN st_new_kept_21 drawn 649 ms, picture 649 ms, app 42, screen 126, from process
+OWN st_new_kept_22 drawn 697 ms, picture 697 ms, app 101, screen 129, from process
+OWN st_new_kept_23 drawn 632 ms, picture 632 ms, app 66, screen 102, from process
+OWN st_new_read_20 drawn 691 ms, picture 691 ms, app 108, screen 161, from process
+OWN st_new_read_21 drawn 338 ms, picture 338 ms, app 122, screen 146, from process
+OWN st_new_drawn-kept_20 drawn 2096 ms, picture 2096 ms, app 51, screen 79, from process
+OWN st_new_drawn-kept_21 drawn 1989 ms, picture 1989 ms, app 49, screen 172, from process
+install base.apk Performing Streamed Install
+Success
+OWN st_306_first_3 drawn 913 ms, picture 913 ms, app 119, screen 183, from process
+OWN st_306_kept_30 drawn 887 ms, picture 887 ms, app 50, screen 137, from process
+OWN st_306_kept_31 drawn 950 ms, picture 950 ms, app 112, screen 180, from process
+OWN st_306_kept_32 drawn 912 ms, picture 912 ms, app 59, screen 119, from process
+OWN st_306_kept_33 drawn 809 ms, picture 809 ms, app 58, screen 114, from process
+OWN st_306_read_30 drawn 1055 ms, picture 1055 ms, app 645, screen 687, from process
+OWN st_306_read_31 drawn 1032 ms, picture 1032 ms, app 590, screen 606, from process
+OWN st_306_drawn-kept_30 drawn 1639 ms, picture 1639 ms, app 59, screen 77, from process
+OWN st_306_drawn-kept_31 drawn 1679 ms, picture 1679 ms, app 51, screen 84, from process
+install new.apk Performing Streamed Install
+Success
+OWN st_new_first_3 drawn 762 ms, picture 762 ms, app 140, screen 211, from process
+OWN st_new_kept_30 drawn 701 ms, picture 701 ms, app 71, screen 129, from process
+OWN st_new_kept_31 drawn 629 ms, picture 629 ms, app 37, screen 104, from process
+OWN st_new_kept_32 drawn 582 ms, picture 582 ms, app 60, screen 121, from process
+OWN st_new_kept_33 drawn 854 ms, picture 854 ms, app 50, screen 104, from process
+OWN st_new_read_30 drawn 749 ms, picture 749 ms, app 483, screen 523, from process
+OWN st_new_read_31 drawn 750 ms, picture 750 ms, app 140, screen 208, from process
+OWN st_new_drawn-kept_30 drawn 2305 ms, picture 2305 ms, app 48, screen 68, from process
+OWN st_new_drawn-kept_31 drawn 1987 ms, picture 1987 ms, app 66, screen 87, from process
+-- bench took 655 s
+crashes: 

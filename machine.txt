@@ -1,0 +1,28 @@
+[   38.975010] pci_bus 11dc:00: No busn resource found for root bus, will use [bus 00-ff]
+[   38.978685] pci 11dc:00:02.0: [15b3:1016] type 00 class 0x020000 PCIe Endpoint
+[   38.983421] pci 11dc:00:02.0: BAR 0 [mem 0xfc0000000-0xfc00fffff 64bit pref]
+[   38.984368] pci 11dc:00:02.0: enabling Extended Tags
+[   38.994467] pci 11dc:00:02.0: 0.000 Gb/s available PCIe bandwidth, limited by Unknown x0 link at 11dc:00:02.0 (capable of 63.008 Gb/s with 8.0 GT/s PCIe x8 link)
+[   39.001575] pci_bus 11dc:00: busn_res: [bus 00-ff] end is updated to 00
+[   39.001585] pci 11dc:00:02.0: BAR 0 [mem 0xfc0000000-0xfc00fffff 64bit pref]: assigned
+[   39.228919] mlx5_core 11dc:00:02.0: enabling device (0000 -> 0002)
+[   39.232360] mlx5_core 11dc:00:02.0: firmware version: 14.30.5026
+[   39.369495] mlx5_core 11dc:00:02.0: Flow counters bulk query buffer size increased, bulk_query_len(8)
+[   39.450265] hv_netvsc 7ced8dc7-db09-7ced-8dc7-db097ced8dc7 eth0: VF registering: eth1
+[   39.450312] mlx5_core 11dc:00:02.0 eth1: joined to eth0
+[   39.451003] mlx5_core 11dc:00:02.0: MLX5E: StrdRq(0) RqSz(1024) StrdSz(256) RxCqeCmprss(0 basic)
+[   39.467234] mlx5_core 11dc:00:02.0 enP4572s1: renamed from eth1
+[   39.499704] MACsec IEEE 802.1AE
+[   39.611128] mlx5_core 11dc:00:02.0 enP4572s1: Link up
+[   39.636274] hv_netvsc 7ced8dc7-db09-7ced-8dc7-db097ced8dc7 eth0: Data path switched to VF: enP4572s1
+[   39.636502] mlx5_core 11dc:00:02.0 mlx5_0: Port: 1 Link ACTIVE
+[   49.051120] hv_balloon: Max. dynamic memory size: 16384 MB
+[  163.307578] audit: type=1400 audit(1798265717.146:192): apparmor="DENIED" operation="open" class="file" profile="who" name="/etc/nsswitch.conf" pid=3854 comm="who" requested_mask="r" denied_mask="r" fsuid=0 ouid=0
+[  163.307605] audit: type=1400 audit(1798265717.146:193): apparmor="DENIED" operation="open" class="file" profile="who" name="/etc/passwd" pid=3854 comm="who" requested_mask="r" denied_mask="r" fsuid=0 ouid=0
+[  163.448665] audit: type=1400 audit(1798265717.287:194): apparmor="DENIED" operation="open" class="file" profile="who" name="/etc/nsswitch.conf" pid=3859 comm="who" requested_mask="r" denied_mask="r" fsuid=0 ouid=0
+[  163.448684] audit: type=1400 audit(1798265717.287:195): apparmor="DENIED" operation="open" class="file" profile="who" name="/etc/passwd" pid=3859 comm="who" requested_mask="r" denied_mask="r" fsuid=0 ouid=0
+[  204.557699] kvm: kvm [4090]: vcpu0, guest rIP: 0xffffffffb7a09cbd Unhandled WRMSR(0xc0010007) = 0xffff
+[  861.130720] hrtimer: interrupt took 7264 ns
+               total        used        free      shared  buff/cache   available
+Mem:           15983        6108         170          47       10096        9874
+Swap:           3071           0        3071
