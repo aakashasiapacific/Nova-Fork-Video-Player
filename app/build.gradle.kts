@@ -6,7 +6,10 @@ plugins {
     id("com.google.devtools.ksp")
 }
 
-val buildNumber = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
+// Test builds (nova-test.yml) say their own number: their workflow counts its runs from 1, and an
+// APK only installs over one with the same number or a lower one.
+val buildNumber = (System.getenv("NOVA_BUILD_NUMBER") ?: System.getenv("GITHUB_RUN_NUMBER"))?.toIntOrNull() ?: 1
+val testRun = System.getenv("NOVA_TEST_RUN")?.toIntOrNull()
 
 // Optional built-in TMDB key: set the TMDB_API_KEY repository secret (CI) or a gradle property.
 // With it posters work with no setup; a key pasted in Settings wins over it.
@@ -37,7 +40,7 @@ android {
         minSdk = 26
         targetSdk = 36
         versionCode = buildNumber
-        versionName = "1.0.$buildNumber"
+        versionName = "1.0.$buildNumber" + (testRun?.let { "-test.$it" } ?: "")
         buildConfigField("String", "TMDB_API_KEY", "\"$tmdbKey\"")
         buildConfigField("String", "OPENSUBTITLES_API_KEY", "\"$openSubtitlesKey\"")
     }

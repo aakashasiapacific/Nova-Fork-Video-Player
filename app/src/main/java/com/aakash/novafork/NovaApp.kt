@@ -22,6 +22,7 @@ class NovaApp : Application(), ImageLoaderFactory {
         // First, so a crash anywhere below still leaves a report for the next start.
         CrashReporter.install(this)
         super.onCreate()
+        StartTimes.onAppCreate()
         HomeSnapshot.readAhead(filesDir)
         com.aakash.novafork.player.MediaSource.loadPerVideoDecoding(this)
         graph = AppGraph(this)

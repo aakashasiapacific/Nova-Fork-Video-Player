@@ -91,6 +91,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.currentStateAsState
 import com.aakash.novafork.R
+import com.aakash.novafork.StartTimes
 import com.aakash.novafork.ui.adaptive.LocalNovaDimens
 import com.aakash.novafork.ui.audio.LocalNowPlayingSheet
 import com.aakash.novafork.ui.common.ArtImage
@@ -220,7 +221,12 @@ internal fun BackdropPosterHeader(
                     },
                 ),
         ) {
-            BackdropArt(artwork = artwork, modifier = Modifier.fillMaxSize().then(if (drift) Modifier.slowZoom() else Modifier))
+            BackdropArt(
+                artwork = artwork,
+                modifier = Modifier.fillMaxSize().then(if (drift) Modifier.slowZoom() else Modifier),
+                // Only Home's hero drifts.
+                onShown = { if (drift) StartTimes.onPicture() },
+            )
             Box(
                 Modifier
                     .fillMaxSize()

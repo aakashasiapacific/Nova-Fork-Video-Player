@@ -40,6 +40,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.aakash.novafork.data.StoragePermissions
 import com.aakash.novafork.data.backup.BackupManager
 import com.aakash.novafork.NovaApp
+import com.aakash.novafork.StartTimes
 import com.aakash.novafork.player.PlayerIntents
 import com.aakash.novafork.player.VlcEngine
 import com.aakash.novafork.ui.audio.LocalMusicEnabled
@@ -325,7 +326,11 @@ class MainActivity : ComponentActivity() {
             object : android.view.ViewTreeObserver.OnPreDrawListener {
                 override fun onPreDraw(): Boolean {
                     val ready = viewModel.state.value.libraryLoaded || android.os.SystemClock.uptimeMillis() >= giveUpAt
-                    if (ready) content.viewTreeObserver.removeOnPreDrawListener(this)
+                    if (ready) {
+                        content.viewTreeObserver.removeOnPreDrawListener(this)
+                        // Behind this frame in the queue, so it runs once the frame has been drawn.
+                        content.post { StartTimes.onDrawn() }
+                    }
                     return ready
                 }
             },
@@ -333,6 +338,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        StartTimes.onScreenCreate()
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         com.aakash.novafork.ui.common.EpisodeView.load(this)
@@ -387,6 +393,10 @@ class MainActivity : ComponentActivity() {
         }
         holdLaunchScreenUntilLoaded()
         warmVideoEngine()
+        lifecycleScope.launch {
+            delay(KEEP_START_TIME_MS)
+            StartTimes.keep(applicationContext)
+        }
         if (savedInstanceState == null) openShortcut(intent)
         lifecycleScope.launch {
             // Queues resolve in the background (folder, season, playlist); play each one once.
@@ -670,6 +680,9 @@ class MainActivity : ComponentActivity() {
         const val SPLASH_FADE_MS = 260L
         const val COLD_START_HOLD_MS = 800L
         const val WARM_ENGINE_DELAY_MS = 2_500L
+
+        /** By now Home and its picture are there, and writing down how long that took is in nobody's way. */
+        const val KEEP_START_TIME_MS = 4_000L
 
         /** The navigation bar scrim enableEdgeToEdge uses on Android 8.0, which has no dark nav icons. */
         val DARK_SCRIM = Color.argb(0x80, 0x1b, 0x1b, 0x1b)

@@ -9,10 +9,6 @@ on:
 permissions:
   contents: write
 
-concurrency:
-  group: nova-test
-  cancel-in-progress: false
-
 env:
   # The build number of the next real build, so that one installs over a test build and a test build over 306.
   NOVA_BUILD_NUMBER: "307"
@@ -108,7 +104,6 @@ jobs:
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null
           export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
-          (yes || true) | sdkmanager --licenses >/dev/null 2>&1 || true
           export ANDROID_AVD_HOME="$HOME/.android/avd" && mkdir -p "$ANDROID_AVD_HOME"
           IMAGE="system-images;android-$API;google_apis;x86_64"
           sdkmanager --install "emulator" "platform-tools" "$IMAGE"  > /tmp/sdk.txt 2>&1

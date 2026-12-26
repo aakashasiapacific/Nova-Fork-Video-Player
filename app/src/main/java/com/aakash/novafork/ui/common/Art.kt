@@ -64,6 +64,8 @@ fun ArtImage(
     rightSizePosters: Boolean = false,
     /** Changes the picture as it is loaded (a blur); kept with it in memory. */
     transformation: Transformation? = null,
+    /** A picture has arrived and is drawn from the next frame on. */
+    onShown: () -> Unit = {},
     placeholder: @Composable () -> Unit,
 ) {
     val context = LocalContext.current
@@ -106,7 +108,10 @@ fun ArtImage(
                 modifier = Modifier.fillMaxSize(),
                 contentScale = contentScale,
                 alignment = alignment,
-                onSuccess = { loading = false },
+                onSuccess = {
+                    loading = false
+                    onShown()
+                },
                 onError = {
                     if (useSystem) {
                         systemFailed = true
@@ -216,7 +221,7 @@ fun LandscapeArt(
 
 /** Full-bleed backdrop: backdrop, still, video frame, poster; placeholder gradient underneath. */
 @Composable
-fun BackdropArt(artwork: Artwork, modifier: Modifier = Modifier) {
+fun BackdropArt(artwork: Artwork, modifier: Modifier = Modifier, onShown: () -> Unit = {}) {
     val candidates = remember(artwork) {
         listOfNotNull(artwork.backdropUrl, artwork.stillUrl, artwork.frameSource, artwork.posterUrl)
     }
@@ -225,6 +230,7 @@ fun BackdropArt(artwork: Artwork, modifier: Modifier = Modifier) {
         contentDescription = null,
         modifier = modifier,
         frameSource = artwork.frameSource,
+        onShown = onShown,
     ) {
         ArtPlaceholder(seed = artwork.seed, title = null)
     }

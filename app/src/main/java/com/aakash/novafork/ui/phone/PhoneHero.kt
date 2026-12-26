@@ -87,6 +87,7 @@ import androidx.compose.ui.unit.dp
 import coil.imageLoader
 import coil.request.ImageRequest
 import com.aakash.novafork.R
+import com.aakash.novafork.StartTimes
 import com.aakash.novafork.data.HeroStyle
 import com.aakash.novafork.ui.adaptive.LocalDeviceLayout
 import com.aakash.novafork.ui.adaptive.LocalNovaDimens
@@ -621,6 +622,7 @@ private fun PortraitHeroArt(artwork: Artwork, modifier: Modifier = Modifier) {
         modifier = modifier,
         frameSource = artwork.frameSource,
         alignment = Alignment.TopCenter,
+        onShown = StartTimes::onPicture,
     ) {
         ArtPlaceholder(seed = artwork.seed, title = null, modifier = Modifier.fillMaxSize())
     }
@@ -842,6 +844,7 @@ private fun WideHeroArt(artwork: Artwork, modifier: Modifier = Modifier, alignme
         modifier = modifier,
         frameSource = artwork.frameSource,
         alignment = alignment,
+        onShown = StartTimes::onPicture,
     ) {
         ArtPlaceholder(seed = artwork.seed, title = null, modifier = Modifier.fillMaxSize())
     }
