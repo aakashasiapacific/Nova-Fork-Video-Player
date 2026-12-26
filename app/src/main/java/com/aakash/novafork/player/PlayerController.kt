@@ -185,7 +185,6 @@ class PlayerController(
     private val subtitleDelays = SubtitleDelays(appContext)
     private val showPreferences = ShowPreferences(appContext)
     private val audioDelays = AudioDelays(appContext)
-
     private val bookmarkStore = VideoBookmarkStore(appContext)
     private val leftPlaces = LeftPlaces()
     private var subtitleSizeJob: Job? = null

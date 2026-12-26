@@ -150,7 +150,7 @@ def held_speed(label, apk):
     n.shot(f"player_{label}")
     before = n.speed(5)
     # The player is sideways: 2340 across, 1080 down.
-    n.shell("input motionevent DOWN 600 400")
+    n.shell(f"input motionevent DOWN {n.small(600)} {n.small(400)}")
     time.sleep(1.5)
     held = n.speed(5)
     n.shot(f"held_{label}")
@@ -158,7 +158,7 @@ def held_speed(label, apk):
     time.sleep(2.5)
     inside = n.speed(6)
     n.shot(f"popup_{label}")
-    n.shell("input motionevent UP 600 400")
+    n.shell(f"input motionevent UP {n.small(600)} {n.small(400)}")
     after = n.speed(5)
     line = {"build": label, "before": before, "held": held, "popup": inside, "after the finger is lifted": after}
     n.log("SPEED", json.dumps(line))
@@ -178,6 +178,7 @@ def clean_profile():
 
 
 def profile():
+    n.smaller_screen()
     n.install(NAMED)
     n.launch(14)
     clean_profile()
@@ -226,6 +227,7 @@ def main():
     elif plan == "profile":
         step(profile)
     else:
+        n.smaller_screen()
         n.install(NEW)
         step(tour)
         step(pages)

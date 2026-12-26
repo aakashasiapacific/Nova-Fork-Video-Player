@@ -258,13 +258,28 @@ def tap(text, exact=True, nth=0, wait=1.2):
     return True
 
 
+def small(x):
+    """Places are written for a 1080 x 2340 screen; [smaller_screen] shrinks it."""
+    return round(x * SCALE)
+
+
+SCALE = 1.0
+
+
+def smaller_screen():
+    """The same page (384 x 832 dp) with fewer pixels: at 1080 x 2340 the emulator's software graphics sometimes stop for good."""
+    global SCALE
+    SCALE = 2 / 3
+    shell("wm size 720x1560; wm density 300")
+
+
 def tap_xy(x, y, wait=1.0):
-    shell(f"input tap {x} {y}")
+    shell(f"input tap {small(x)} {small(y)}")
     time.sleep(wait)
 
 
 def swipe(x0, y0, x1, y1, ms=300, wait=1.0):
-    shell(f"input swipe {x0} {y0} {x1} {y1} {ms}")
+    shell(f"input swipe {small(x0)} {small(y0)} {small(x1)} {small(y1)} {ms}")
     time.sleep(wait)
 
 
