@@ -28,24 +28,36 @@ def step(f, *a):
 # Starts ------------------------------------------------------------------------------------------
 
 def bench():
-    """Both builds in turns, as they are after an install and once Android has compiled them from their profile."""
+    """
+    Both builds in turns: the very first start after an install, later starts as it was installed, and starts
+    once Android has compiled it from its profile; from storage ("files read") and with its files still in memory.
+    """
     # A quarter of the pixels: the emulator draws on the processor, which no phone does.
     n.shell("wm size 540x1170; wm density 225")
-    rounds = {}
-    for r in range(3):
+    for r in range(4):
         for name, apk in (("306", BASE), ("new", NEW)):
             n.install(apk)
             if r == 0:
                 n.log(name, "after install:", n.dexopt_state())
-            rounds.setdefault(name + ", just installed", []).extend(n.cold_starts(8))
-    n.trace("new_installed")
-    for name, apk in (("306", BASE), ("new", NEW), ("306", BASE), ("new", NEW)):
-        n.install(apk)
-        n.shell(f"cmd package compile -m speed-profile -f {n.PKG}")
-        rounds.setdefault(name + ", prepared by Android", []).extend(n.cold_starts(7))
-        if name == "new":
-            n.trace("new_prepared")
-    n.report(rounds)
+            n.trace(f"st_{name}_first_{r}", 5)
+            n.launch(5)
+            for i in range(2):
+                n.trace(f"st_{name}_installed-read_{r}{i}", 5)
+                n.trace(f"st_{name}_installed-kept_{r}{i}", 5, drop=False)
+    for r in range(2):
+        for name, apk in (("306", BASE), ("new", NEW)):
+            n.install(apk)
+            n.shell(f"cmd package compile -m speed-profile -f {n.PKG}")
+            n.launch(5)
+            n.launch(5)
+            for i in range(3):
+                n.trace(f"st_{name}_prepared-read_{r}{i}", 5)
+                n.trace(f"st_{name}_prepared-kept_{r}{i}", 5, drop=False)
+            if r == 0:
+                # What the graphics thread makes for the first frame, by name.
+                n.shell("setprop debug.hwui.skia_tracing_enabled true; setprop debug.hwui.skia_use_perfetto_track_events false")
+                n.trace(f"skia_{name}", 5)
+                n.shell("setprop debug.hwui.skia_tracing_enabled false")
 
 
 # Screens -----------------------------------------------------------------------------------------

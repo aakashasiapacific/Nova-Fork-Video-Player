@@ -23,3 +23,12 @@ SELECT t.name AS thread, count(*) AS n, round(sum(sl.dur)/1e6,1) AS ms, substr(C
 FROM android_startups s JOIN android_startup_processes p USING (startup_id) JOIN thread t ON t.upid=p.upid AND t.is_main_thread=0
 JOIN thread_track tt ON tt.utid=t.utid JOIN slice sl ON sl.track_id=tt.id
 WHERE sl.ts<s.ts_end AND sl.depth=0 GROUP BY 1,4 ORDER BY 3 DESC LIMIT 30;
+-- # what the graphics thread did until the first frame
+SELECT count(*) AS n, round(sum(sl.dur)/1e6,1) AS ms, sl.depth, substr(sl.name,1,90) AS name
+FROM android_startups s JOIN android_startup_processes p USING (startup_id) JOIN thread t ON t.upid=p.upid AND t.name='RenderThread'
+JOIN thread_track tt ON tt.utid=t.utid JOIN slice sl ON sl.track_id=tt.id
+WHERE sl.ts<s.ts_end AND sl.ts>=s.ts GROUP BY 3,4 ORDER BY 2 DESC LIMIT 70;
+-- # the opening parts, from launch
+SELECT round((sl.ts-s.ts)/1e6,1) AS at_ms, round(sl.dur/1e6,1) AS ms, sl.name
+FROM android_startups s JOIN android_startup_processes p USING (startup_id) JOIN process_track pt ON pt.upid=p.upid JOIN slice sl ON sl.track_id=pt.id
+WHERE sl.name GLOB 'Opening*' ORDER BY sl.ts;

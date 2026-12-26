@@ -31,7 +31,7 @@ class NovaApp : Application(), ImageLoaderFactory {
         graph = AppGraph(this)
         graph.appScope.launch(Dispatchers.IO) {
             // Not for a process Android starts for a scan or a widget: nobody is looking.
-            val hero = if (opensScreen()) HomeSnapshot.peek()?.hero?.firstOrNull() else null
+            val hero = if (opensScreen()) StartTimes.part("last home") { HomeSnapshot.peek()?.hero?.firstOrNull() } else null
             OpeningPictures.load(this@NovaApp, { graph.imageLoader }, hero, graph.settings.settings.value.heroStyle)
         }
         registerActivityLifecycleCallbacks(MainScreenLaunches())

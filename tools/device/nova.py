@@ -198,22 +198,22 @@ def report(rounds):
             f.write(json.dumps({**line, "runs": runs}) + "\n")
 
 
-def trace(name, seconds=7):
-    """A system trace of one cold start, for tools/device/trace.sql."""
+def trace(name, seconds=7, drop=True):
+    """A system trace of one cold start, for tools/device/trace.sql and starts.sql."""
     shell(f"am force-stop {PKG}")
-    shell("sync; echo 3 > /proc/sys/vm/drop_caches")
-    time.sleep(1.5)
+    if drop:
+        shell("sync; echo 3 > /proc/sys/vm/drop_caches")
+    time.sleep(1.2)
     p = subprocess.Popen(["adb", "shell", f"perfetto -o /data/misc/perfetto-traces/{name}.pftrace -t {seconds}s -b 96mb "
                           f"sched/sched_switch sched/sched_wakeup sched/sched_waking sched/sched_blocked_reason am wm gfx view dalvik res ss binder_driver input -a {PKG}"],
                          stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
-    time.sleep(1.8)
+    time.sleep(1.2)
     shell(f"am start-activity -W -n {MAIN} -a android.intent.action.MAIN -c android.intent.category.LAUNCHER")
-    print(p.communicate(timeout=60)[0][-300:])
+    p.communicate(timeout=60)
     adb(f"pull /data/misc/perfetto-traces/{name}.pftrace /tmp/{name}.pftrace")
+    shell(f"rm -f /data/misc/perfetto-traces/{name}.pftrace")
     home()
 
-
-# Screen ------------------------------------------------------------------------------------------
 
 def shot(name):
     subprocess.run(f"adb exec-out screencap -p > {OUT}/{name}.png", shell=True, timeout=60)

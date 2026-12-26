@@ -77,6 +77,10 @@ android {
         }
     }
 
+    // What a start runs (src/main/baselineProfiles/startup-prof.txt) lies together at the front of the
+    // app's code, so opening it reads less from storage.
+    experimentalProperties["android.experimental.r8.dex-startup-optimization"] = true
+
     // libVLC ships native code for four ABIs (~45 MB each). One APK per ABI keeps downloads small.
     splits {
         abi {

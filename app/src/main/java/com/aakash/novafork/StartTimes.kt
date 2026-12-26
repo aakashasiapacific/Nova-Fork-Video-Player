@@ -6,6 +6,7 @@ import android.content.Context
 import android.os.Build
 import android.os.Process
 import android.os.SystemClock
+import android.os.Trace
 import android.util.Log
 import androidx.annotation.RequiresApi
 import androidx.profileinstaller.ProfileVerifier
@@ -73,6 +74,17 @@ object StartTimes {
 
     fun onPicture() {
         if (pictureAt == 0L) pictureAt = SystemClock.elapsedRealtime()
+    }
+
+    /** Names a part of the start for a system trace (tools/device); costs nothing while none is taken. */
+    inline fun <T> part(name: String, block: () -> T): T {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || !Trace.isEnabled()) return block()
+        Trace.beginAsyncSection("Opening: $name", name.hashCode())
+        try {
+            return block()
+        } finally {
+            Trace.endAsyncSection("Opening: $name", name.hashCode())
+        }
     }
 
     /** A few seconds after the start: writes it down. Off the main thread. */

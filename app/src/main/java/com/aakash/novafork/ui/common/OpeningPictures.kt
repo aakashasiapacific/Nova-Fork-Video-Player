@@ -12,6 +12,7 @@ import coil.annotation.ExperimentalCoilApi
 import coil.request.ImageRequest
 import coil.size.Precision
 import coil.size.Scale
+import com.aakash.novafork.StartTimes
 import com.aakash.novafork.data.HeroStyle
 import com.aakash.novafork.ui.audio.coverColors
 import com.aakash.novafork.ui.model.Artwork
@@ -53,7 +54,10 @@ internal object OpeningPictures {
     suspend fun load(context: Context, loader: () -> ImageLoader, hero: HeroUi?, style: HeroStyle) {
         try {
             if (hero != null && !hero.artwork.frameOnly) {
-                withContext(Dispatchers.IO) { load(context, loader(), hero, style) }
+                withContext(Dispatchers.IO) {
+                    val images = StartTimes.part("image loader", loader)
+                    load(context, images, hero, style)
+                }
             }
         } catch (e: CancellationException) {
             throw e
@@ -72,22 +76,32 @@ internal object OpeningPictures {
         val picture = heroPictures(hero.artwork, wide = wide || style != HeroStyle.BACKDROP).firstOrNull()
         if (picture != null && onDisk(loader, picture)) {
             launch {
-                loader.execute(
-                    ImageRequest.Builder(context)
-                        .data(picture)
-                        // As large as the hero can ask for: Coil then takes it from memory at any smaller size.
-                        .size(width, if (wide) width * 3 / 4 else width * 5 / 4)
-                        .scale(Scale.FILL)
-                        .precision(Precision.INEXACT)
-                        .build(),
-                )
+                StartTimes.part("picture") {
+                    loader.execute(
+                        ImageRequest.Builder(context)
+                            .data(picture)
+                            // As large as the hero can ask for: Coil then takes it from memory at any smaller size.
+                            .size(width, if (wide) width * 3 / 4 else width * 5 / 4)
+                            .scale(Scale.FILL)
+                            .precision(Precision.INEXACT)
+                            .build(),
+                    )
+                }
             }
-            launch { ArtTints.find(context, loader, picture, if (wide || style != HeroStyle.BACKDROP) 1f else UPRIGHT_HERO) }
-            launch { topBrightness(context, picture, loader) }
+            launch {
+                StartTimes.part("tint") {
+                    ArtTints.find(context, loader, picture, if (wide || style != HeroStyle.BACKDROP) 1f else UPRIGHT_HERO)
+                }
+            }
+            launch { StartTimes.part("brightness") { topBrightness(context, picture, loader) } }
         }
         val logo = hero.artwork.logoUrl
         if (logo != null && onDisk(loader, logo)) {
-            launch { loader.execute(ImageRequest.Builder(context).data(logo).size(coil.size.Size.ORIGINAL).build()) }
+            launch {
+                StartTimes.part("logo") {
+                    loader.execute(ImageRequest.Builder(context).data(logo).size(coil.size.Size.ORIGINAL).build())
+                }
+            }
         }
     }
 
