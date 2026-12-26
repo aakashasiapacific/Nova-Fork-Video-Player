@@ -20,8 +20,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -30,16 +34,16 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
-import coil.request.ImageRequest
-import coil.transform.Transformation
-import coil.transition.TransitionTarget
-import coil.transition.Transition
-import coil.transition.CrossfadeTransition
-import coil.request.SuccessResult
-import coil.request.ImageResult
 import coil.decode.DataSource
+import coil.request.ImageRequest
+import coil.request.ImageResult
+import coil.request.SuccessResult
 import coil.request.videoFrameMillis
 import coil.request.videoFramePercent
+import coil.transform.Transformation
+import coil.transition.CrossfadeTransition
+import coil.transition.Transition
+import coil.transition.TransitionTarget
 import com.aakash.novafork.ui.model.Artwork
 import kotlin.math.abs
 
@@ -306,6 +310,20 @@ fun easedVerticalFade(
     }
     if (end < 1f) stops.add(1f to color.copy(alpha = color.alpha * toAlpha))
     return Brush.verticalGradient(*stops.toTypedArray())
+}
+
+/**
+ * Fades what this layer has drawn so far out towards its foot (a mask; the layer has to be an
+ * offscreen one). A pixel larger all round: at some screen scales the picture reaches one row past
+ * the layer's size, and that row stayed as a thin bright line under the hero.
+ */
+internal fun DrawScope.maskFoot(from: Float) {
+    drawRect(
+        easedVerticalFade(Color.Black, start = from, fromAlpha = 1f, toAlpha = 0f),
+        topLeft = Offset(-1f, -1f),
+        size = Size(size.width + 2f, size.height + 2f),
+        blendMode = BlendMode.DstIn,
+    )
 }
 
 /** Darkens the start edge (tablet heroes keep text on the left over the backdrop). */

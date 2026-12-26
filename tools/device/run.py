@@ -75,7 +75,8 @@ def tab(name, wait=2.5):
     n.tap_xy(TABS[name], 2200, wait)
 
 
-def tour(prefix=""):
+def home_down(prefix=""):
+    """Last of all: scrolling Home has stopped the emulator (not the app) five times."""
     n.fresh(4)
     n.shot(prefix + "home_1")
     n.swipe(540, 1700, 540, 900, 400, 1)
@@ -84,6 +85,9 @@ def tour(prefix=""):
     n.shot(prefix + "home_3")
     if n.tap("All Videos", exact=False, wait=3):
         n.shot(prefix + "all_videos")
+
+
+def tour(prefix=""):
     n.fresh(4)
     tab("Audio")
     n.shot(prefix + "tab_audio")
@@ -193,14 +197,6 @@ def profile():
         n.launch(5)
         n.save_profile()
     n.dump_profile("startup")
-    n.launch(4)
-    for _ in range(2):
-        for y0, y1 in ((1700, 700), (1700, 500), (700, 1700), (500, 1700)):
-            n.swipe(540, y0, 540, y1, 250, 0.8)
-    if n.tap("All Videos", exact=False, wait=2):
-        for y0, y1 in ((1700, 500), (1700, 500), (500, 1700)):
-            n.swipe(540, y0, 540, y1, 250, 0.8)
-        n.back()
     n.fresh(4)
     n.tap_xy(540, 600, 3)
     for y0, y1 in ((1700, 600), (1700, 600), (600, 1700)):
@@ -220,6 +216,17 @@ def profile():
     time.sleep(2)
     n.save_profile()
     n.dump_profile("all")
+    # Home itself last: scrolling it has stopped the emulator.
+    n.launch(4)
+    for _ in range(2):
+        for y0, y1 in ((1700, 700), (1700, 500), (700, 1700), (500, 1700)):
+            n.swipe(540, y0, 540, y1, 250, 0.8)
+    if n.tap("All Videos", exact=False, wait=2):
+        for y0, y1 in ((1700, 500), (1700, 500), (500, 1700)):
+            n.swipe(540, y0, 540, y1, 250, 0.8)
+        n.back()
+    n.save_profile()
+    n.dump_profile("all_home")
 
 
 def main():
@@ -234,11 +241,13 @@ def main():
     else:
         n.smaller_screen()
         n.install(NEW)
-        step(tour)
-        step(pages)
-        step(pictures)
         step(held_speed, "new", NEW)
         step(held_speed, "306", REAL)
+        n.install(NEW)
+        step(pages)
+        step(pictures)
+        step(tour)
+        step(home_down)
     n.log("crashes:", n.adb("logcat -d -b crash").strip()[-3000:])
 
 

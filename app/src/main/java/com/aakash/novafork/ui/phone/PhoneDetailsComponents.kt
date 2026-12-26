@@ -115,6 +115,7 @@ import com.aakash.novafork.ui.common.RatingPill
 import com.aakash.novafork.ui.common.bottomScrim
 import com.aakash.novafork.ui.common.GlassCircle
 import com.aakash.novafork.ui.common.easedVerticalFade
+import com.aakash.novafork.ui.common.maskFoot
 import com.aakash.novafork.ui.model.Artwork
 import kotlin.math.abs
 import kotlinx.coroutines.flow.first
@@ -212,10 +213,7 @@ internal fun BackdropPosterHeader(
                     if (fadeTo == Color.Transparent) {
                         Modifier.drawWithContent {
                             drawContent()
-                            drawRect(
-                                easedVerticalFade(Color.Black, start = 0.5f, fromAlpha = 1f, toAlpha = 0f),
-                                blendMode = BlendMode.DstIn,
-                            )
+                            maskFoot(from = 0.5f)
                         }
                     } else {
                         Modifier

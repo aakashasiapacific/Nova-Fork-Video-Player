@@ -108,7 +108,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        plan: ${{ fromJSON(contains(github.event.head_commit.message, '[profile]') && '["profile"]' || contains(github.event.head_commit.message, '[only bench]') && '["bench"]' || contains(github.event.head_commit.message, '[only tour]') && '["tour"]' || '["bench","tour"]') }}
+        plan: ${{ fromJSON(contains(github.event.head_commit.message, '[profile]') && '["profile","tour"]' || contains(github.event.head_commit.message, '[only bench]') && '["bench"]' || contains(github.event.head_commit.message, '[only tour]') && '["tour"]' || '["bench","tour"]') }}
     env:
       PLAN: ${{ matrix.plan }}
       OUT: /tmp/out
@@ -137,7 +137,8 @@ jobs:
           sdkmanager --install "emulator" "platform-tools" "$IMAGE"  > /tmp/sdk.txt 2>&1
           echo no | avdmanager create avd -n nova -k "$IMAGE" -d pixel_6 --force
           printf 'hw.lcd.density=450\nhw.lcd.width=1080\nhw.lcd.height=2340\nskin.name=1080x2340\nskin.path=1080x2340\nhw.ramSize=4096\nvm.heapSize=512\ndisk.dataPartition.size=8G\nhw.cpu.ncore=4\nhw.keyboard=yes\n' >> "$ANDROID_AVD_HOME/nova.avd/config.ini"
-          nohup emulator -avd nova -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -camera-back none -camera-front none -memory 4096 -cores 4 > /tmp/out/emulator.txt 2>&1 &
+          emulator -help-gpu > /tmp/out/gpu.txt 2>&1 || true
+          nohup bash -c 'emulator -avd nova -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -camera-back none -camera-front none -memory 4096 -cores 4; echo "the emulator ended with $?"' > /tmp/out/emulator.txt 2>&1 &
           adb wait-for-device
           for i in $(seq 1 180); do [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break; sleep 2; done
           sleep 20
@@ -150,6 +151,7 @@ jobs:
       - name: Read the traces
         if: always()
         run: |
+          sudo dmesg | tail -25 > /tmp/out/machine.txt || true; free -m >> /tmp/out/machine.txt
           curl -fsSL https://get.perfetto.dev/trace_processor -o /tmp/trace_processor && chmod +x /tmp/trace_processor && /tmp/trace_processor --version
           ls /tmp/st_*.pftrace >/dev/null 2>&1 && python3 tools/device/starts.py /tmp/trace_processor /tmp/st_*.pftrace > /tmp/out/starts.txt 2>&1 || true
           cp /tmp/st_306_installed-kept_00.pftrace /tmp/trace_306.pftrace 2>/dev/null || true

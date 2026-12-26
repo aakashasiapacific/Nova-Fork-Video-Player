@@ -66,7 +66,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
@@ -106,7 +105,7 @@ import com.aakash.novafork.ui.common.Motion
 import com.aakash.novafork.ui.common.NovaIcon
 import com.aakash.novafork.ui.common.PosterArt
 import com.aakash.novafork.ui.common.UPRIGHT_HERO
-import com.aakash.novafork.ui.common.easedVerticalFade
+import com.aakash.novafork.ui.common.maskFoot
 import com.aakash.novafork.ui.common.glassRim
 import com.aakash.novafork.ui.common.heroPictures
 import com.aakash.novafork.ui.common.metaLine
@@ -462,7 +461,7 @@ private fun Modifier.fadeOutFoot(from: Float): Modifier = this
     .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
     .drawWithContent {
         drawContent()
-        drawRect(easedVerticalFade(Color.Black, start = from, fromAlpha = 1f, toAlpha = 0f), blendMode = BlendMode.DstIn)
+        maskFoot(from)
     }
 
 /** Apple TV's hero: the backdrop fills the width and a square below the status bar; the title and meta sit over its foot. */
