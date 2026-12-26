@@ -1,0 +1,19 @@
+== launch
+"package","startup_type","ms"
+"com.aakash.novafork","cold",1856.556010
+
+== main thread, states until the first frame
+"state","io_wait","ms"
+
+== main thread slices over 4 ms (start from launch, length, depth)
+"at_ms","ms","depth","name"
+
+== slices by name on the main thread until the first frame
+"n","ms","name"
+
+== busiest threads of the app until the first frame
+"name","running_ms"
+
+== slices by name on other threads until the first frame
+"thread","n","ms","name"
+

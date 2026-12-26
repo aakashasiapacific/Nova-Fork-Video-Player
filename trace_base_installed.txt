@@ -1,0 +1,195 @@
+== launch
+"package","startup_type","ms"
+"com.aakash.novafork","cold",1851.034294
+
+== main thread, states until the first frame
+"state","io_wait","ms"
+"S","[NULL]",983.800000
+"D",1,468.800000
+"Running","[NULL]",250.600000
+"R","[NULL]",73.700000
+"R+","[NULL]",33.300000
+"D",0,2.000000
+
+== main thread slices over 4 ms (start from launch, length, depth)
+"at_ms","ms","depth","name"
+77.100000,19.400000,0,"ZygoteInit"
+96.700000,67.600000,0,"ActivityThreadMain"
+139.500000,5.100000,1,"binder transaction"
+147.900000,16.300000,1,"binder transaction"
+164.400000,469.400000,0,"bindApplication"
+166.500000,435.500000,1,"/data/app/~~IcUtcuCsXhi6JB-TomtKxg==/com.aakash.novafork-AKhhfg1wvSbODZufJ37KBg==/base.apk"
+172.700000,424.100000,2,"OpenDexFilesFromOat(/data/app/~~IcUtcuCsXhi6JB-TomtKxg==/com.aakash.novafork-AKhhfg1wvSbODZufJ37KBg==/base.apk"
+541.700000,36.300000,3,"GetBestInfo"
+544.400000,33.600000,4,"IsUseable"
+544.400000,33.600000,5,"Status"
+544.400000,33.100000,6,"Open oat file /data/app/~~IcUtcuCsXhi6JB-TomtKxg==/com.aakash.novafork-AKhhfg1wvSbODZufJ37KBg==/oat/x86_64/bas"
+578.000000,18.700000,3,"location=/data/app/~~IcUtcuCsXhi6JB-TomtKxg==/com.aakash.novafork-AKhhfg1wvSbODZufJ37KBg==/oat/x86_64/base.ode"
+578.100000,18.700000,4,"AppImage:Loading"
+581.400000,6.100000,5,"MapImageFile"
+590.500000,6.300000,5,"madvising /data/app/~~IcUtcuCsXhi6JB-TomtKxg==/com.aakash.novafork-AKhhfg1wvSbODZufJ37KBg==/base.apk size=6787"
+607.900000,7.500000,1,"Startup"
+611.100000,4.200000,2,"ProfileInstallerInitializer"
+628.800000,5.000000,1,"binder transaction"
+636.100000,89.200000,0,"clientTransactionExecuted"
+636.300000,39.400000,1,"activityStart"
+647.100000,28.400000,2,"performCreate:com.aakash.novafork.ui.MainActivity"
+653.200000,4.200000,3,"binder transaction"
+660.300000,9.300000,3,"AssetManager::OpenXmlAsset(res/interpolator/fast_out_linear_in.xml)"
+675.700000,17.300000,1,"performStart:com.aakash.novafork.ui.MainActivity"
+693.500000,31.700000,1,"activityResume"
+693.500000,9.000000,2,"performResume:com.aakash.novafork.ui.MainActivity"
+729.800000,1116.200000,0,"Choreographer#doFrame 33622"
+729.800000,1116.100000,1,"traversal"
+731.100000,4.700000,2,"binder transaction"
+737.900000,7.600000,2,"binder transaction"
+753.100000,60.000000,2,"Compose:recompose"
+779.900000,4.200000,3,"binder transaction"
+817.700000,88.900000,2,"measure"
+817.800000,88.900000,3,"AndroidOwner:onMeasure"
+821.900000,4.300000,4,"Compose:recompose"
+828.200000,9.100000,4,"Compose:recompose"
+873.600000,5.800000,4,"Compose:recompose"
+886.200000,10.700000,4,"Compose:recompose"
+909.500000,15.500000,2,"layout"
+927.700000,24.000000,2,"draw-VRI[MainActivity]"
+927.700000,19.500000,3,"Record View#draw()"
+947.300000,4.300000,3,"postAndWait"
+1864.200000,57.600000,0,"Choreographer#doFrame 33643"
+1864.300000,57.400000,1,"Choreographer#doFrame - resynced to 33691 in 32.0ms"
+1864.300000,39.900000,2,"animation"
+1864.800000,39.400000,3,"Recomposer:recompose"
+1865.000000,7.300000,4,"Compose:recompose"
+1877.100000,5.500000,4,"Compose:recompose"
+1886.400000,4.600000,4,"Compose:recompose"
+1891.000000,7.000000,4,"Compose:recompose"
+1904.200000,17.600000,2,"traversal"
+1904.200000,17.500000,3,"draw-VRI[MainActivity]"
+1904.200000,16.300000,4,"Record View#draw()"
+1904.200000,14.300000,5,"AndroidOwner:measureAndLayout"
+1923.500000,5.400000,0,"clientTransactionExecuted"
+1923.500000,5.400000,1,"windowInsetsControlChanged"
+1923.600000,5.200000,2,"binder transaction"
+1939.000000,228.400000,0,"Choreographer#doFrame 33705"
+1939.000000,228.300000,1,"Choreographer#doFrame - resynced to 33709 in 23.8ms"
+1941.100000,226.200000,2,"traversal"
+1941.400000,225.900000,3,"draw-VRI[MainActivity]"
+1942.400000,225.000000,4,"postAndWait"
+2167.500000,7.500000,0,"MSG_WINDOW_FOCUS_CHANGED"
+2176.600000,597.300000,0,"Choreographer#doFrame 33714"
+2176.800000,597.100000,1,"Choreographer#doFrame - resynced to 33731 in 19.5ms"
+2176.800000,4.700000,2,"animation"
+2177.400000,4.000000,3,"Recomposer:recompose"
+2181.400000,592.400000,2,"traversal"
+2181.500000,592.400000,3,"draw-VRI[MainActivity]"
+2182.000000,591.900000,4,"postAndWait"
+
+== slices by name on the main thread until the first frame
+"n","ms","name"
+1,1116.200000,"Choreographer#doFrame 33622"
+1,1116.100000,"traversal"
+1,469.400000,"bindApplication"
+1,435.500000,"/data/app/~~IcUtcuCsXhi6JB-TomtKxg==/com.aakash.novafork-AKhhfg1wvSbOD"
+1,424.100000,"OpenDexFilesFromOat(/data/app/~~IcUtcuCsXhi6JB-TomtKxg==/com.aakash.no"
+9,100.300000,"Compose:recompose"
+2,89.200000,"clientTransactionExecuted"
+2,89.100000,"measure"
+2,89.000000,"AndroidOwner:onMeasure"
+99,81.300000,"binder"
+1,67.600000,"ActivityThreadMain"
+1,39.400000,"activityStart"
+9,36.300000,"Status"
+7,36.300000,"IsUseable"
+2,36.300000,"GetBestInfo"
+1,33.100000,"Open oat file /data/app/~~IcUtcuCsXhi6JB-TomtKxg==/com.aakash.novafork"
+1,31.700000,"activityResume"
+1,28.400000,"performCreate:com.aakash.novafork.ui.MainActivity"
+1,24.000000,"draw-VRI[MainActivity]"
+1,19.500000,"Record View#draw()"
+1,19.400000,"ZygoteInit"
+1,18.700000,"location=/data/app/~~IcUtcuCsXhi6JB-TomtKxg==/com.aakash.novafork-AKhh"
+1,18.700000,"AppImage:Loading"
+1,17.300000,"performStart:com.aakash.novafork.ui.MainActivity"
+1,15.500000,"layout"
+9,11.700000,"Compose:applyChanges"
+1,9.300000,"AssetManager::OpenXmlAsset(res/interpolator/fast_out_linear_in.xml)"
+1,9.000000,"performResume:com.aakash.novafork.ui.MainActivity"
+1,7.500000,"Startup"
+2,6.300000,"madvising /data/app/~~IcUtcuCsXhi6JB-TomtKxg==/com.aakash.novafork-AKh"
+1,6.100000,"MapImageFile"
+5,6.000000,"LZ4 decompress block"
+1,4.300000,"postAndWait"
+1,4.200000,"ProfileInstallerInitializer"
+24,4.000000,"TextLayout:initLayout"
+1,3.700000,"PostFork"
+24,3.500000,"Constructing StaticLayout"
+1,3.400000,"Loading font /system/fonts/NotoSansSymbols-Regular-Subsetted.ttf"
+2,3.100000,"OpenImageFile"
+9,3.100000,"Compose:onRemembered"
+5,2.700000,"rememberAsyncImagePainter"
+1,2.500000,"VRI[MainActivity]-relayoutWindow#first=true/resize=true/vis=false/para"
+1,2.500000,"AssetManager::OpenXmlAsset(res/interpolator/linear_out_slow_in.xml)"
+10,2.400000,"AsyncImagePainter.onRemembered"
+1,2.300000,"ResourcesManager#createBaseActivityResources"
+
+== busiest threads of the app until the first frame
+"name","running_ms"
+"RenderThread",971.900000
+"aakash.novafork",251.400000
+"Jit thread pool",88.800000
+"DefaultDispatch",56.400000
+"hwuiTask0",30.400000
+"DefaultDispatch",21.600000
+"WM.task-1",19.900000
+"arch_disk_io_2",19.800000
+"DefaultDispatch",18.600000
+"DefaultDispatch",14.700000
+"GrallocUploadTh",12.400000
+"arch_disk_io_0",12.400000
+"home-snapshot",12.100000
+"arch_disk_io_3",9.200000
+"arch_disk_io_1",8.600000
+"DefaultDispatch",8.200000
+"AudioPortEventH",6.700000
+"SharedPreferenc",6.400000
+"DefaultDispatch",4.800000
+"binder:6619_3",2.300000
+"ConnectivityThr",2.200000
+"WM.task-2",1.900000
+"DefaultDispatch",1.600000
+"android.bg",1.400000
+"binder:6619_4",1.200000
+
+== slices by name on other threads until the first frame
+"thread","n","ms","name"
+"RenderThread",1,895.100000,"DrawFrames 33622"
+"Jit thread pool",33,125.500000,"JIT compiling"
+"hwuiTask0",1,92.900000,"preInitBufferAllocator:GraphicBufferAllocator"
+"RenderThread",1,81.300000,"earlyPreloadGlContext"
+"DefaultDispatch",4,81.200000,"decodeBitmap"
+"DefaultDispatch",33,59.100000,"binder transaction"
+"GPU completion",1,8.900000,"waiting for GPU completion 0"
+"GrallocUploadTh",1,7.500000,"Creating EGLContext"
+"RenderThread",2,7.300000,"Bitmap#prepareToDraw 68x68"
+"DefaultDispatch",3,7.100000,"Lock contention on thread list lock (owner tid: 6652)"
+"DefaultDispatch",1,6.500000,"monitor contention with owner DefaultDispatcher-worker-2 (6640) at voi"
+"AudioPortEventH",1,5.700000,"monitor contention with owner main (6619) at int android.media.AudioSy"
+"RenderThread",2,5.100000,"Bitmap#prepareToDraw 62x62"
+"arch_disk_io_3",3,4.800000,"monitor contention with owner arch_disk_io_0 (6648) at void android.da"
+"DefaultDispatch",3,4.300000,"Lock contention on thread list lock (owner tid: 6648)"
+"DefaultDispatch",2,3.400000,"Lock contention on thread list lock (owner tid: 6639)"
+"DefaultDispatch",1,3.300000,"monitor contention with owner DefaultDispatcher-worker-4 (6649) at boo"
+"DefaultDispatch",1,3.300000,"res/qb.xml"
+"RenderThread",4,2.800000,"Bitmap#prepareToDraw 70x70"
+"RenderThread",3,2.600000,"binder transaction"
+"DefaultDispatch",1,2.100000,"monitor contention with owner DefaultDispatcher-worker-2 (6640) at boo"
+"arch_disk_io_0",1,2.100000,"Lock contention on thread list lock (owner tid: 6653)"
+"RenderThread",1,2.000000,"setSurface"
+"arch_disk_io_0",1,1.900000,"monitor contention with owner arch_disk_io_2 (6654) at void android.da"
+"arch_disk_io_1",1,1.700000,"monitor contention with owner arch_disk_io_3 (6655) at android.databas"
+"DefaultDispatch",1,1.600000,"monitor contention with owner DefaultDispatcher-worker-4 (6649) at voi"
+"DefaultDispatch",3,1.500000,"Lock contention on InternTable lock (owner tid: 6639)"
+"WM.task-1",6,1.500000,"binder transaction"
+"allocateBuffers",1,1.400000,"allocateBuffers"
+"arch_disk_io_2",1,1.400000,"monitor contention with owner arch_disk_io_3 (6655) at android.databas"
+

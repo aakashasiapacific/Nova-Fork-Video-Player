@@ -1,0 +1,4 @@
+{"label": "306 as installed", "median": 1936, "min": 1802, "max": 2127, "full": null, "n": 10, "all": [1802, 1807, 1902, 1911, 1925, 1947, 1993, 2106, 2113, 2127]}
+{"label": "306 as installed, files in memory", "median": 2047, "min": 1874, "max": 2085, "full": null, "n": 6, "all": [1874, 1991, 2026, 2068, 2076, 2085]}
+{"label": "306 compiled from its profile", "median": 1831, "min": 1698, "max": 2021, "full": null, "n": 10, "all": [1698, 1763, 1781, 1785, 1821, 1841, 1865, 1875, 1905, 2021]}
+{"label": "306 fully compiled", "median": 1866, "min": 1695, "max": 1923, "full": null, "n": 8, "all": [1695, 1785, 1818, 1844, 1889, 1892, 1910, 1923]}

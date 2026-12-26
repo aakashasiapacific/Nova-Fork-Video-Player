@@ -1,0 +1,33 @@
+device: google/sdk_gphone64_x86_64/emu64xa:16/BE2A.250530.026.F3/13894323:userdebug/dev-keys Physical size: 1080x2340 Physical density: 450 4 cores
+videos in MediaStore: 69
+songs in MediaStore: 28
+-- seed took 140 s
+install base.apk Performing Streamed Install
+Success
+first screen: ['Severance', '★ 8.4 · 2022 · 2 seasons · Drama, Mystery, Sci-Fi & Fantasy', 'Play S1 · E1', 'Add to Favorites', 'Add to Watchlist', 'Library', 'Favorites', '0', 'All Videos', '38', 'History', 'Surprise Me', 'Coming Up', 'Streams and playlists']
+not looked up yet: 0
+
+databases: ['nova.db', 'nova.db-shm', 'nova.db-wal']
+in progress: 5
+
+-- first_run took 71 s
+after install: path: /data/app/~~IcUtcuCsXhi6JB-TomtKxg==/com.aakash.novafork-AKhhfg1wvSbODZufJ37KBg==/base.apk x86_64: [status=verify] [reason=install] [primary-abi] [location is /data/app/~~IcUtcuCsXhi6JB-TomtKxg==/com.aakash.novafork-AKhhfg1wvSbODZufJ37KBg==/oat/x86_64/base.odex]
+{"label": "306 as installed", "median": 1936, "min": 1802, "max": 2127, "full": null, "n": 10, "all": [1802, 1807, 1902, 1911, 1925, 1947, 1993, 2106, 2113, 2127]}
+{"label": "306 as installed, files in memory", "median": 2047, "min": 1874, "max": 2085, "full": null, "n": 6, "all": [1874, 1991, 2026, 2068, 2076, 2085]}
+Success
+after compile: path: /data/app/~~IcUtcuCsXhi6JB-TomtKxg==/com.aakash.novafork-AKhhfg1wvSbODZufJ37KBg==/base.apk x86_64: [status=speed-profile] [reason=cmdline] [primary-abi] [location is /data/app/~~IcUtcuCsXhi6JB-TomtKxg==/com.aakash.novafork-AKhhfg1wvSbODZufJ37KBg==/oat/x86_64/base.odex]
+{"label": "306 compiled from its profile", "median": 1831, "min": 1698, "max": 2021, "full": null, "n": 10, "all": [1698, 1763, 1781, 1785, 1821, 1841, 1865, 1875, 1905, 2021]}
+Success
+{"label": "306 fully compiled", "median": 1866, "min": 1695, "max": 1923, "full": null, "n": 8, "all": [1695, 1785, 1818, 1844, 1889, 1892, 1910, 1923]}
+after reset: path: /data/app/~~IcUtcuCsXhi6JB-TomtKxg==/com.aakash.novafork-AKhhfg1wvSbODZufJ37KBg==/base.apk x86_64: [status=verify] [reason=install] [primary-abi] [location is /data/app/~~IcUtcuCsXhi6JB-TomtKxg==/com.aakash.novafork-AKhhfg1wvSbODZufJ37KBg==/oat/x86_64/base.odex]
+-- baseline took 349 s
+home: ['★ 8.4 · 2010 · 2h 28m · Action, Science Fiction, Crime', 'Add to Watchlist', 'Severance', '★ 8.4 · S1 · E3 · In Perpetuity', 'Resume · 14m left', 'Add to Favorites', 'Add to Watchlist', 'Continue Watching', 'Inception', 'Inception', '24m left', 'In Perpetuity', 'Severance', 'S1 · E3 · In Perpetuity · 14m left', "Cat's in the Bag...", 'Inception']
+NOT FOUND: Audio
+Audio : []
+NOT FOUND: Preferences
+Preferences : []
+NOT FOUND: Search
+Search : []
+NOT FOUND: Video
+Video : []
+-- tour took 98 s
