@@ -109,10 +109,11 @@ jobs:
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null
           export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
           (yes || true) | sdkmanager --licenses >/dev/null 2>&1 || true
+          export ANDROID_AVD_HOME="$HOME/.android/avd" && mkdir -p "$ANDROID_AVD_HOME"
           IMAGE="system-images;android-$API;google_apis;x86_64"
-          sdkmanager --install "emulator" "platform-tools" "$IMAGE" | tail -3
+          sdkmanager --install "emulator" "platform-tools" "$IMAGE"  > /tmp/sdk.txt 2>&1
           echo no | avdmanager create avd -n nova -k "$IMAGE" -d pixel_6 --force
-          printf 'hw.lcd.density=450\nhw.lcd.width=1080\nhw.lcd.height=2340\nskin.name=1080x2340\nskin.path=1080x2340\nhw.ramSize=4096\nvm.heapSize=512\ndisk.dataPartition.size=8G\nhw.cpu.ncore=4\nhw.keyboard=yes\n' >> ~/.android/avd/nova.avd/config.ini
+          printf 'hw.lcd.density=450\nhw.lcd.width=1080\nhw.lcd.height=2340\nskin.name=1080x2340\nskin.path=1080x2340\nhw.ramSize=4096\nvm.heapSize=512\ndisk.dataPartition.size=8G\nhw.cpu.ncore=4\nhw.keyboard=yes\n' >> "$ANDROID_AVD_HOME/nova.avd/config.ini"
           nohup emulator -avd nova -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -camera-back none -camera-front none -memory 4096 -cores 4 > /tmp/out/emulator.txt 2>&1 &
           adb wait-for-device
           for i in $(seq 1 180); do [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break; sleep 2; done
