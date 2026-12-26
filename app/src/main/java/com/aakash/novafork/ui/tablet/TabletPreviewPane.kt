@@ -102,7 +102,7 @@ private fun VideoPreview(details: VideoDetailsUi, paneColor: Color, actions: App
     PreviewLayout(
         artwork = details.artwork,
         title = details.title,
-        meta = metaLine(details.year?.toString(), details.runtimeLabel, details.episodeCode),
+        meta = metaLine(details.episodeCode, details.year?.toString(), details.runtimeLabel),
         rating = details.rating,
         paneColor = paneColor,
     ) {

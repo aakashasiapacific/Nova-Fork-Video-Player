@@ -119,7 +119,7 @@ fun PhoneVideoDetailsScreen(
                     artwork = details.artwork,
                     title = details.title,
                     originalTitle = details.originalTitle,
-                    meta = metaLine(details.year?.toString(), details.runtimeLabel, details.episodeCode),
+                    meta = metaLine(details.episodeCode, details.year?.toString(), details.runtimeLabel),
                     badges = listOfNotNull(details.ageRating) + details.qualityBadges,
                     rating = details.rating,
                     genres = details.genres,
@@ -351,7 +351,7 @@ private fun FromShowCard(showTitle: String, onClick: () -> Unit, modifier: Modif
         onClick = onClick,
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(LocalNovaDimens.current.cardRadius),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        color = IosColors.GroupedCard,
     ) {
         Row(
             Modifier.padding(horizontal = 16.dp, vertical = 12.dp),

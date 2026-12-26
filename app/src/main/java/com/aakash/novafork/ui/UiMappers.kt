@@ -617,11 +617,8 @@ object UiMappers {
             showTitle = item.showTitle,
             season = season,
             episode = episode,
-            episodeCode = if (isEpisode && season != null && episode != null) {
-                Formats.episodeCode(season, episode, video.episodeEnd)
-            } else {
-                null
-            },
+            // "S2 · E3", as on every card.
+            episodeCode = if (isEpisode && season != null && episode != null) episodeLabel(season, episode, video.episodeEnd) else null,
             airDate = video.episodeAirDate.nonBlank(),
             nextEpisode = nextEpisode(index, item)?.card,
             fileName = video.fileName,

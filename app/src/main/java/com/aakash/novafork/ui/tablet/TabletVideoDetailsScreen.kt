@@ -156,7 +156,7 @@ private fun VideoHeadline(details: VideoDetailsUi, actions: AppActions) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        val meta = metaLine(details.year?.toString(), details.runtimeLabel, details.episodeCode)
+        val meta = metaLine(details.episodeCode, details.year?.toString(), details.runtimeLabel)
         val badges = listOfNotNull(details.ageRating) + details.qualityBadges
         if (meta.isNotEmpty() || badges.isNotEmpty() || (details.rating ?: 0f) > 0f) {
             Spacer(Modifier.height(12.dp))
