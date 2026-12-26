@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -21,27 +20,28 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
-import coil.request.ImageRequest
-import coil.transform.Transformation
-import coil.transition.TransitionTarget
-import coil.transition.Transition
-import coil.transition.CrossfadeTransition
-import coil.request.SuccessResult
-import coil.request.ImageResult
 import coil.decode.DataSource
+import coil.request.ImageRequest
+import coil.request.ImageResult
+import coil.request.SuccessResult
 import coil.request.videoFrameMillis
 import coil.request.videoFramePercent
+import coil.transform.Transformation
+import coil.transition.CrossfadeTransition
+import coil.transition.Transition
+import coil.transition.TransitionTarget
 import com.aakash.novafork.ui.model.Artwork
 import kotlin.math.abs
 
@@ -64,6 +64,8 @@ fun ArtImage(
     rightSizePosters: Boolean = false,
     /** Changes the picture as it is loaded (a blur); kept with it in memory. */
     transformation: Transformation? = null,
+    /** A picture has arrived and is drawn from the next frame on. */
+    onShown: () -> Unit = {},
     placeholder: @Composable () -> Unit,
 ) {
     val context = LocalContext.current
@@ -106,7 +108,10 @@ fun ArtImage(
                 modifier = Modifier.fillMaxSize(),
                 contentScale = contentScale,
                 alignment = alignment,
-                onSuccess = { loading = false },
+                onSuccess = {
+                    loading = false
+                    onShown()
+                },
                 onError = {
                     if (useSystem) {
                         systemFailed = true
@@ -216,7 +221,7 @@ fun LandscapeArt(
 
 /** Full-bleed backdrop: backdrop, still, video frame, poster; placeholder gradient underneath. */
 @Composable
-fun BackdropArt(artwork: Artwork, modifier: Modifier = Modifier) {
+fun BackdropArt(artwork: Artwork, modifier: Modifier = Modifier, onShown: () -> Unit = {}) {
     val candidates = remember(artwork) {
         listOfNotNull(artwork.backdropUrl, artwork.stillUrl, artwork.frameSource, artwork.posterUrl)
     }
@@ -225,6 +230,7 @@ fun BackdropArt(artwork: Artwork, modifier: Modifier = Modifier) {
         contentDescription = null,
         modifier = modifier,
         frameSource = artwork.frameSource,
+        onShown = onShown,
     ) {
         ArtPlaceholder(seed = artwork.seed, title = null)
     }
@@ -256,14 +262,13 @@ fun ArtPlaceholder(seed: String, title: String?, modifier: Modifier = Modifier) 
         contentAlignment = Alignment.Center,
     ) {
         if (!title.isNullOrBlank()) {
-            Text(
+            FadeText(
                 text = title,
                 modifier = Modifier.padding(10.dp),
                 color = Color.White.copy(alpha = 0.92f),
                 style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold, lineHeight = 18.sp),
                 textAlign = TextAlign.Center,
                 maxLines = 4,
-                overflow = TextOverflow.Ellipsis,
             )
         }
     }
@@ -303,6 +308,11 @@ fun easedVerticalFade(
     }
     if (end < 1f) stops.add(1f to color.copy(alpha = color.alpha * toAlpha))
     return Brush.verticalGradient(*stops.toTypedArray())
+}
+
+/** Fades what this layer has drawn so far out towards its foot (a mask; the layer has to be an offscreen one). */
+internal fun DrawScope.maskFoot(from: Float) {
+    drawRect(easedVerticalFade(Color.Black, start = from, fromAlpha = 1f, toAlpha = 0f), blendMode = BlendMode.DstIn)
 }
 
 /** Darkens the start edge (tablet heroes keep text on the left over the backdrop). */

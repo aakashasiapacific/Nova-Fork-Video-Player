@@ -22,7 +22,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.aakash.novafork.R
@@ -80,13 +79,12 @@ private fun MusicResultRow(result: MusicResultUi, onClick: () -> Unit) {
             }
         }
         Column(Modifier.padding(start = 14.dp).weight(1f)) {
-            Text(searchHighlighted(result.title), style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text(
+            FadeText(searchHighlighted(result.title), style = MaterialTheme.typography.titleMedium, maxLines = 2)
+            FadeText(
                 result.subtitle,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
             )
         }
     }

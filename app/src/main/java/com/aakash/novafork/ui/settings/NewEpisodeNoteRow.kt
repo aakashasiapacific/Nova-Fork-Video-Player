@@ -51,7 +51,7 @@ internal fun NewEpisodeNoteRow(shape: Shape, on: Boolean, onChange: (Boolean) ->
     )
 }
 
-internal const val NEW_EPISODE_NOTE = "New episode note"
+internal const val NEW_EPISODE_NOTE = "New Episode Note"
 
 private fun notesAllowed(context: Context): Boolean = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
     ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED

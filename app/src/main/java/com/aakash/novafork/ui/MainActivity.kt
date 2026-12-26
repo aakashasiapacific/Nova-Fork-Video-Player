@@ -40,12 +40,14 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.aakash.novafork.data.StoragePermissions
 import com.aakash.novafork.data.backup.BackupManager
 import com.aakash.novafork.NovaApp
+import com.aakash.novafork.StartTimes
 import com.aakash.novafork.player.PlayerIntents
 import com.aakash.novafork.player.VlcEngine
 import com.aakash.novafork.ui.audio.LocalMusicEnabled
 import com.aakash.novafork.ui.common.LocalHeroPreviewEnabled
 import com.aakash.novafork.ui.common.FileRenames
 import com.aakash.novafork.ui.common.LocalStatusBarIcons
+import com.aakash.novafork.ui.common.OpeningPictures
 import com.aakash.novafork.ui.common.ShortcutsOverlay
 import com.aakash.novafork.ui.model.AppActions
 import com.aakash.novafork.ui.model.DialogUi
@@ -295,10 +297,6 @@ class MainActivity : ComponentActivity() {
     }
 
     /**
-     * Cold start: the first frame waits (at most [COLD_START_HOLD_MS]) for the library, so Home
-     * opens already filled instead of flashing empty rows under the launch screen's fade.
-     */
-    /**
      * Home is on screen by now: load libVLC quietly in the background so the first video starts
      * at once (its native libraries are the slow part). Made with the person's subtitle style, as
      * the player asks for it, so the player reuses this instance.
@@ -318,14 +316,30 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /**
+     * Cold start: the first frame waits (at most [COLD_START_HOLD_MS]) for the library, so Home
+     * opens already filled instead of flashing empty rows under the launch screen's fade. With last
+     * time's Home to show there is no wait but for its picture, when that is a moment from being
+     * read ([OpeningPictures]; at most [PICTURE_HOLD_MS]).
+     */
     private fun holdLaunchScreenUntilLoaded() {
         val content = findViewById<android.view.View>(android.R.id.content)
         val giveUpAt = android.os.SystemClock.uptimeMillis() + COLD_START_HOLD_MS
+        var pictureBy = 0L
         content.viewTreeObserver.addOnPreDrawListener(
             object : android.view.ViewTreeObserver.OnPreDrawListener {
                 override fun onPreDraw(): Boolean {
-                    val ready = viewModel.state.value.libraryLoaded || android.os.SystemClock.uptimeMillis() >= giveUpAt
-                    if (ready) content.viewTreeObserver.removeOnPreDrawListener(this)
+                    val now = android.os.SystemClock.uptimeMillis()
+                    if (pictureBy == 0L) pictureBy = now + PICTURE_HOLD_MS
+                    val ready = now >= giveUpAt || (viewModel.state.value.libraryLoaded && (OpeningPictures.done || now >= pictureBy))
+                    if (ready) {
+                        content.viewTreeObserver.removeOnPreDrawListener(this)
+                        // Behind this frame in the queue, so it runs once the frame has been drawn.
+                        content.post {
+                            StartTimes.onDrawn()
+                            content.postDelayed({ NovaApp.graph(this@MainActivity).onOpened() }, OPENED_AFTER_MS)
+                        }
+                    }
                     return ready
                 }
             },
@@ -333,6 +347,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        StartTimes.onScreenCreate()
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         com.aakash.novafork.ui.common.EpisodeView.load(this)
@@ -364,6 +379,7 @@ class MainActivity : ComponentActivity() {
         }
         lifecycleScope.launch {
             // The app icon's "Continue" shortcut and the home-screen widget follow the first Continue Watching video.
+            NovaApp.graph(this@MainActivity).awaitOpened()
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 viewModel.state
                     .map { it.home.continueWatching.firstOrNull() }
@@ -378,6 +394,7 @@ class MainActivity : ComponentActivity() {
         }
         lifecycleScope.launch {
             // The Up Next widget follows the first Up Next card.
+            NovaApp.graph(this@MainActivity).awaitOpened()
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 viewModel.state
                     .map { it.home.upNext.firstOrNull() }
@@ -387,6 +404,10 @@ class MainActivity : ComponentActivity() {
         }
         holdLaunchScreenUntilLoaded()
         warmVideoEngine()
+        lifecycleScope.launch {
+            delay(KEEP_START_TIME_MS)
+            StartTimes.keep(applicationContext)
+        }
         if (savedInstanceState == null) openShortcut(intent)
         lifecycleScope.launch {
             // Queues resolve in the background (folder, season, playlist); play each one once.
@@ -667,16 +688,23 @@ class MainActivity : ComponentActivity() {
         const val KEY_ASKED_STORAGE = "asked_storage_permission"
 
         /** How long the launch screen takes to fade into Home. */
-        const val SPLASH_FADE_MS = 260L
+        const val SPLASH_FADE_MS = 150L
         const val COLD_START_HOLD_MS = 800L
+        const val PICTURE_HOLD_MS = 60L
+
+        /** The first screen has the phone to itself this long before the scans and other work begin. */
+        const val OPENED_AFTER_MS = 600L
         const val WARM_ENGINE_DELAY_MS = 2_500L
+
+        /** By now Home and its picture are there, and writing down how long that took is in nobody's way. */
+        const val KEEP_START_TIME_MS = 4_000L
 
         /** The navigation bar scrim enableEdgeToEdge uses on Android 8.0, which has no dark nav icons. */
         val DARK_SCRIM = Color.argb(0x80, 0x1b, 0x1b, 0x1b)
     }
 
     private val shortcutsHelp by lazy {
-        ShortcutsOverlay(this, "Keyboard shortcuts", ShortcutsOverlay.App)
+        ShortcutsOverlay(this, "Keyboard Shortcuts", ShortcutsOverlay.App)
     }
 
     private fun isQuestionMark(keyCode: Int, event: android.view.KeyEvent): Boolean =

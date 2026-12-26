@@ -1,6 +1,7 @@
 package com.aakash.novafork.data
 
 import android.app.Application
+import com.aakash.novafork.StartTimes
 import com.aakash.novafork.data.db.MatchState
 import com.aakash.novafork.data.db.SourceEntity
 import com.aakash.novafork.data.db.SourceType
@@ -101,6 +102,23 @@ class LibraryDiagnosticsTest {
         )
         assertContains(scanning, "Now: Device storage, since 2026-10-15 09:00:00")
         assertContains(scanning, "Fetching posters: 3 / 9")
+    }
+
+    @Test
+    fun `how long the last starts took is in the report`() {
+        val report = LibraryDiagnostics.format(
+            input().copy(
+                starts = listOf(StartTimes.Start(T0, 307, appMs = 90, screenMs = 150, drawnMs = 420, pictureMs = 460, fromTap = true)),
+                compiled = "yes",
+            ),
+            ZoneOffset.UTC,
+        )
+        assertContains(
+            report,
+            "2026-10-15 09:00:00 · build 307 · Home after 420 ms, its picture after 460 ms (tap to app 90, app to screen 60, screen to Home 270)",
+        )
+        assertContains(report, "Prepared by Android for a fast start: yes")
+        assertTrue(LibraryDiagnostics.format(input(), ZoneOffset.UTC).contains("Opening the app").not())
     }
 
     private fun assertContains(report: String, line: String) {

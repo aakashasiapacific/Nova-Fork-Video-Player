@@ -103,7 +103,6 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
@@ -687,12 +686,11 @@ fun PathCrumb(label: String, current: Boolean, onClick: () -> Unit, modifier: Mo
         if (icon != null) {
             NovaIcon(icon, contentDescription = null, tint = color, modifier = Modifier.padding(end = 6.dp).size(18.dp))
         }
-        Text(
+        FadeText(
             label,
             style = MaterialTheme.typography.bodyLarge.copy(fontWeight = if (current) FontWeight.SemiBold else FontWeight.Normal),
             color = color,
             maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
         )
     }
 }

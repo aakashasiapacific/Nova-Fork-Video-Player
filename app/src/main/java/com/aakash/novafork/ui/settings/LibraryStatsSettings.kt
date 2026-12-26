@@ -3,14 +3,13 @@ package com.aakash.novafork.ui.settings
 import android.text.format.Formatter
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.aakash.novafork.R
+import com.aakash.novafork.ui.common.FadeText
 import com.aakash.novafork.ui.common.IosColors
 import com.aakash.novafork.ui.model.AppActions
 import com.aakash.novafork.ui.model.FolderSpace
@@ -65,12 +64,11 @@ private fun StorageList(shape: Shape, space: SpaceUsage) {
             RowSurface(shape = shape) {
                 Column(Modifier.weight(1f)) {
                     RowTitle(folder.name())
-                    Text(
+                    FadeText(
                         text = folder.detail(),
                         style = MaterialTheme.typography.bodySmall,
                         color = IosColors.SecondaryLabel,
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
                     )
                 }
                 RowValue(Formatter.formatShortFileSize(context, folder.bytes))

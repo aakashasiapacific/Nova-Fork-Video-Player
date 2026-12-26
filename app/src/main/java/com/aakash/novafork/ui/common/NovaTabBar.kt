@@ -155,14 +155,14 @@ internal fun NovaTabCapsule(selected: TopDestination, onSelect: (TopDestination)
 
 /** One of the shrunken bar's round glass buttons. */
 @Composable
-internal fun GlassCircle(onClick: () -> Unit, description: String, size: Dp, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+internal fun GlassCircle(onClick: () -> Unit, description: String, size: Dp, modifier: Modifier = Modifier, enabled: Boolean = true, content: @Composable () -> Unit) {
     val press = remember { MutableInteractionSource() }
     Box(
         modifier
             .pressScale(press, pressed = 0.9f)
             .size(size)
             .frostedGlass(CircleShape)
-            .clickable(interactionSource = press, indication = LocalIndication.current, onClickLabel = description, role = Role.Button, onClick = onClick)
+            .clickable(interactionSource = press, indication = LocalIndication.current, enabled = enabled, onClickLabel = description, role = Role.Button, onClick = onClick)
             .semantics { contentDescription = description },
         contentAlignment = Alignment.Center,
     ) { content() }

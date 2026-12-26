@@ -1,3 +1,7 @@
+import com.android.tools.profgen.ArtProfile
+import com.android.tools.profgen.ArtProfileSerializer
+import com.android.tools.profgen.MetadataVersion
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -6,7 +10,10 @@ plugins {
     id("com.google.devtools.ksp")
 }
 
-val buildNumber = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
+// Test builds (nova-test.yml) say their own number: their workflow counts its runs from 1, and an
+// APK only installs over one with the same number or a lower one.
+val buildNumber = (System.getenv("NOVA_BUILD_NUMBER") ?: System.getenv("GITHUB_RUN_NUMBER"))?.toIntOrNull() ?: 1
+val testRun = System.getenv("NOVA_TEST_RUN")?.toIntOrNull()
 
 // Optional built-in TMDB key: set the TMDB_API_KEY repository secret (CI) or a gradle property.
 // With it posters work with no setup; a key pasted in Settings wins over it.
@@ -37,7 +44,7 @@ android {
         minSdk = 26
         targetSdk = 36
         versionCode = buildNumber
-        versionName = "1.0.$buildNumber"
+        versionName = "1.0.$buildNumber" + (testRun?.let { "-test.$it" } ?: "")
         buildConfigField("String", "TMDB_API_KEY", "\"$tmdbKey\"")
         buildConfigField("String", "OPENSUBTITLES_API_KEY", "\"$openSubtitlesKey\"")
     }
@@ -61,7 +68,18 @@ android {
         debug {
             signingConfig = signingConfigs.getByName("release")
         }
+        // Only for writing the baseline profile (nova-test.yml, "profile"): the release app with its real
+        // class and method names, which is what a profile is written in.
+        create("named") {
+            initWith(getByName("release"))
+            isMinifyEnabled = false
+            matchingFallbacks += "release"
+        }
     }
+
+    // What a start runs (src/main/baselineProfiles/startup-prof.txt) lies together at the front of the
+    // app's code, so opening it reads less from storage.
+    experimentalProperties["android.experimental.r8.dex-startup-optimization"] = true
 
     // libVLC ships native code for four ABIs (~45 MB each). One APK per ABI keeps downloads small.
     splits {
@@ -119,6 +137,44 @@ android {
                 it.maxHeapSize = "3g"
             }
         }
+    }
+}
+
+/**
+ * Android prepares an app's code (compiles what the profile names) as it installs it only when it is
+ * handed the profile with the app, as a store does; an APK opened from a browser or a file manager
+ * comes without, and Android then does it days later, when the phone charges unused. Android 15 and
+ * later also look inside the APK, at assets/art-profile/baseline.prof, for a profile in the phone's own
+ * format. The build makes one for older installers (assets/dexopt); this writes the same profile there.
+ */
+abstract class InstallProfile : DefaultTask() {
+    @get:InputDirectory
+    abstract val made: DirectoryProperty
+
+    @get:InputDirectory
+    abstract val metadata: DirectoryProperty
+
+    @get:OutputDirectory
+    abstract val assets: DirectoryProperty
+
+    @TaskAction
+    fun write() {
+        val profile = checkNotNull(ArtProfile(made.file("baseline.prof").get().asFile)) { "No baseline profile was made" }
+        val details = checkNotNull(ArtProfile(metadata.file("baseline.profm").get().asFile)) { "The baseline profile has no metadata" }
+        val out = assets.file("art-profile/baseline.prof").get().asFile
+        out.parentFile.mkdirs()
+        out.outputStream().use { profile.addMetadata(details, MetadataVersion.values().last()).save(it, ArtProfileSerializer.V0_1_5_S) }
+    }
+}
+
+val installProfile = tasks.register<InstallProfile>("installProfile") {
+    dependsOn("compileReleaseArtProfile")
+    made.set(layout.buildDirectory.dir("intermediates/binary_art_profile/release/compileReleaseArtProfile"))
+    metadata.set(layout.buildDirectory.dir("intermediates/binary_art_profile_metadata/release/compileReleaseArtProfile"))
+}
+androidComponents {
+    onVariants(selector().withBuildType("release")) { variant ->
+        variant.sources.assets?.addGeneratedSourceDirectory(installProfile, InstallProfile::assets)
     }
 }
 

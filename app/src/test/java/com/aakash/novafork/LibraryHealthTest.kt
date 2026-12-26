@@ -18,7 +18,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class LibraryHealthTest {
-    private val device = SourceEntity(id = 1, type = SourceType.DEVICE, name = "Device storage", location = "device")
+    private val device = SourceEntity(id = 1, type = SourceType.DEVICE, name = "Device Storage", location = "device")
     private val nas = SourceEntity(id = 2, type = SourceType.SMB, name = "NAS", location = "smb://nas.local/Media")
 
     private fun video(

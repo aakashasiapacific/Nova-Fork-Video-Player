@@ -56,6 +56,7 @@ import com.aakash.novafork.sources.net.FileServerSources
 import com.aakash.novafork.player.OwnSubtitleFont
 import com.aakash.novafork.ui.common.FileRenames
 import com.aakash.novafork.ui.common.FolderBookmarks
+import com.aakash.novafork.ui.common.OpeningPictures
 import com.aakash.novafork.ui.model.AppActions
 import com.aakash.novafork.ui.model.AppUiState
 import com.aakash.novafork.ui.model.BackupUi
@@ -576,13 +577,37 @@ class MainViewModel(app: Application, private val savedState: SavedStateHandle) 
     /** The backup file read and checked, waiting for the user's go ([BackupUi.confirm]). Memory only. */
     private var restoreCandidate: NovaBackup? = null
 
+    /** Continue Watching cards whose new-episode dot was seen (their show's page was opened since). */
+    private val seenNewDots: MutableSet<Long> by lazy {
+        prefsOf(SEEN_DOTS_PREFS).getStringSet(SEEN_DOTS_KEY, emptySet()).orEmpty().mapNotNull { it.toLongOrNull() }.toMutableSet()
+    }
+
+    /** Import Watched and Match Files. */
+    private val tools: LibraryTools by lazy {
+        LibraryTools(graph.app.contentResolver, graph.database, graph.library, graph.appScope, { latestIndex }, ::currentIndex, ::tmdbErrorText, { it.toUi() }, { it.toSearchResult() })
+    }
+
+    private val deviceRenames = Channel<DeviceRename>(Channel.BUFFERED)
+
+    /** Device videos to rename, for MainActivity to ask permission for and rename in MediaStore. */
+    val deviceRenameRequests: Flow<DeviceRename> = deviceRenames.receiveAsFlow()
+
+    // The last thing of the class to be set up: the work it starts runs on other threads at once, so
+    // whatever that uses has to be declared above. A field further down is still null for it on a
+    // quick start, and the app closed as it opened (26 Dec: seenNewDots).
     init {
         keepPages()
         viewModelScope.launch(Dispatchers.Default) { buildScreens() }
-        launchSafely("Couldn't scan the library") { library.refreshAll() }
+        // With last time's Home on screen nobody waits for the scan: it runs once the app is open.
+        val showsLastHome = !screens.value.home.isEmpty
+        launchSafely("Couldn't scan the library") {
+            if (showsLastHome) graph.awaitOpened()
+            library.refreshAll()
+        }
         // Weekly automatic backup: on start, if the last one is a week old, write one quietly.
         graph.appScope.launch {
             try {
+                if (showsLastHome) graph.awaitOpened()
                 withContext(Dispatchers.IO) { publishAutoBackup() }
                 if (autoBackup.runIfDue() != null) withContext(Dispatchers.IO) { publishAutoBackup() }
             } catch (e: CancellationException) {
@@ -599,6 +624,7 @@ class MainViewModel(app: Application, private val savedState: SavedStateHandle) 
                 // Left the app, or leaving it while this waits: it may not run much longer.
                 withTimeoutOrNull(HOME_SNAPSHOT_DELAY_MS) { onScreen.first { !it } }
                 withContext(Dispatchers.IO) { HomeSnapshot.write(getApplication<Application>().filesDir, home) }
+                OpeningPictures.keepLook(getApplication(), graph.imageLoader, home.hero.firstOrNull(), settingsStore.settings.value.heroStyle)
             }
         }
         viewModelScope.launch {
@@ -850,11 +876,6 @@ class MainViewModel(app: Application, private val savedState: SavedStateHandle) 
     }
 
     // Navigation
-
-    /** Continue Watching cards whose new-episode dot was seen (their show's page was opened since). */
-    private val seenNewDots: MutableSet<Long> by lazy {
-        prefsOf(SEEN_DOTS_PREFS).getStringSet(SEEN_DOTS_KEY, emptySet()).orEmpty().mapNotNull { it.toLongOrNull() }.toMutableSet()
-    }
 
     private fun prefsOf(name: String) = getApplication<Application>().getSharedPreferences(name, android.content.Context.MODE_PRIVATE)
 
@@ -1255,7 +1276,7 @@ class MainViewModel(app: Application, private val savedState: SavedStateHandle) 
     fun addFolder(treeUri: String, displayName: String) {
         launchSafely("Couldn't add the folder") {
             library.addFolder(treeUri, displayName)
-            showMessage("Added $displayName — scanning")
+            showMessage("Added $displayName, scanning it now")
         }
     }
 
@@ -1350,7 +1371,7 @@ class MainViewModel(app: Application, private val savedState: SavedStateHandle) 
                 local.update { state ->
                     state.copy(
                         dialog = state.dialog.takeUnless { it is DialogUi.SmbServer },
-                        message = if (clean.id == null) "Added $name — scanning" else "Saved $name — scanning",
+                        message = if (clean.id == null) "Added $name, scanning it now" else "Saved $name, scanning it now",
                     )
                 }
             } catch (e: CancellationException) {
@@ -1602,7 +1623,7 @@ class MainViewModel(app: Application, private val savedState: SavedStateHandle) 
                 local.update { state ->
                     state.copy(
                         dialog = state.dialog.takeUnless { it is DialogUi.NetworkServer || it is DialogUi.UpnpServers },
-                        message = if (id == null) "Added $name — scanning" else "Saved $name — scanning",
+                        message = if (id == null) "Added $name, scanning it now" else "Saved $name, scanning it now",
                     )
                 }
             } catch (e: CancellationException) {
@@ -1825,10 +1846,6 @@ class MainViewModel(app: Application, private val savedState: SavedStateHandle) 
 
     // Import Watched and Match Files (see LibraryTools)
 
-    private val tools: LibraryTools by lazy {
-        LibraryTools(graph.app.contentResolver, graph.database, graph.library, graph.appScope, { latestIndex }, ::currentIndex, ::tmdbErrorText, { it.toUi() }, { it.toSearchResult() })
-    }
-
     override fun importWatchedState(): StateFlow<ImportWatchedUi> = tools.imported
     override fun matchFilesState(): StateFlow<MatchFilesUi> = tools.matching
     override fun openMatchFiles() = tools.openMatching()
@@ -1907,7 +1924,7 @@ class MainViewModel(app: Application, private val savedState: SavedStateHandle) 
     override fun clearMetadata() {
         launchSafely("Couldn't clear metadata") {
             library.clearMetadata()
-            showMessage("Metadata cleared — fetching it again")
+            showMessage("Metadata cleared, fetching it again")
         }
     }
 
@@ -1971,11 +1988,6 @@ class MainViewModel(app: Application, private val savedState: SavedStateHandle) 
 
     // Renaming files: a share is renamed here; a device file needs the system's say-so, so
     // MainActivity does it (see deviceRenameRequests, finishDeviceRename).
-
-    private val deviceRenames = Channel<DeviceRename>(Channel.BUFFERED)
-
-    /** Device videos to rename, for MainActivity to ask permission for and rename in MediaStore. */
-    val deviceRenameRequests: Flow<DeviceRename> = deviceRenames.receiveAsFlow()
 
     override fun renameVideoFile(videoId: Long, newBaseName: String) {
         viewModelScope.launch {

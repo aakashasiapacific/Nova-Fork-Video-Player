@@ -5,7 +5,9 @@ import com.aakash.novafork.ui.model.HeroTarget
 import com.aakash.novafork.ui.model.HeroUi
 import com.aakash.novafork.ui.model.HomeUi
 import com.aakash.novafork.ui.model.LibraryCounts
+import com.aakash.novafork.ui.model.LibraryItemUi
 import com.aakash.novafork.ui.model.MediaKind
+import com.aakash.novafork.ui.model.ShowCardUi
 import com.aakash.novafork.ui.model.VideoCardUi
 import java.io.File
 import java.util.concurrent.FutureTask
@@ -35,6 +37,9 @@ import kotlinx.serialization.json.put
  */
 object HomeSnapshot {
     private const val VERSION = 1
+
+    /** The Watchlist row's first screens; the rest joins it as the library is read. */
+    private const val WATCHLIST_KEPT = 12
     private val json = Json { ignoreUnknownKeys = true }
 
     fun file(dir: File): File = File(dir, "home_snapshot.json")
@@ -44,6 +49,8 @@ object HomeSnapshot {
         put("hero", buildJsonArray { home.hero.forEach { add(hero(it)) } })
         put("continueWatching", cards(home.continueWatching))
         put("upNext", cards(home.upNext))
+        // Kept too, or the row would push the ones under it down a moment after every start.
+        put("watchlist", buildJsonArray { home.watchlist.take(WATCHLIST_KEPT).forEach { add(item(it)) } })
         put("favorites", home.libraryCounts.favorites)
         put("all", home.libraryCounts.all)
     }.toString()
@@ -56,6 +63,7 @@ object HomeSnapshot {
             val heroes = o.list("hero").mapNotNull { hero(it) }
             val cw = o.list("continueWatching").mapNotNull { card(it) }
             val next = o.list("upNext").mapNotNull { card(it) }
+            val saved = o.list("watchlist").mapNotNull { item(it) }
             val all = o["all"]?.int() ?: 0
             if (heroes.isEmpty() && cw.isEmpty() && all == 0) {
                 null
@@ -64,6 +72,7 @@ object HomeSnapshot {
                     hero = heroes,
                     continueWatching = cw,
                     upNext = next,
+                    watchlist = saved,
                     isEmpty = false,
                     libraryCounts = LibraryCounts(favorites = o["favorites"]?.int() ?: 0, all = all),
                 )
@@ -85,6 +94,9 @@ object HomeSnapshot {
         ahead.set(task)
         thread(name = "home-snapshot") { task.home.run() }
     }
+
+    /** The snapshot being read ahead, once it is read; null when there is none or it has been used. */
+    fun peek(): HomeUi? = ahead.get()?.home?.get()
 
     fun read(dir: File): HomeUi? {
         val file = file(dir)
@@ -152,6 +164,21 @@ object HomeSnapshot {
         put("sourceId", c.sourceId)
         put("newEpisode", c.newEpisode)
         put("uhd", c.uhd)
+    }
+
+    /** A saved movie or video is its card, a show its own few fields. */
+    private fun item(i: LibraryItemUi): JsonObject = when (i) {
+        is LibraryItemUi.Video -> card(i.card)
+        is LibraryItemUi.Show -> buildJsonObject {
+            put("showKey", i.card.key)
+            put("title", i.card.title)
+            put("art", art(i.card.artwork))
+            put("year", i.card.year)
+            put("rating", i.card.rating)
+            put("seasons", i.card.seasonCount)
+            put("episodes", i.card.episodeCount)
+            put("unwatched", i.card.unwatchedCount)
+        }
     }
 
     private fun hero(h: HeroUi): JsonObject = buildJsonObject {
@@ -227,6 +254,22 @@ object HomeSnapshot {
             sourceId = o.long("sourceId"),
             newEpisode = o.bool("newEpisode"),
             uhd = o.bool("uhd"),
+        )
+    }
+
+    private fun item(o: JsonObject): LibraryItemUi? {
+        val key = o.str("showKey") ?: return card(o)?.let { LibraryItemUi.Video(it) }
+        return LibraryItemUi.Show(
+            ShowCardUi(
+                key = key,
+                title = o.str("title") ?: return null,
+                artwork = art(o["art"] as? JsonObject),
+                year = o.intv("year"),
+                rating = o.float("rating"),
+                seasonCount = o.intv("seasons") ?: 0,
+                episodeCount = o.intv("episodes") ?: 0,
+                unwatchedCount = o.intv("unwatched") ?: 0,
+            ),
         )
     }
 

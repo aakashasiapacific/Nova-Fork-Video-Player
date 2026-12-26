@@ -74,7 +74,7 @@ private fun DownloadsList(shape: Shape, actions: AppActions) {
                     reload++
                     actions.refreshQuietly()
                 } else {
-                    actions.showMessage("Couldn't remove it — remove it from the Files app")
+                    actions.showMessage("Couldn't remove it. You can in the Files app")
                 }
             }
         },

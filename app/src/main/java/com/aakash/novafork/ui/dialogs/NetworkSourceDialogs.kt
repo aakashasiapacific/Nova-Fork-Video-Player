@@ -37,13 +37,13 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.DialogProperties
 import com.aakash.novafork.R
 import com.aakash.novafork.data.db.SourceType
 import com.aakash.novafork.ui.NetworkForms
+import com.aakash.novafork.ui.common.FadeText
 import com.aakash.novafork.ui.common.IosCheckCircle
 import com.aakash.novafork.ui.common.IosColors
 import com.aakash.novafork.ui.common.IosFilledTonalButton
@@ -69,7 +69,7 @@ import com.aakash.novafork.ui.settings.tileColor
 private class SourceKind(val type: SourceType, val title: String, val body: String)
 
 private val FileServerKinds = listOf(
-    SourceKind(SourceType.SMB, "SMB / Windows share", "A NAS or a computer's shared folders"),
+    SourceKind(SourceType.SMB, "SMB / Windows Share", "A NAS or a computer's shared folders"),
     SourceKind(SourceType.FTP, "FTP", "FTP, FTPS or FTPES server"),
     SourceKind(SourceType.SFTP, "SFTP", "Files over SSH"),
     SourceKind(SourceType.NFS, "NFS", "A NAS or Linux export"),
@@ -93,10 +93,10 @@ internal fun AddSourceDialog(actions: AppActions) {
         title = { Text("Add Network Source") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
-                KindHeader("File servers")
+                KindHeader("File Servers")
                 FileServerKinds.forEach { kind -> KindRow(kind, onClick = { actions.chooseSourceType(kind.type) }) }
                 Spacer(Modifier.height(8.dp))
-                KindHeader("Media servers")
+                KindHeader("Media Servers")
                 MediaServerKinds.forEach { kind -> KindRow(kind, onClick = { actions.chooseSourceType(kind.type) }) }
             }
         },
@@ -132,13 +132,12 @@ private fun KindRow(kind: SourceKind, onClick: () -> Unit) {
             TypeBadge(kind.type)
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
-                Text(kind.title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Text(
+                FadeText(kind.title, style = MaterialTheme.typography.titleSmall, maxLines = 2)
+                FadeText(
                     text = kind.body,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }
@@ -419,7 +418,7 @@ private fun LibraryChoice(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     IosCheckCircle(checked = on, modifier = Modifier.padding(10.dp))
-                    Text(library.name, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    FadeText(library.name, style = MaterialTheme.typography.bodyLarge, maxLines = 2)
                 }
             }
         }
@@ -453,7 +452,7 @@ private fun PlexSignInPanel(signIn: PlexSignInUi?, form: NetworkSourceForm, acti
             if (error != null) TestResultLine(error)
             when {
                 signIn == null -> {
-                    Text("Sign in with plex.tv", style = MaterialTheme.typography.titleSmall)
+                    Text("Sign In with plex.tv", style = MaterialTheme.typography.titleSmall)
                     Text(
                         text = "Get a code and enter it at plex.tv/link on any device signed in to Plex.",
                         style = MaterialTheme.typography.bodySmall,
@@ -462,7 +461,7 @@ private fun PlexSignInPanel(signIn: PlexSignInUi?, form: NetworkSourceForm, acti
                     IosFilledTonalButton(onClick = actions::startPlexSignIn) { Text("Sign In with a Code") }
                 }
                 servers != null -> {
-                    Text("Pick a server", style = MaterialTheme.typography.titleSmall)
+                    Text("Pick a Server", style = MaterialTheme.typography.titleSmall)
                     if (servers.isEmpty()) {
                         Text(
                             text = "This Plex account has no servers.",
@@ -538,13 +537,12 @@ private fun PlexServerRow(server: PlexServerUi, onClick: () -> Unit) {
             NovaIcon(sourceTypeIcon(SourceType.PLEX), contentDescription = null, tint = MaterialTheme.colorScheme.primary)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text(server.name, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Text(
+                FadeText(server.name, style = MaterialTheme.typography.titleSmall, maxLines = 2)
+                FadeText(
                     text = server.detail,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
                 )
             }
             if (server.reachable) {
@@ -657,11 +655,10 @@ private fun UpnpServerRow(server: UpnpServerUi, onClick: () -> Unit) {
         Row(Modifier.padding(horizontal = 8.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             TypeBadge(SourceType.UPNP)
             Spacer(Modifier.width(14.dp))
-            Text(
+            FadeText(
                 text = server.name,
                 style = MaterialTheme.typography.titleSmall,
                 maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
             NovaIcon(R.drawable.ic_add, contentDescription = "Add ${server.name}", tint = MaterialTheme.colorScheme.primary)

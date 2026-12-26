@@ -1,5 +1,6 @@
 package com.aakash.novafork.ui.tablet
 
+import com.aakash.novafork.ui.common.FadeText
 import com.aakash.novafork.ui.common.TitlePersonalMenuItems
 import com.aakash.novafork.ui.common.TitlePersonalRow
 import com.aakash.novafork.ui.common.breakableName
@@ -35,7 +36,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.aakash.novafork.R
 import com.aakash.novafork.ui.adaptive.DeviceLayout
@@ -156,7 +156,7 @@ private fun VideoHeadline(details: VideoDetailsUi, actions: AppActions) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        val meta = metaLine(details.year?.toString(), details.runtimeLabel, details.episodeCode)
+        val meta = metaLine(details.episodeCode, details.year?.toString(), details.runtimeLabel)
         val badges = listOfNotNull(details.ageRating) + details.qualityBadges
         if (meta.isNotEmpty() || badges.isNotEmpty() || (details.rating ?: 0f) > 0f) {
             Spacer(Modifier.height(12.dp))
@@ -382,11 +382,10 @@ private fun VideoFileCard(details: VideoDetailsUi, modifier: Modifier = Modifier
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                        Text(
+                        FadeText(
                             text = fact.value.breakableName(),
                             style = MaterialTheme.typography.bodyMedium,
                             maxLines = 4,
-                            overflow = TextOverflow.Ellipsis,
                         )
                     }
                 }
