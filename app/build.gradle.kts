@@ -1,3 +1,6 @@
+import com.android.tools.profgen.ArtProfile
+import com.android.tools.profgen.ArtProfileSerializer
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -64,6 +67,13 @@ android {
         debug {
             signingConfig = signingConfigs.getByName("release")
         }
+        // Only for writing the baseline profile (nova-test.yml, "profile"): the release app with its real
+        // class and method names, which is what a profile is written in.
+        create("named") {
+            initWith(getByName("release"))
+            isMinifyEnabled = false
+            matchingFallbacks += "release"
+        }
     }
 
     // libVLC ships native code for four ABIs (~45 MB each). One APK per ABI keeps downloads small.
@@ -122,6 +132,44 @@ android {
                 it.maxHeapSize = "3g"
             }
         }
+    }
+}
+
+/**
+ * Android prepares an app's code (compiles what the profile names) as it installs it only when it is
+ * handed the profile with the app, as a store does; an APK opened from a browser or a file manager
+ * comes without, and Android then does it days later, when the phone charges unused. Android 15 and
+ * later also look inside the APK, at assets/art-profile/baseline.prof, for a profile in the phone's own
+ * format. The build makes one for older installers (assets/dexopt); this writes the same profile there.
+ */
+abstract class InstallProfile : DefaultTask() {
+    @get:InputDirectory
+    abstract val made: DirectoryProperty
+
+    @get:InputDirectory
+    abstract val metadata: DirectoryProperty
+
+    @get:OutputDirectory
+    abstract val assets: DirectoryProperty
+
+    @TaskAction
+    fun write() {
+        val profile = checkNotNull(ArtProfile(made.file("baseline.prof").get().asFile)) { "No baseline profile was made" }
+        val details = checkNotNull(ArtProfile(metadata.file("baseline.profm").get().asFile)) { "The baseline profile has no metadata" }
+        val out = assets.file("art-profile/baseline.prof").get().asFile
+        out.parentFile.mkdirs()
+        out.outputStream().use { profile.addMetadata(details, ArtProfileSerializer.METADATA_0_0_2).save(it, ArtProfileSerializer.V0_1_5_S) }
+    }
+}
+
+val installProfile = tasks.register<InstallProfile>("installProfile") {
+    dependsOn("compileReleaseArtProfile")
+    made.set(layout.buildDirectory.dir("intermediates/binary_art_profile/release/compileReleaseArtProfile"))
+    metadata.set(layout.buildDirectory.dir("intermediates/binary_art_profile_metadata/release/compileReleaseArtProfile"))
+}
+androidComponents {
+    onVariants(selector().withBuildType("release")) { variant ->
+        variant.sources.assets?.addGeneratedSourceDirectory(installProfile, InstallProfile::assets)
     }
 }
 

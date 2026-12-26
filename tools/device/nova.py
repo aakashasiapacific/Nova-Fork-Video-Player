@@ -148,7 +148,7 @@ def home():
     shell("input keyevent KEYCODE_HOME")
 
 
-def cold_start(drop=True, settle=3.5):
+def cold_start(drop=True, settle=4.6):
     """One launch of a process that isn't running; milliseconds to the first drawn frame (and fully drawn, if said)."""
     shell(f"am force-stop {PKG}")
     if drop:
@@ -176,19 +176,23 @@ def median(v):
     return round(statistics.median(v)) if v else None
 
 
-def bench(label, n=12, drop=True):
-    runs = [cold_start(drop=drop) for _ in range(n)]
-    runs = runs[2:]  # the first two warm the emulator up
-    t = sorted(r["total"] for r in runs if r["total"])
-    f = [r["full"] for r in runs]
-    own = [r["own"] for r in runs if r["own"]]
-    line = {"label": label, "median": median(t), "min": t[0] if t else None, "max": t[-1] if t else None, "full": median(f), "n": len(t), "all": t}
-    log(json.dumps(line))
-    if own:
-        log("   own:", own[len(own) // 2])
-    with open(f"{OUT}/bench.jsonl", "a") as fo:
-        fo.write(json.dumps(line) + "\n")
-    return line
+def cold_starts(n):
+    """[n] cold starts, after two that warm the machine up and are not counted."""
+    return [cold_start() for _ in range(n + 2)][2:]
+
+
+def report(rounds):
+    """The app's own times (StartTimes) and Android's, by build and state."""
+    keys = ("app", "screen", "drawn", "picture")
+    for label, runs in rounds.items():
+        own = [dict(re.findall(r"(drawn|picture|app|screen) (-?\d+)", r["own"])) for r in runs if r["own"]]
+        line = {"label": label, "n": len(runs), "android_first_frame": median([r["total"] for r in runs])}
+        for k in keys:
+            v = sorted(int(o[k]) for o in own if k in o)
+            line[k] = {"median": median(v), "min": v[0], "max": v[-1], "n": len(v)} if v else None
+        log("START", json.dumps(line))
+        with open(f"{OUT}/bench.jsonl", "a") as f:
+            f.write(json.dumps({**line, "runs": runs}) + "\n")
 
 
 def trace(name, seconds=7):
@@ -269,6 +273,53 @@ def back(wait=1.0):
 def launch(wait=4):
     shell(f"am start-activity -n {MAIN} -a android.intent.action.MAIN -c android.intent.category.LAUNCHER")
     time.sleep(wait)
+
+
+def fresh(wait=5):
+    """The app from nothing, on Home."""
+    shell(f"am force-stop {PKG}")
+    launch(wait)
+
+
+def play(video_id):
+    """Opens the player as the app does. Needs root: the player isn't open to other apps."""
+    log(shell(f"am start-activity -n {PKG}/.player.PlayerActivity --el {VIDEO_EXTRA} {video_id}").strip())
+
+
+VIDEO_EXTRA = "com.aakash.novafork.extra.VIDEO_ID"
+
+
+def playback():
+    """(position, when it was true) in ms, from the app's media session."""
+    out = shell("dumpsys media_session")
+    m = re.search(re.escape(PKG) + r".*?state=PlaybackState \{state=\w+\(?(\d*)\)?, position=(\d+),.*?speed=([\d.]+), updated=(\d+)", out, re.S)
+    return (int(m.group(2)), int(m.group(4)), float(m.group(3))) if m else None
+
+
+def speed(seconds):
+    """How many seconds of video go by in one second, measured over [seconds]."""
+    a = playback()
+    time.sleep(seconds)
+    b = playback()
+    if not a or not b or b[1] == a[1]:
+        return {"from": a, "to": b}
+    return round((b[0] - a[0]) / (b[1] - a[1]), 2)
+
+
+def save_profile():
+    """Has Android write down what the app has run so far."""
+    shell(f"pkill -USR1 -f {PKG}")
+    time.sleep(2.5)
+
+
+def dump_profile(name):
+    shell("rm -f /data/misc/profman/*")
+    log(shell(f"cmd package dump-profiles --dump-classes-and-methods {PKG}").strip())
+    files = shell("ls /data/misc/profman").split()
+    log("profile files:", files)
+    for f in files:
+        if PKG in f:
+            adb(f"pull /data/misc/profman/{f} {OUT}/profile_{name}.txt")
 
 
 def words():
