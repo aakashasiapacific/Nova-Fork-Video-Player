@@ -1,0 +1,41 @@
+device: google/sdk_gphone64_x86_64/emu64xa:16/BE2A.250530.026.F3/13894323:userdebug/dev-keys Physical size: 1080x2340 Physical density: 450 4 cores
+videos in MediaStore: 69
+songs in MediaStore: 28
+-- seed took 117 s
+install 306.apk Performing Streamed Install
+Success
+first screen: ['Andhadhun', '★ 7.6 · 2018 · 2h 19m · Crime, Mystery, Thriller', 'Play', 'Add to Favorites', 'Add to Watchlist', 'Library', 'Favorites', '0', 'All Videos', '38', 'History', 'Surprise Me', 'Coming Up', 'Streams and playlists', 'Andhadhun']
+not looked up yet: 0
+
+databases: ['nova.db', 'nova.db-shm', 'nova.db-wal']
+in progress: 5
+
+-- first_run took 63 s
+install 306.apk Performing Streamed Install
+Success
+over 306: Performing Streamed Install Success
+videos, started, details: 69|5|31 -> 69|5|31
+-- over_306 took 23 s
+install new.apk Performing Streamed Install
+Success
+setting: <boolean name="pip_on_leave" value="true" />
+Starting: Intent { cmp=com.aakash.novafork/.player.PlayerActivity (has extras) }
+SPEED {"build": "new", "before": 1.0, "held": 1.96, "popup": 1.0, "after the finger is lifted": 1.0}
+-- held_speed took 44 s
+install 306.apk Performing Streamed Install
+Success
+setting: <boolean name="pip_on_leave" value="true" />
+Starting: Intent { cmp=com.aakash.novafork/.player.PlayerActivity (has extras) }
+SPEED {"build": "306", "before": 1.0, "held": 1.97, "popup": 1.0, "after the finger is lifted": 1.0}
+-- held_speed took 41 s
+install new.apk Performing Streamed Install
+Success
+title page: ['Shōgun', '2024 · 1 season · 5 episodes', 'TV-MA', '8.4', 'Drama, War & Politics', 'Play S1 · E1', 'E1 · Anjin', 'Trailer', 'An epic saga of war, passion, and power set in Feudal Japan.', 'In Japan in the year 1600, at the dawn of a century-defining civil war, Lord Yoshii Toranaga is fighting for his life as his enemies on the Council of Regents unite against him, when a mysterious European ship is found marooned in a nearby fishing village.', 'MORE', 'Starring  Hiroyuki Sanada, Cosmo Jarvis, Anna Sawai, Tadanobu Asano, Takehiro Hira, Tommy Bastow, Fumi Nikaido', 'Created by  Rachel Kondo, Justin Marks', 'Cast', 'Hiroyuki Sanada', 'Cosmo Jarvis', 'Anna Sawai', 'Tadanobu Asano', 'Kashigi Yabushige', 'Back', 'More options', 'Video', 'Audio', 'Preferences', 'Search']
+-- pages took 41 s
+pictures whole: 21 not whole: 0
+-- pictures took 0 s
+audio: ['Library', 'Library options', 'Playlists', 'Favorites', 'Folders', 'Podcasts', 'Radio', 'Recently Added', 'Glass Harbor', 'Ada Lark', 'Paper Moons', 'Ada Lark', 'Video', 'Audio', 'Preferences', 'Search']
+NOT FOUND: Night Drive
+-- tour took 41 s
+-- home_down took 16 s
+crashes: 

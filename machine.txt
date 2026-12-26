@@ -1,0 +1,28 @@
+[   16.952235] EXT4-fs (dm-0): resizing filesystem from 19370235 to 39031035 blocks
+[   17.412388] EXT4-fs (dm-0): resized filesystem to 39031035
+[   17.421493] ephemeral0: Can't lookup blockdev
+[   17.464863] systemd-fstab-generator[1164]: 'ephemeral0' is not a device path, ignoring x-systemd.device-timeout= option.
+[   18.588270] ephemeral0: Can't lookup blockdev
+[   18.801493] kauditd_printk_skb: 175 callbacks suppressed
+[   18.801496] audit: type=1400 audit(1798266845.781:187): apparmor="STATUS" operation="profile_replace" info="same as current profile, skipping" profile="unconfined" name="rsyslogd" pid=1277 comm="apparmor_parser"
+[   18.817922] audit: type=1400 audit(1798266845.798:188): apparmor="DENIED" operation="sendmsg" class="file" profile="systemd-detect-virt" name="/att/systemd-detect-virt/run/systemd/journal/socket" pid=1341 comm="systemd-detect-" requested_mask="w" denied_mask="w" fsuid=0 ouid=0
+[   18.817975] audit: type=1400 audit(1798266845.798:189): apparmor="DENIED" operation="capable" class="cap" profile="systemd-detect-virt" pid=1341 comm="systemd-detect-" capability=38  capname="perfmon"
+[   18.818179] audit: type=1400 audit(1798266845.798:190): apparmor="DENIED" operation="sendmsg" class="file" profile="systemd-detect-virt" name="/att/systemd-detect-virt/run/systemd/notify" pid=1341 comm="systemd-detect-" requested_mask="w" denied_mask="w" fsuid=0 ouid=0
+[   18.894203] loop2: detected capacity change from 0 to 8
+[   19.259689] audit: type=1400 audit(1798266846.240:191): apparmor="STATUS" operation="profile_replace" info="same as current profile, skipping" profile="unconfined" name="/usr/lib/snapd/snap-confine" pid=1514 comm="apparmor_parser"
+[   19.271114] nvme nvme0: using unchecked data buffer
+[   19.778896] NET: Registered PF_QIPCRTR protocol family
+[   23.122604] systemd-fstab-generator[1760]: 'ephemeral0' is not a device path, ignoring x-systemd.device-timeout= option.
+[   23.381152] zram: Added device: zram0
+[   23.393063] zram0: detected capacity change from 0 to 6291456
+[   23.397004] Adding 3145724k swap on /dev/zram0.  Priority:-1 extents:1 across:3145724k SS
+[   26.902154] audit: type=1400 audit(1798266855.246:192): apparmor="STATUS" operation="profile_load" profile="unconfined" name="docker-default" pid=1905 comm="apparmor_parser"
+[   27.223920] Initializing XFRM netlink socket
+[   27.270056] bridge: filtering via arp/ip/ip6tables is no longer available by default. Update your scripts to load br_netfilter if you need this.
+[  265.303578] audit: type=1400 audit(1798267093.649:193): apparmor="DENIED" operation="open" class="file" profile="who" name="/etc/nsswitch.conf" pid=3325 comm="who" requested_mask="r" denied_mask="r" fsuid=0 ouid=0
+[  265.303584] audit: type=1400 audit(1798267093.649:194): apparmor="DENIED" operation="open" class="file" profile="who" name="/etc/passwd" pid=3325 comm="who" requested_mask="r" denied_mask="r" fsuid=0 ouid=0
+[  265.395774] audit: type=1400 audit(1798267093.741:195): apparmor="DENIED" operation="open" class="file" profile="who" name="/etc/nsswitch.conf" pid=3330 comm="who" requested_mask="r" denied_mask="r" fsuid=0 ouid=0
+[  265.395782] audit: type=1400 audit(1798267093.741:196): apparmor="DENIED" operation="open" class="file" profile="who" name="/etc/passwd" pid=3330 comm="who" requested_mask="r" denied_mask="r" fsuid=0 ouid=0
+               total        used        free      shared  buff/cache   available
+Mem:           15700        6388         187          48        9507        9311
+Swap:           3071           0        3071
