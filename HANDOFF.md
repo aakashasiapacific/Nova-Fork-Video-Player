@@ -20,7 +20,7 @@ separate phone and tablet UIs. This file is for a new Claude session picking the
   commit with `[profile]`, fetch `profile_startup.txt` and `profile_all.txt` from `nova-test-profile`, and run
   `python3 tools/device/profile_rules.py profile_startup.txt profile_all.txt`. `installProfile` in
   `app/build.gradle.kts` also writes the form that Android 15 and later read from the APK itself.
-- **The app times its own start:** Preferences › Library Diagnostics › Opening the app (`StartTimes`). His own
+- **The app times its own start:** Preferences › About › Library Diagnostics › Opening the app (`StartTimes`). His own
   phone's numbers there are the only ones that count.
 - **Before he merges:** delete the `nova-test-*` branches or leave them; nothing in the app uses them.
 
