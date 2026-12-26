@@ -115,15 +115,15 @@ jobs:
       - name: APKs
         run: |
           mkdir -p /tmp/apk /tmp/out
-          curl -fsSL -o /tmp/apk/306.apk "https://raw.githubusercontent.com/${{ github.repository }}/$BASE_APK_COMMIT/NovaFork-306-x86_64.apk"
-          curl -fsSL -o /tmp/apk/base.apk "https://raw.githubusercontent.com/${{ github.repository }}/$TIMED_APK_COMMIT/NovaFork-test-x86_64.apk"
+          curl -fsSL --retry 8 --retry-all-errors -o /tmp/apk/306.apk "https://raw.githubusercontent.com/${{ github.repository }}/$BASE_APK_COMMIT/NovaFork-306-x86_64.apk"
+          curl -fsSL --retry 8 --retry-all-errors -o /tmp/apk/base.apk "https://raw.githubusercontent.com/${{ github.repository }}/$TIMED_APK_COMMIT/NovaFork-test-x86_64.apk"
       - uses: actions/download-artifact@v4
         if: ${{ needs.build.result == 'success' }}
         with: { name: apks, path: /tmp/apk/new }
       - name: Emulator
         run: |
           if [ -d /tmp/apk/new ]; then cp /tmp/apk/new/release/app-x86_64-release.apk /tmp/apk/new.apk; else
-            curl -fsSL -o /tmp/apk/new.apk "https://raw.githubusercontent.com/${{ github.repository }}/nova-test-apk/NovaFork-test-x86_64.apk"; fi
+            curl -fsSL --retry 8 --retry-all-errors -o /tmp/apk/new.apk "https://raw.githubusercontent.com/${{ github.repository }}/nova-test-apk/NovaFork-test-x86_64.apk"; fi
           cp /tmp/apk/new/named/app-x86_64-named.apk /tmp/apk/named.apk 2>/dev/null || true
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
