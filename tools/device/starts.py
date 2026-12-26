@@ -6,6 +6,9 @@ handed      the app has made its first frame and hands it to the graphics thread
 busy        the main thread at work (or kept from it by the storage or a full processor) until then
 waiting     the main thread asleep until then, waiting for something else
 gpu_ready, gpu_first: the emulator setting up its software graphics, and drawing the first frame in it
+whole       the last new kind of thing is drawn: Home with its picture and everything else on it
+shaders...  how many small graphics programs were made, in the first frame and in all; a phone keeps them
+            after the first start, this emulator makes them again every time (about 50 ms each)
 """
 import collections
 import csv

@@ -20,4 +20,11 @@ SELECT
   round((SELECT min(ms.ts) - s.ts FROM ms, s, d WHERE name GLOB 'Choreographer#doFrame*' AND ms.ts < d.ts) / 1e6) AS first_layout,
   round((SELECT max(rt.ts + rt.dur) - s.ts FROM rt, s WHERE name GLOB '*reloadGlContext*') / 1e6) AS gpu_ready,
   round((SELECT dur FROM rt WHERE name GLOB 'DrawFrame*' ORDER BY ts LIMIT 1) / 1e6) AS gpu_first,
-  round((SELECT max(ps.ts + ps.dur) - s.ts FROM ps, s WHERE name = 'Opening: picture') / 1e6) AS picture;
+  round((SELECT max(ps.ts + ps.dur) - s.ts FROM ps, s WHERE name = 'Opening: picture') / 1e6) AS picture,
+  -- The last new kind of thing drawn: Home with everything on it, picture included.
+  round((SELECT max(r.ts + r.dur) - s.ts FROM rt r, s WHERE r.name GLOB 'DrawFrame*' AND r.ts < s.ts + 3e9
+    AND EXISTS (SELECT 1 FROM rt c WHERE c.name = 'shader_compile' AND c.ts >= r.ts AND c.ts < r.ts + r.dur)) / 1e6) AS whole,
+  (SELECT count(*) FROM rt c, (SELECT ts, dur FROM rt WHERE name GLOB 'DrawFrame*' ORDER BY ts LIMIT 1) f
+    WHERE c.name = 'shader_compile' AND c.ts >= f.ts AND c.ts < f.ts + f.dur) AS shaders_first,
+  (SELECT count(*) FROM rt c, s WHERE c.name = 'shader_compile' AND c.ts < s.ts + 3e9) AS shaders,
+  round((SELECT sum(c.dur) FROM rt c, s WHERE c.name = 'shader_compile' AND c.ts < s.ts + 3e9) / 1e6) AS shader_ms;

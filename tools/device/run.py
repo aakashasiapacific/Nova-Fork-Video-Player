@@ -58,6 +58,11 @@ def bench():
                 n.shell("setprop debug.hwui.skia_tracing_enabled true; setprop debug.hwui.skia_use_perfetto_track_events false")
                 n.trace(f"skia_{name}", 5)
                 n.shell("setprop debug.hwui.skia_tracing_enabled false")
+                # Without drawing at all, if this Android can: a phone's graphics are far faster than the emulator's.
+                n.shell("setprop debug.hwui.drawing_enabled false")
+                for i in range(2):
+                    n.trace(f"st_{name}_nodraw_{i}", 5, drop=False)
+                n.shell("setprop debug.hwui.drawing_enabled true")
 
 
 # Screens -----------------------------------------------------------------------------------------
