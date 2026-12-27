@@ -52,7 +52,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.aakash.novafork.R
@@ -62,6 +61,7 @@ import com.aakash.novafork.ui.adaptive.sidebarWidth
 import com.aakash.novafork.ui.common.DeviceAccessCard
 import com.aakash.novafork.ui.common.DeviceStorageEmptyState
 import com.aakash.novafork.ui.common.EmptyState
+import com.aakash.novafork.ui.common.FadeText
 import com.aakash.novafork.ui.common.FolderPosters
 import com.aakash.novafork.ui.common.IosFilledTonalButton
 import com.aakash.novafork.ui.common.IosIconButton
@@ -328,14 +328,13 @@ private fun SourceRow(source: SourceUi, selected: Boolean, actions: AppActions) 
             RowIcon(sourceTypeIcon(source.type))
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
-                Text(source.name, style = MaterialTheme.typography.titleSmall, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                FadeText(source.name, style = MaterialTheme.typography.titleSmall, maxLines = 3)
                 if (source.detail.isNotBlank()) {
-                    Text(
+                    FadeText(
                         text = source.detail,
                         style = MaterialTheme.typography.bodySmall,
                         color = LocalContentColor.current.copy(alpha = 0.7f),
                         maxLines = 3,
-                        overflow = TextOverflow.Ellipsis,
                     )
                 }
                 val error = source.error
@@ -409,15 +408,14 @@ private fun StreamRow(stream: VideoCardUi, onClick: () -> Unit, onLongClick: () 
         RowIcon(R.drawable.ic_live_tv)
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
-            Text(stream.title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            FadeText(stream.title, style = MaterialTheme.typography.titleSmall, maxLines = 2)
             val subtitle = stream.subtitle
             if (!subtitle.isNullOrBlank()) {
-                Text(
+                FadeText(
                     text = subtitle,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }
@@ -445,11 +443,10 @@ private fun PlaylistRow(playlist: PlaylistUi, selected: Boolean, onClick: () -> 
         ) {
             RowIcon(R.drawable.ic_playlist_play)
             Spacer(Modifier.width(14.dp))
-            Text(
+            FadeText(
                 text = playlist.name,
                 style = MaterialTheme.typography.titleSmall,
                 maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
             Spacer(Modifier.width(8.dp))
@@ -573,14 +570,13 @@ private fun ActionTile(
                 NovaIcon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer)
             }
             Spacer(Modifier.height(16.dp))
-            Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            FadeText(title, style = MaterialTheme.typography.titleMedium, maxLines = 2)
             Spacer(Modifier.height(4.dp))
-            Text(
+            FadeText(
                 text = body,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
             )
         }
     }
@@ -666,11 +662,10 @@ private fun BrowseDirHeader(dir: BrowseDirUi, actions: AppActions, modifier: Mod
 @Composable
 private fun BrowseDirTitleRow(dir: BrowseDirUi, actions: AppActions, playButtons: Boolean) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(
+        FadeText(
             text = dir.title,
             style = MaterialTheme.typography.headlineMedium,
             maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
         if (playButtons && dir.videos.isNotEmpty()) {
@@ -840,7 +835,7 @@ private fun FolderTile(folder: FolderUi, onClick: () -> Unit) {
             }
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
-                Text(folder.name, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                FadeText(folder.name, style = MaterialTheme.typography.titleSmall, maxLines = 2)
                 Text(
                     text = folder.note ?: metaLine(countLabel(folder.videoCount, "video")),
                     style = MaterialTheme.typography.bodySmall,

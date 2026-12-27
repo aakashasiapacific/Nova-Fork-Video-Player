@@ -42,12 +42,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.aakash.novafork.R
 import com.aakash.novafork.ui.adaptive.DeviceLayout
 import com.aakash.novafork.ui.adaptive.LocalNovaDimens
 import com.aakash.novafork.data.DetailsHeaderStyle
+import com.aakash.novafork.ui.common.FadeText
 import com.aakash.novafork.ui.common.IosFilledTonalButton
 import com.aakash.novafork.ui.common.LocalDetailsHeaderStyle
 import com.aakash.novafork.ui.common.CastRow
@@ -217,7 +217,7 @@ private fun SeasonListRow(season: SeasonUi, selected: Boolean, onClick: () -> Un
             .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(season.title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        FadeText(season.title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f), maxLines = 1)
         Text(
             text = season.episodes.size.toString(),
             style = MaterialTheme.typography.bodyMedium,
@@ -468,12 +468,11 @@ private fun ShowActions(details: ShowDetailsUi, actions: AppActions, onRename: (
 private fun NextUpLine(details: ShowDetailsUi, modifier: Modifier = Modifier) {
     val next = details.nextUp ?: return
     if (next.title.isBlank()) return
-    Text(
+    FadeText(
         text = metaLine(next.code, next.title),
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         maxLines = 2,
-        overflow = TextOverflow.Ellipsis,
         modifier = modifier,
     )
 }

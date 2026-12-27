@@ -30,6 +30,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.aakash.novafork.R
+import com.aakash.novafork.ui.common.breakableName
 import com.aakash.novafork.ui.common.IosSheet
 import com.aakash.novafork.ui.common.IosTextButton
 import com.aakash.novafork.ui.model.PlayerActions
@@ -157,7 +158,7 @@ private fun SubtitleResultRow(item: SubtitleResultUi, downloading: Boolean, enab
     ) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
-                text = item.release.ifBlank { item.language },
+                text = item.release.breakableName().ifBlank { item.language },
                 // Whole: the end of a release name ("WEB-DL", the group) is what tells two apart.
                 style = MaterialTheme.typography.bodyLarge,
             )

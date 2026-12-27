@@ -1,6 +1,5 @@
 package com.aakash.novafork.ui.phone
 
-import android.graphics.drawable.BitmapDrawable
 import android.os.SystemClock
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedContent
@@ -67,10 +66,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -85,15 +84,16 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil.imageLoader
-import coil.request.ImageRequest
 import com.aakash.novafork.R
+import com.aakash.novafork.StartTimes
 import com.aakash.novafork.data.HeroStyle
 import com.aakash.novafork.ui.adaptive.LocalDeviceLayout
 import com.aakash.novafork.ui.adaptive.LocalNovaDimens
-import com.aakash.novafork.ui.audio.coverColors
+import com.aakash.novafork.ui.common.FadeText
 import com.aakash.novafork.ui.common.fadeLastLine
 import com.aakash.novafork.ui.common.ArtImage
 import com.aakash.novafork.ui.common.ArtPlaceholder
+import com.aakash.novafork.ui.common.ArtTints
 import com.aakash.novafork.ui.common.BackdropArt
 import com.aakash.novafork.ui.common.HeroTitle
 import com.aakash.novafork.ui.common.HeroVideoPreview
@@ -105,8 +105,10 @@ import com.aakash.novafork.ui.common.LocalHeroStyle
 import com.aakash.novafork.ui.common.Motion
 import com.aakash.novafork.ui.common.NovaIcon
 import com.aakash.novafork.ui.common.PosterArt
-import com.aakash.novafork.ui.common.easedVerticalFade
+import com.aakash.novafork.ui.common.UPRIGHT_HERO
+import com.aakash.novafork.ui.common.maskFoot
 import com.aakash.novafork.ui.common.glassRim
+import com.aakash.novafork.ui.common.heroPictures
 import com.aakash.novafork.ui.common.metaLine
 import com.aakash.novafork.ui.common.popOnChange
 import com.aakash.novafork.ui.common.pressScale
@@ -356,12 +358,11 @@ private fun WideHeroText(hero: HeroUi, modifier: Modifier = Modifier) {
             logoHeight = 110.dp,
         )
         heroMeta(hero)?.let { meta ->
-            Text(
+            FadeText(
                 text = meta,
                 style = MaterialTheme.typography.bodyMedium,
                 color = Color.White.copy(alpha = 0.72f),
                 maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(top = 10.dp),
             )
         }
@@ -411,10 +412,10 @@ private fun DetailsStyleHeroPage(
         return
     }
     val style = LocalHeroStyle.current
-    // The page behind the hero carries on the backdrop's own colour (owner: the poster's clashed
-    // with the backdrop): the shade of the backdrop's foot, fading into black above Continue
+    // The page behind the hero carries on the colour of the picture it shows (owner: the poster's
+    // clashed with the backdrop): the shade of that picture's foot, fading into black above Continue
     // Watching, so the picture flows into it.
-    val tint = rememberArtTint(hero.artwork.backdropUrl ?: hero.artwork.stillUrl ?: hero.artwork.posterUrl)
+    val tint = rememberArtTint(heroPictures(hero.artwork, wide = style != HeroStyle.BACKDROP).firstOrNull(), if (style == HeroStyle.BACKDROP) UPRIGHT_HERO else 1f)
     // Read only while drawing: it eases in as the hero turns, and read here it built this page again every frame.
     val eased = animateColorAsState(tint, tween(600), label = "heroTint")
     Column(
@@ -456,12 +457,17 @@ private fun heroMeta(hero: HeroUi): String? {
     return metaLine(rating, hero.metaLine).ifEmpty { null }
 }
 
-/** Fades the picture drawn in this layer out towards its foot (a mask), so it melts into the tint below. */
+/**
+ * Fades the picture drawn in this layer out towards its foot (a mask), so it melts into the tint
+ * below. The last row is left out: nothing of the picture is left to see in it, and on one screen
+ * size (seen at 720 x 1560) it came out unmasked, as a thin bright line under the hero.
+ */
 private fun Modifier.fadeOutFoot(from: Float): Modifier = this
+    .drawWithContent { clipRect(bottom = size.height - 1f) { this@drawWithContent.drawContent() } }
     .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
     .drawWithContent {
         drawContent()
-        drawRect(easedVerticalFade(Color.Black, start = from, fromAlpha = 1f, toAlpha = 0f), blendMode = BlendMode.DstIn)
+        maskFoot(from)
     }
 
 /** Apple TV's hero: the backdrop fills the width and a square below the status bar; the title and meta sit over its foot. */
@@ -503,13 +509,12 @@ private fun BackdropHeroHeader(hero: HeroUi) {
                     logoHeight = 84.dp,
                 )
                 heroMeta(hero)?.let { meta ->
-                    Text(
+                    FadeText(
                         text = meta,
                         style = MaterialTheme.typography.bodyMedium,
                         color = Color.White.copy(alpha = 0.78f),
                         // Two only with large text, where one would lose the genres.
                         maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
                         textAlign = TextAlign.Center,
                         modifier = Modifier.padding(top = 6.dp),
                     )
@@ -563,13 +568,12 @@ private fun PosterHeroHeader(hero: HeroUi) {
                         logoHeight = 52.dp,
                     )
                     heroMeta(hero)?.let { meta ->
-                        Text(
+                        FadeText(
                             text = meta,
                             style = MaterialTheme.typography.bodyMedium,
                             color = Color.White.copy(alpha = 0.72f),
                             // Two only with large text, where one would lose the genres.
                         maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
                             textAlign = TextAlign.Center,
                             modifier = Modifier.padding(top = 4.dp),
                         )
@@ -599,12 +603,11 @@ private fun BothHeroHeader(hero: HeroUi) {
             logoHeight = 48.dp,
         )
         heroMeta(hero)?.let { meta ->
-            Text(
+            FadeText(
                 text = meta,
                 style = MaterialTheme.typography.bodyMedium,
                 color = Color.White.copy(alpha = 0.72f),
                 maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(top = 4.dp),
             )
         }
@@ -614,13 +617,14 @@ private fun BothHeroHeader(hero: HeroUi) {
 /** Portrait key art when TMDB has it, else the backdrop, cropped from the top: what fills a square hero. */
 @Composable
 private fun PortraitHeroArt(artwork: Artwork, modifier: Modifier = Modifier) {
-    val candidates = listOfNotNull(artwork.tallUrl, artwork.backdropUrl, artwork.stillUrl, artwork.frameSource, artwork.posterUrl).distinct()
+    val candidates = remember(artwork) { heroPictures(artwork, wide = false) }
     ArtImage(
         candidates = candidates,
         contentDescription = null,
         modifier = modifier,
         frameSource = artwork.frameSource,
         alignment = Alignment.TopCenter,
+        onShown = StartTimes::onPicture,
     ) {
         ArtPlaceholder(seed = artwork.seed, title = null, modifier = Modifier.fillMaxSize())
     }
@@ -640,23 +644,21 @@ private fun FrameHeroPage(hero: HeroUi, openTarget: () -> Unit, play: () -> Unit
             .clickable(onClickLabel = "Details", onClick = openTarget),
     ) {
         FramePicture(artwork = hero.artwork, modifier = Modifier.weight(1f))
-        Text(
+        FadeText(
             text = hero.title,
             style = MaterialTheme.typography.headlineSmall,
             fontWeight = FontWeight.Bold,
             color = Color.White,
             maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(start = dims.gutter, end = dims.gutter, top = 4.dp),
         )
         val meta = hero.metaLine
         if (!meta.isNullOrBlank()) {
-            Text(
+            FadeText(
                 text = meta,
                 style = MaterialTheme.typography.bodyMedium,
                 color = Color.White.copy(alpha = 0.72f),
                 maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(start = dims.gutter, end = dims.gutter, top = 2.dp),
             )
         }
@@ -745,12 +747,11 @@ private fun HeroActions(
             contentPadding = PaddingValues(horizontal = 16.dp),
         ) {
             NovaIcon(R.drawable.ic_play_arrow, contentDescription = null, modifier = Modifier.size(24.dp))
-            Text(
+            FadeText(
                 text = hero.playLabel,
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(start = 6.dp),
             )
         }
@@ -835,13 +836,14 @@ private fun RoundHeroButton(
  */
 @Composable
 private fun WideHeroArt(artwork: Artwork, modifier: Modifier = Modifier, alignment: Alignment = Alignment.TopCenter) {
-    val candidates = listOfNotNull(artwork.backdropUrl, artwork.stillUrl, artwork.frameSource, artwork.tallUrl, artwork.posterUrl).distinct()
+    val candidates = remember(artwork) { heroPictures(artwork, wide = true) }
     ArtImage(
         candidates = candidates,
         contentDescription = null,
         modifier = modifier,
         frameSource = artwork.frameSource,
         alignment = alignment,
+        onShown = StartTimes::onPicture,
     ) {
         ArtPlaceholder(seed = artwork.seed, title = null, modifier = Modifier.fillMaxSize())
     }
@@ -895,17 +897,15 @@ private fun MuteButton(muted: Boolean, onClick: () -> Unit) {
     }
 }
 
-/** The colour of the bottom of [url]'s picture, made richer and kept dark; clear until it is known. */
+/**
+ * The colour of the foot of [url]'s picture, made richer and kept dark; clear until it is known.
+ * [tallest]: how much of a tall picture shows, as its height over its width (see [ArtTints]).
+ */
 @Composable
-internal fun rememberArtTint(url: String?): Color {
+internal fun rememberArtTint(url: String?, tallest: Float = 1f): Color {
     val context = LocalContext.current
-    val tint by produceState(Color.Transparent, url) {
-        value = url?.let {
-            runCatching {
-                val request = ImageRequest.Builder(context).data(it).size(24).allowHardware(false).build()
-                (context.imageLoader.execute(request).drawable as? BitmapDrawable)?.bitmap?.let { bitmap -> coverColors(bitmap).bottom }
-            }.getOrNull()
-        } ?: Color.Transparent
+    val tint by produceState(ArtTints.of(url, tallest) ?: Color.Transparent, url) {
+        value = url?.let { ArtTints.find(context, context.imageLoader, it, tallest) } ?: Color.Transparent
     }
     return tint
 }

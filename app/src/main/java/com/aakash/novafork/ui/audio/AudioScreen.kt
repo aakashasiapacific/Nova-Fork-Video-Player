@@ -104,7 +104,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -138,6 +137,7 @@ import com.aakash.novafork.ui.common.ArtViewer
 import com.aakash.novafork.ui.common.CollapsedTitleBar
 import com.aakash.novafork.ui.common.ContextMenuLift
 import com.aakash.novafork.ui.common.EndOfListGap
+import com.aakash.novafork.ui.common.FadeText
 import com.aakash.novafork.ui.common.IosButton
 import com.aakash.novafork.ui.common.IosColors
 import com.aakash.novafork.ui.common.IosGrabber
@@ -1002,13 +1002,12 @@ private fun ArtistHero(artist: Artist, ctx: PageContext) {
                 .padding(16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
+            FadeText(
                 artist.name,
                 fontSize = 32.sp,
                 fontWeight = FontWeight.Bold,
                 color = Color.White,
                 maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
             Box(
@@ -1212,14 +1211,13 @@ private fun AutoPlaylistCover(kind: AutoPlaylist, small: Boolean) {
             .padding(if (small) 5.dp else 16.dp),
         contentAlignment = Alignment.BottomStart,
     ) {
-        Text(
+        FadeText(
             kind.title,
             fontSize = size,
             lineHeight = size * 1.1f,
             fontWeight = FontWeight.Bold,
             color = Color.White,
             maxLines = if (small) 3 else 4,
-            overflow = TextOverflow.Ellipsis,
         )
     }
 }
@@ -1266,12 +1264,11 @@ internal fun LazyGridScope.header(title: String, ctx: PageContext) {
 
 @Composable
 internal fun PageTitle(title: String) {
-    Text(
+    FadeText(
         title,
         fontSize = 34.sp,
         fontWeight = FontWeight.Bold,
         maxLines = 2,
-        overflow = TextOverflow.Ellipsis,
         modifier = Modifier.padding(bottom = 4.dp).stretchWithPull(),
     )
 }
@@ -1288,12 +1285,11 @@ internal fun BackRow(ctx: PageContext, menu: (@Composable ColumnScope.(close: ()
             verticalAlignment = Alignment.CenterVertically,
         ) {
             NovaIcon(R.drawable.ic_arrow_back, contentDescription = null, tint = NovaColors.AppleMusicRed, modifier = Modifier.size(20.dp))
-            Text(
+            FadeText(
                 ctx.backLabel,
                 color = NovaColors.AppleMusicRed,
                 fontSize = 17.sp,
                 maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(start = 6.dp),
             )
         } }
@@ -1482,14 +1478,13 @@ private fun AlbumTileContent(album: Album, onClick: () -> Unit, onLongClick: () 
             }
             if (pressed) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.18f)))
         }
-        Text(
+        FadeText(
             album.title,
             fontSize = 14.sp,
             maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(top = 6.dp),
         )
-        Text(album.artist, fontSize = 13.sp, color = Color.White.copy(alpha = 0.55f), maxLines = 2, overflow = TextOverflow.Ellipsis)
+        FadeText(album.artist, fontSize = 13.sp, color = Color.White.copy(alpha = 0.55f), maxLines = 2)
     }
 }
 
@@ -1608,19 +1603,17 @@ private fun SongRowContent(
                                 .weight(1f)
                                 .padding(start = 12.dp),
                         ) {
-                            Text(
+                            FadeText(
                                 song.title,
                                 fontSize = 16.sp,
                                 color = if (playing) NovaColors.AppleMusicRed else Color.White,
                                 maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
                             )
-                            Text(
+                            FadeText(
                                 song.artist ?: song.albumArtist ?: "Unknown artist",
                                 fontSize = 13.sp,
                                 color = Color.White.copy(alpha = 0.55f),
                                 maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
                             )
                         }
                         FavoriteStar(favorite)
@@ -1697,12 +1690,11 @@ private fun TrackRowContent(song: SongEntity, playing: Boolean, favorite: Boolea
                                 color = if (playing) NovaColors.AppleMusicRed else Color.White.copy(alpha = 0.55f),
                             )
                         }
-                        Text(
+                        FadeText(
                             song.title,
                             fontSize = 16.sp,
                             color = if (playing) NovaColors.AppleMusicRed else Color.White,
                             maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f),
                         )
                         FavoriteStar(favorite)
@@ -1970,7 +1962,7 @@ internal fun ListRow(
                 Spacer(Modifier.width(14.dp))
             }
             Column(Modifier.weight(1f).onPlaced { textStart = it.positionInParent().x }) {
-                Text(title, fontSize = 17.sp, color = titleColor, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                FadeText(title, fontSize = 17.sp, color = titleColor, maxLines = 2)
                 if (subtitle != null) Text(subtitle, fontSize = 13.sp, color = Color.White.copy(alpha = 0.55f))
             }
             trailing?.invoke()

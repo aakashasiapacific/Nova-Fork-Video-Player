@@ -39,7 +39,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.aakash.novafork.R
@@ -49,6 +48,7 @@ import com.aakash.novafork.core.parse.ParsedKind
 import com.aakash.novafork.core.parse.ParsedName
 import com.aakash.novafork.ui.adaptive.LocalNovaDimens
 import com.aakash.novafork.ui.common.EndOfListGap
+import com.aakash.novafork.ui.common.FadeText
 import com.aakash.novafork.ui.common.FadingText
 import com.aakash.novafork.ui.common.GreyCaption
 import com.aakash.novafork.ui.common.IosButton
@@ -303,7 +303,7 @@ private fun MatchFilesPage(state: AppUiState, actions: AppActions, modifier: Mod
                 ) {
                     ChoicePoster(option)
                     Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-                        Text(nameOf(option), style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        FadeText(nameOf(option), style = MaterialTheme.typography.titleSmall, maxLines = 2)
                         option.overview?.takeIf { it.isNotBlank() }?.let {
                             FadingText(it, MaterialTheme.typography.bodySmall, IosColors.SecondaryLabel, lines = 2)
                         }
@@ -347,7 +347,7 @@ private fun MatchRow(row: MatchRowUi, waiting: Boolean, enabled: Boolean, onTogg
         Spacer(Modifier.width(10.dp))
         if (choice != null) ChoicePoster(choice) else EmptyPoster()
         Column(Modifier.weight(1f).padding(start = 12.dp, end = 4.dp)) {
-            Text(
+            FadeText(
                 text = when {
                     choice != null -> nameOf(choice)
                     row.state == MatchRowState.NOTHING_FOUND -> "Nothing found"
@@ -355,7 +355,6 @@ private fun MatchRow(row: MatchRowUi, waiting: Boolean, enabled: Boolean, onTogg
                 },
                 style = MaterialTheme.typography.titleSmall,
                 maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
             )
             Text(
                 // Whole: the name is what a match is judged by.

@@ -39,10 +39,10 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.aakash.novafork.R
 import com.aakash.novafork.data.AspectMode
+import com.aakash.novafork.ui.common.FadeText
 import com.aakash.novafork.ui.common.IosIconButton
 import com.aakash.novafork.ui.common.IosTextButton
 import com.aakash.novafork.ui.common.NovaChip
@@ -107,11 +107,10 @@ private fun OptionRow(selected: Boolean, label: String, onClick: () -> Unit) {
             .padding(horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
+        FadeText(
             text = label,
             style = MaterialTheme.typography.bodyLarge,
             maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
         if (selected) {

@@ -39,6 +39,7 @@ import com.aakash.novafork.sources.media.MediaServerSources
 import com.aakash.novafork.sources.music.DeviceMusicScanner
 import com.aakash.novafork.sources.music.FolderMusicScanner
 import com.aakash.novafork.sources.net.FileServerSources
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -46,6 +47,8 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.OkHttpClient
 
 /** Hand-wired dependencies, one per process (see NovaApp). */
@@ -63,6 +66,22 @@ class AppGraph(val app: Application) {
 
     /** How many of the app's screens are started: 0 once the whole app has been left (NovaApp counts them). */
     val startedActivities = MutableStateFlow(0)
+
+    private val opened = CompletableDeferred<Unit>()
+
+    /** The main screen has been drawn and has had a moment to itself (MainActivity). */
+    fun onOpened() {
+        opened.complete(Unit)
+    }
+
+    /**
+     * Waits until the app is open: scans, backups and other work nobody is waiting for start after
+     * the first screen is there, not in its way. Never long, for the starts that show no main
+     * screen (a widget, a video opened from another app).
+     */
+    suspend fun awaitOpened() {
+        withTimeoutOrNull(OPENING_MS) { opened.await() }
+    }
 
     val settings: SettingsStore by lazy { PrefsSettingsStore(app) }
 
@@ -179,7 +198,12 @@ class AppGraph(val app: Application) {
             minSongMs = settings.settings.map { it.minSongSeconds * 1000L }.distinctUntilChanged(),
             leftOutFolders = settings.settings.map { it.hiddenMusicFolders }.distinctUntilChanged().map(MusicPicks::lines),
             web = webAudio,
-        ).also { it.watchSources() }
+        ).also { music ->
+            appScope.launch {
+                awaitOpened()
+                music.watchSources()
+            }
+        }
     }
 
     /** The music player; main thread only, so first used from there (it creates libVLC's player lazily). */
@@ -190,11 +214,11 @@ class AppGraph(val app: Application) {
     val imageLoader: ImageLoader by lazy {
         // Artwork on WebDAV and Plex servers needs that source's login or token, which stored URLs never carry.
         val imageAuth = SourceImageAuthInterceptor(appScope) { library.observeSources() }
-        val imageHttp = http.newBuilder().addNetworkInterceptor(imageAuth).build()
-        Network.createImageLoader(app, imageHttp, smb, appScope)
+        Network.createImageLoader(app, { http.newBuilder().addNetworkInterceptor(imageAuth).build() }, smb, appScope)
     }
 
     private companion object {
         const val TAG = "AppGraph"
+        const val OPENING_MS = 4_000L
     }
 }

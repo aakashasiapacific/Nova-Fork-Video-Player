@@ -16,10 +16,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.aakash.novafork.R
 import com.aakash.novafork.data.RecentStreams
+import com.aakash.novafork.ui.common.FadeText
 import com.aakash.novafork.ui.common.IosColors
 import com.aakash.novafork.ui.common.IosIconButton
 import com.aakash.novafork.ui.common.NovaIcon
@@ -35,11 +35,10 @@ internal fun RecentStreamList(onOpen: (url: String) -> Unit) {
         Text("Recent", style = MaterialTheme.typography.bodySmall, color = IosColors.SecondaryLabel, modifier = Modifier.padding(start = 4.dp))
         streams.forEach { stream ->
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
+                FadeText(
                     text = stream.shown.substringAfter("://"),
                     style = MaterialTheme.typography.bodyMedium,
                     maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
                     modifier = Modifier
                         .weight(1f)
                         .clickable(onClickLabel = "Play") { onOpen(stream.url) }

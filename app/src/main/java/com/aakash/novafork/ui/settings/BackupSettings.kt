@@ -27,9 +27,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.aakash.novafork.R
+import com.aakash.novafork.ui.common.FadeText
 import com.aakash.novafork.ui.common.IosSpinner
 import com.aakash.novafork.ui.common.IosSwitch
 import com.aakash.novafork.ui.common.IosColors
@@ -76,12 +76,11 @@ private fun AutoBackupRow(shape: Shape, actions: AppActions) {
         Column(Modifier.weight(1f)) {
             RowTitle("Automatic Backup")
             if (backup.autoWeekly) {
-                Text(
+                FadeText(
                     text = if (last == null) "No automatic backup yet" else "Last automatic backup: ${shortDate(last)}",
                     style = MaterialTheme.typography.bodySmall,
                     color = IosColors.SecondaryLabel,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }
@@ -243,7 +242,7 @@ internal fun RestoreDialog(preview: RestorePreviewUi, onRestore: (progressOnly: 
                             .toggleable(value = progressOnly, role = Role.Switch, onValueChange = { progressOnly = it }),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text("Only watch progress", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                        Text("Only Watch Progress", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
                         Spacer(Modifier.width(12.dp))
                         IosSwitch(checked = progressOnly, onCheckedChange = null)
                     }

@@ -29,10 +29,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.aakash.novafork.R
 import com.aakash.novafork.ui.common.EmptyState
+import com.aakash.novafork.ui.common.FadeText
 import com.aakash.novafork.ui.common.IosColors
 import com.aakash.novafork.ui.common.IosFilledTonalButton
 import com.aakash.novafork.ui.common.IosIconButton
@@ -102,11 +102,10 @@ internal fun TabletPlaylistPane(playlist: PlaylistDetailsUi, actions: AppActions
 @Composable
 private fun PlaylistHeader(playlist: PlaylistDetailsUi, actions: AppActions, modifier: Modifier = Modifier) {
     Column(modifier) {
-        Text(
+        FadeText(
             text = playlist.name,
             style = MaterialTheme.typography.headlineMedium,
             maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
         )
         Text(
             text = playlistCountLabel(playlist.videos.size),
@@ -186,20 +185,18 @@ private fun PlaylistItemRow(
         }
         Spacer(Modifier.width(20.dp))
         Column(Modifier.weight(1f)) {
-            Text(
+            FadeText(
                 text = video.primaryLine(),
                 style = MaterialTheme.typography.titleMedium,
                 maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
             )
             val subtitle = video.secondaryLine()
             if (!subtitle.isNullOrBlank()) {
-                Text(
+                FadeText(
                     text = subtitle,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }

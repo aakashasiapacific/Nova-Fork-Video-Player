@@ -3,7 +3,28 @@
 Nova Fork is an Android video player in the spirit of VLC, with a TMDB poster and backdrop library and
 separate phone and tablet UIs. This file is for a new Claude session picking the project up.
 
-## Update, 22 December 2026 (read first)
+## Update, 26 December 2026: the speed and polish branch
+
+- **Branch `nova-speed-polish`**, from pull request #4's head (build 306), as a draft pull request into #4's
+  branch. The owner asked for "faster startup and UI polish, as a separate build for you to test".
+  Nothing of it is in `main`, in #4 or in the `apk` branch until he says merge.
+- **His test APK:** `NovaFork-test-arm64-v8a.apk` on the `nova-test-apk` branch. Same key and package, version
+  code 307, so it installs over 306 and keeps the library; the name says `1.0.307-test.N`.
+- **How it is built and checked:** `.github/workflows/nova-test.yml` builds this branch only, runs every
+  test, and drives the app on an Android 16 emulator (`tools/device/`): 306 and the new build started in
+  turns, a walk through the pages with pictures, and 2x held into Pop-Up Play. Results go to the
+  `nova-test-*` branches. Words in a commit message leave parts out: `[no build]`, `[no tests]`,
+  `[no device]`, `[only bench]`, `[only tour]`; `[profile]` records the start again (below).
+- **What Android prepares at install:** `app/src/main/baseline-prof.txt` and
+  `app/src/main/baselineProfiles/startup-prof.txt` are recorded, not written by hand. To record again, push a
+  commit with `[profile]`, fetch `profile_startup.txt` and `profile_all.txt` from `nova-test-profile`, and run
+  `python3 tools/device/profile_rules.py profile_startup.txt profile_all.txt`. `installProfile` in
+  `app/build.gradle.kts` also writes the form that Android 15 and later read from the APK itself.
+- **The app times its own start:** Preferences › About › Library Diagnostics › Opening the app (`StartTimes`). His own
+  phone's numbers there are the only ones that count.
+- **Before he merges:** delete the `nova-test-*` branches or leave them; nothing in the app uses them.
+
+## Update, 22 December 2026
 
 - **State:** build 294 held all of it; builds 298 and later add a second bug hunt and detail pass (pull request #4). Of the 46 features the owner picked on 22 December
   (`docs/ROUND-5-PICKS.md`), 45 are built; the other (how much of a network video has loaded) is not

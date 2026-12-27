@@ -26,7 +26,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.aakash.novafork.R
 import com.aakash.novafork.data.db.SourceType
@@ -34,8 +33,8 @@ import com.aakash.novafork.ui.adaptive.LocalNovaDimens
 import com.aakash.novafork.ui.common.DeviceStorageEmptyState
 import com.aakash.novafork.ui.common.EmptyState
 import com.aakash.novafork.ui.common.EndOfListGap
+import com.aakash.novafork.ui.common.FadeText
 import com.aakash.novafork.ui.common.FolderPosters
-import com.aakash.novafork.ui.common.IosIconButton
 import com.aakash.novafork.ui.common.IosProgressBar
 import com.aakash.novafork.ui.common.LocalBottomBarSpace
 import com.aakash.novafork.ui.common.NovaIcon
@@ -67,18 +66,13 @@ fun PhoneBrowseDirScreen(
                     // Bookmark this folder: it then sits on Browse for a quick way back.
                     val context = androidx.compose.ui.platform.LocalContext.current
                     val marked = com.aakash.novafork.ui.common.FolderBookmarks.isBookmarked(dir.sourceId, dir.path)
-                    IosIconButton(onClick = {
-                        com.aakash.novafork.ui.common.FolderBookmarks.toggle(context, dir.sourceId, dir.path, dir.title)
-                    }) {
-                        NovaIcon(
-                            R.drawable.ic_bookmark,
-                            contentDescription = if (marked) "Remove Bookmark" else "Bookmark Folder",
-                            tint = if (marked) com.aakash.novafork.ui.theme.NovaColors.IosBlue else androidx.compose.ui.graphics.Color.White,
-                        )
-                    }
-                    IosIconButton(onClick = { actions.rescanSource(dir.sourceId) }, enabled = !dir.isLoading) {
-                        NovaIcon(R.drawable.ic_refresh, contentDescription = "Rescan")
-                    }
+                    ScrimIconButton(
+                        R.drawable.ic_bookmark,
+                        contentDescription = if (marked) "Remove Bookmark" else "Bookmark Folder",
+                        onClick = { com.aakash.novafork.ui.common.FolderBookmarks.toggle(context, dir.sourceId, dir.path, dir.title) },
+                        tint = if (marked) com.aakash.novafork.ui.theme.NovaColors.IosBlue else androidx.compose.ui.graphics.Color.White,
+                    )
+                    ScrimIconButton(R.drawable.ic_refresh, contentDescription = "Rescan", onClick = { actions.rescanSource(dir.sourceId) }, enabled = !dir.isLoading)
                 }
             },
         )
@@ -232,7 +226,7 @@ private fun FolderRow(folder: FolderUi, onClick: () -> Unit) {
             }
         }
         Column(Modifier.weight(1f)) {
-            Text(folder.name, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            FadeText(folder.name, style = MaterialTheme.typography.bodyLarge, maxLines = 2)
             Text(
                 folder.note ?: countLabel(folder.videoCount, "video"),
                 style = MaterialTheme.typography.bodyMedium,

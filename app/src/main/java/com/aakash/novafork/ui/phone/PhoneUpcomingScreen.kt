@@ -19,10 +19,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.aakash.novafork.ui.adaptive.LocalNovaDimens
 import com.aakash.novafork.ui.common.EndOfListGap
+import com.aakash.novafork.ui.common.FadeText
 import com.aakash.novafork.ui.common.IosColors
 import com.aakash.novafork.ui.common.LocalBottomBarSpace
 import com.aakash.novafork.ui.common.PosterArt
@@ -72,7 +72,7 @@ internal fun PhoneUpcomingScreen(items: List<UpcomingUi>, actions: AppActions, m
                     )
                     Column(Modifier.padding(start = 14.dp).weight(1f)) {
                         Text(item.dayLabel.uppercase(), style = MaterialTheme.typography.labelMedium, color = NovaColors.IosBlue)
-                        Text(item.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        FadeText(item.title, style = MaterialTheme.typography.titleMedium, maxLines = 2)
                         Text(item.dateLabel, style = MaterialTheme.typography.bodySmall, color = IosColors.SecondaryLabel)
                     }
                 }

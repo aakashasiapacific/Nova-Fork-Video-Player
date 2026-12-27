@@ -35,9 +35,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.aakash.novafork.R
+import com.aakash.novafork.ui.common.FadeText
 import com.aakash.novafork.ui.common.IosSheet
 import com.aakash.novafork.ui.common.LandscapeArt
 import com.aakash.novafork.ui.common.NovaChip
@@ -91,7 +91,7 @@ private fun QueueOptions(state: PlayerUiState, actions: PlayerActions, onDismiss
                 NovaChip(
                     selected = state.shuffle,
                     onClick = actions::toggleShuffle,
-                    label = { Text(if (state.shuffle) "Shuffle on" else "Shuffle off") },
+                    label = { Text(if (state.shuffle) "Shuffle On" else "Shuffle Off") },
                     leadingIcon = { ChipIcon(R.drawable.ic_shuffle) },
                 )
             }
@@ -179,21 +179,19 @@ private fun QueueRow(position: Int, item: QueueItemUi, playing: Boolean, onClick
         }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text(
+            FadeText(
                 text = item.title,
                 style = MaterialTheme.typography.titleSmall,
                 color = if (playing) accent else LocalContentColor.current,
                 maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
             )
             val subtitle = item.subtitle
             if (!subtitle.isNullOrBlank()) {
-                Text(
+                FadeText(
                     text = subtitle,
                     style = MaterialTheme.typography.bodySmall,
                     color = LocalContentColor.current.copy(alpha = 0.7f),
                     maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }
@@ -298,12 +296,11 @@ private fun CastRow(
         Icon(painter = painterResource(icon), contentDescription = null, tint = tint, modifier = Modifier.size(24.dp))
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
-            Text(
+            FadeText(
                 text = label,
                 style = MaterialTheme.typography.bodyLarge,
                 color = tint,
                 maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
             )
             if (detail != null) {
                 Text(
@@ -337,13 +334,12 @@ internal fun CastingPlaceholder(deviceName: String, title: String, compact: Bool
                     tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(32.dp),
                 )
-                Text(
+                FadeText(
                     text = deviceName,
                     style = MaterialTheme.typography.labelMedium,
                     color = Color.White,
                     textAlign = TextAlign.Center,
                     maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
                 )
             }
         } else {
@@ -361,20 +357,18 @@ internal fun CastingPlaceholder(deviceName: String, title: String, compact: Bool
                 )
                 Spacer(Modifier.width(16.dp))
                 Column {
-                    Text(
+                    FadeText(
                         text = if (byCable) "Playing on $deviceName" else "Casting to $deviceName",
                         style = MaterialTheme.typography.titleLarge,
                         color = Color.White,
                         maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
                     )
                     if (title.isNotBlank()) {
-                        Text(
+                        FadeText(
                             text = title,
                             style = MaterialTheme.typography.bodyMedium,
                             color = Color.White.copy(alpha = 0.7f),
                             maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
                         )
                     }
                 }

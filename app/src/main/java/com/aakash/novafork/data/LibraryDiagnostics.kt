@@ -2,6 +2,7 @@ package com.aakash.novafork.data
 
 import android.content.Context
 import android.os.Build
+import com.aakash.novafork.StartTimes
 import com.aakash.novafork.data.db.MatchState
 import com.aakash.novafork.data.db.VideoKind
 import kotlinx.coroutines.CancellationException
@@ -50,6 +51,10 @@ data class DiagnosticsInput(
     val scan: ScanState = ScanState(),
     /** Null when the music library wasn't asked (older callers, tests). */
     val music: MusicDiagnostics? = null,
+    /** How long the last starts from nothing took, newest first. */
+    val starts: List<StartTimes.Start> = emptyList(),
+    /** [StartTimes.compiled]. */
+    val compiled: String? = null,
 )
 
 /** The music side of the report: access, songs per source (by name) and the last music scan. */
@@ -122,6 +127,8 @@ object LibraryDiagnostics {
                 statsError = statsError,
                 scan = library.scanState.value,
                 music = musicReport,
+                starts = StartTimes.recent(context),
+                compiled = StartTimes.compiled(),
             ),
         )
     }
@@ -134,6 +141,18 @@ object LibraryDiagnostics {
         appendLine("Created: ${at(input.createdAt)}")
         appendLine("App: ${input.appVersion.ifBlank { "unknown" }}")
         appendLine("Device: ${input.device.ifBlank { "unknown" }} · Android ${input.androidRelease} (API ${input.sdkInt})")
+
+        if (input.starts.isNotEmpty()) {
+            section("Opening the app")
+            input.starts.forEach { s ->
+                appendLine(
+                    "${at(s.at)} · build ${s.build} · Home after ${s.drawnMs} ms" +
+                        (s.pictureMs?.let { ", its picture after $it ms" } ?: "") +
+                        " (${if (s.fromTap) "tap" else "process"} to app ${s.appMs}, app to screen ${s.screenMs - s.appMs}, screen to Home ${s.drawnMs - s.screenMs})",
+                )
+            }
+            input.compiled?.let { appendLine("Prepared by Android for a fast start: $it") }
+        }
 
         section("Storage access")
         input.permissions.forEach { (name, state) -> appendLine("$name: $state") }

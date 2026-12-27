@@ -214,6 +214,9 @@ object UiMappers {
         return if (video.kind == MediaKind.EPISODE) video.showKey?.let { "s:$it" } else "v:$videoId"
     }
 
+    /** Two at most: a third takes a phone hero's details to a second line of one word. */
+    private fun heroGenres(genres: List<String>): String = genres.take(2).joinToString(", ")
+
     private fun heroForInProgress(index: LibraryIndex, video: IndexedVideo): HeroUi {
         val show = video.showKey?.let { index.showsByKey[it] } ?: return heroForVideo(video)
         val code = episodeLabel(video.video.season, video.video.episode, video.video.episodeEnd)
@@ -242,7 +245,7 @@ object UiMappers {
             metaLine = joinMeta(
                 video.card.year?.toString(),
                 runtimeLabel(video.video, video.meta.takeIf { isMovie }),
-                genres.take(3).joinToString(", "),
+                heroGenres(genres),
             ),
             rating = video.card.rating,
             genres = genres,
@@ -263,7 +266,7 @@ object UiMappers {
             metaLine = joinMeta(
                 show.card.year?.toString(),
                 countLabel(show.card.seasonCount, "season"),
-                genres.take(3).joinToString(", "),
+                heroGenres(genres),
             ),
             rating = show.card.rating,
             genres = genres,
@@ -617,11 +620,8 @@ object UiMappers {
             showTitle = item.showTitle,
             season = season,
             episode = episode,
-            episodeCode = if (isEpisode && season != null && episode != null) {
-                Formats.episodeCode(season, episode, video.episodeEnd)
-            } else {
-                null
-            },
+            // "S2 · E3", as on every card.
+            episodeCode = if (isEpisode && season != null && episode != null) episodeLabel(season, episode, video.episodeEnd) else null,
             airDate = video.episodeAirDate.nonBlank(),
             nextEpisode = nextEpisode(index, item)?.card,
             fileName = video.fileName,

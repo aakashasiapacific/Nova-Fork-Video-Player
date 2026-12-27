@@ -25,10 +25,10 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import com.aakash.novafork.R
+import com.aakash.novafork.ui.common.FadeText
 import com.aakash.novafork.ui.common.IosFilledTonalButton
 import com.aakash.novafork.ui.common.IosIconButton
 import com.aakash.novafork.ui.common.IosSpinner
@@ -213,7 +213,7 @@ internal fun FormField(
         value = value,
         onValueChange = onValueChange,
         modifier = modifier,
-        label = { Text(label, maxLines = 2, overflow = TextOverflow.Ellipsis) },
+        label = { FadeText(label, maxLines = 2) },
         placeholder = if (placeholder != null) {
             { Text(placeholder, maxLines = 2) }
         } else {

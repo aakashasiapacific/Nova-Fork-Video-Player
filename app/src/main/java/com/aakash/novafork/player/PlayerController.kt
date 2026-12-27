@@ -311,6 +311,12 @@ class PlayerController(
     private var descriptor: ParcelFileDescriptor? = null
     private var attachedLayout: VLCVideoLayout? = null
     private var released = false
+
+    /** 2× under a held finger. */
+    private val heldSpeed = HeldSpeed(chosen = { _state.value.rate }) { rate ->
+        if (!released) mediaPlayer.setRate(rate)
+        PlayerDiagnostics.record("speed under the finger: $rate")
+    }
     private var playbackStarted = false
     private var ended = false
     private var pendingSeekMs: Long? = null
@@ -659,6 +665,7 @@ class PlayerController(
      * only while it is and its Cast sheet is open, or while a cast runs.
      */
     fun onScreenVisibilityChanged(visible: Boolean) {
+        if (!visible) heldSpeed.hold(false)
         screenVisible = visible
         updateCastDiscovery()
     }
@@ -1390,6 +1397,7 @@ class PlayerController(
         if (!hostPaused) PlayerDiagnostics.record("screen left")
         hostPaused = true
         pausedByFocusLoss = false
+        heldSpeed.hold(false)
         // A cast goes on without the screen.
         if (mediaPlayer.isPlaying && !isCasting) {
             _playRequested.value = false
@@ -1416,6 +1424,8 @@ class PlayerController(
     fun onPictureInPictureModeChanged(inPictureInPicture: Boolean) {
         PlayerDiagnostics.record(if (inPictureInPicture) "picture-in-picture on" else "picture-in-picture off")
         if (inPictureInPicture) {
+            // The small window has no finger on it: 2× must not stay on in there.
+            heldSpeed.hold(false)
             scrubStartMs = null
             // feedbackJob would have ended the run of ±10 s taps.
             seekSeriesStartMs = null
@@ -1771,7 +1781,7 @@ class PlayerController(
             return
         }
         // Not the chosen speed: nothing is saved, and letting go puts the chosen one back.
-        mediaPlayer.setRate(if (on) HOLD_RATE else _state.value.rate)
+        heldSpeed.hold(on)
         if (on) showLabel("2× speed")
     }
 
@@ -1884,7 +1894,7 @@ class PlayerController(
         PlayerDiagnostics.record(if (on) "user: shuffle on" else "user: shuffle off")
         publishQueue()
         updateNavigation()
-        showLabel(if (on) "Shuffle on" else "Shuffle off")
+        showLabel(if (on) "Shuffle On" else "Shuffle Off")
         reofferAfterEnd()
     }
 
@@ -3483,7 +3493,6 @@ class PlayerController(
 
         const val SAVE_INTERVAL_MS = 10_000L
         const val POSITION_UPDATE_INTERVAL_MS = 250L
-        const val HOLD_RATE = 2f
         const val FRAME_MS = 42L
         const val GESTURE_FEEDBACK_MS = 600L
         const val LABEL_MS = 1_200L
@@ -3535,11 +3544,11 @@ class PlayerController(
         fun seekStepMs(settings: Settings): Long = settings.seekStepSeconds.coerceAtLeast(1) * 1_000L
 
         fun castErrorMessage(deviceName: String): String =
-            "Can't play this on $deviceName — check that it is on and on the same network"
+            "Can't play this on $deviceName. Check that it is on and on the same network"
 
         fun errorMessage(kind: UriKind?): String = when (kind) {
-            UriKind.SMB -> "Can't play this file — check the share and login"
-            UriKind.NETWORK -> "Can't play this file — check the URL and your connection"
+            UriKind.SMB -> "Can't play this file. Check the share and login"
+            UriKind.NETWORK -> "Can't play this file. Check the URL and your connection"
             UriKind.CONTENT, UriKind.FILE, null -> "Can't play this file"
         }
 

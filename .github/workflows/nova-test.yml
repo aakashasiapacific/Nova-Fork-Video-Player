@@ -1,0 +1,164 @@
+# Test builds of the nova-* branches, apart from the ones the owner installs: it never touches the
+# apk, screens and ci-logs branches. What it makes goes to nova-test-apk and nova-test-results.
+name: Nova test build
+
+on:
+  push:
+    branches: ["nova-**"]
+
+permissions:
+  contents: write
+
+env:
+  # The build number of the next real build, so that one installs over a test build and a test build over 306.
+  NOVA_BUILD_NUMBER: "307"
+  BASE_APK_COMMIT: 82f135f17dbcaa6c82c89aec5b350e75a02c4cf4
+  # 306 with nothing but the start recorder (StartTimes) and the Watchlist row added: what a new build is timed against.
+  TIMED_APK_COMMIT: 5d2a976e3d4ef04119d3ba09a52e917f335e58fd
+
+jobs:
+  probe:
+    if: ${{ contains(github.event.head_commit.message, '[probe]') }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: "8.13" }
+      - run: bash tools/device/probe.sh || true
+      - run: bash tools/device/publish.sh nova-test-probe /tmp/out "Probe ${{ github.run_number }}"
+        env: { GH_TOKEN: "${{ secrets.GITHUB_TOKEN }}" }
+
+  build:
+    if: ${{ !contains(github.event.head_commit.message, '[no build]') }}
+    runs-on: ubuntu-latest
+    env:
+      TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
+      OPENSUBTITLES_API_KEY: ${{ secrets.OPENSUBTITLES_API_KEY }}
+      NOVA_TEST_RUN: ${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.13"
+          cache-read-only: false
+      - name: Build
+        run: |
+          set -o pipefail
+          gradle :core:test assembleRelease $EXTRA --no-daemon --stacktrace 2>&1 | tee build.log
+          bash tools/regex-check/run.sh 2>&1 | tee -a build.log
+        env:
+          EXTRA: ${{ contains(github.event.head_commit.message, '[profile]') && 'assembleNamed' || '' }}
+      - name: Failure log
+        if: failure()
+        run: |
+          mkdir -p /tmp/out && grep -nE "^e: |error:|FAILURE|FAILED|What went wrong|Caused by|expected:" -A6 build.log | head -400 > /tmp/out/errors.txt || true
+          tail -200 build.log > /tmp/out/tail.txt || true
+          bash tools/device/publish.sh nova-test-errors /tmp/out "Build ${{ github.run_number }} failed"
+        env: { GH_TOKEN: "${{ secrets.GITHUB_TOKEN }}" }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apks
+          path: app/build/outputs/apk/*/*x86_64*.apk
+          retention-days: 5
+      - name: Publish the arm64 APK for the owner's phone
+        run: |
+          mkdir -p /tmp/apk
+          cp app/build/outputs/apk/release/app-arm64-v8a-release.apk /tmp/apk/NovaFork-test-arm64-v8a.apk
+          cp app/build/outputs/apk/release/app-x86_64-release.apk /tmp/apk/NovaFork-test-x86_64.apk
+          bash tools/device/publish.sh nova-test-apk /tmp/apk "Test build ${{ github.run_number }} (${{ github.sha }})"
+        env: { GH_TOKEN: "${{ secrets.GITHUB_TOKEN }}" }
+
+  tests:
+    if: ${{ !contains(github.event.head_commit.message, '[no build]') && !contains(github.event.head_commit.message, '[no tests]') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.13"
+          cache-read-only: false
+      - name: Tests and screens
+        run: |
+          set -o pipefail
+          run() { gradle :app:testDebugUnitTest --continue --no-daemon --stacktrace 2>&1 | tee test.log; }
+          # Once more only when the machine couldn't download what the tests run on.
+          run || { grep -q "Failed to fetch maven artifact" test.log && run; }
+      - name: Publish
+        if: always()
+        run: |
+          mkdir -p /tmp/out && cp app/build/screens/*.png /tmp/out/ 2>/dev/null || true
+          grep -nE "^e: |error:|FAILED|What went wrong|Caused by|Exception|expected" -A8 test.log | head -600 > /tmp/out/test-errors.txt || true
+          tail -60 test.log > /tmp/out/test-tail.txt || true
+          python3 tools/device/count_tests.py app/build/test-results/testDebugUnitTest > /tmp/out/test-count.txt || true
+          bash tools/device/publish.sh nova-test-screens /tmp/out "Screens ${{ github.run_number }} (${{ github.sha }})"
+        env: { GH_TOKEN: "${{ secrets.GITHUB_TOKEN }}" }
+
+  device:
+    needs: build
+    if: ${{ always() && !contains(github.event.head_commit.message, '[no device]') && (needs.build.result == 'success' || needs.build.result == 'skipped') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        plan: ${{ fromJSON(contains(github.event.head_commit.message, '[profile]') && '["profile","tour"]' || contains(github.event.head_commit.message, '[only bench]') && '["bench"]' || contains(github.event.head_commit.message, '[only tour]') && '["tour"]' || '["bench","tour"]') }}
+    env:
+      PLAN: ${{ matrix.plan }}
+      OUT: /tmp/out
+      API: "36"
+    steps:
+      - uses: actions/checkout@v4
+      - name: APKs
+        run: |
+          mkdir -p /tmp/apk /tmp/out
+          curl -fsSL --retry 8 --retry-all-errors -o /tmp/apk/306.apk "https://raw.githubusercontent.com/${{ github.repository }}/$BASE_APK_COMMIT/NovaFork-306-x86_64.apk"
+          curl -fsSL --retry 8 --retry-all-errors -o /tmp/apk/base.apk "https://raw.githubusercontent.com/${{ github.repository }}/$TIMED_APK_COMMIT/NovaFork-test-x86_64.apk"
+      - uses: actions/download-artifact@v4
+        if: ${{ needs.build.result == 'success' }}
+        with: { name: apks, path: /tmp/apk/new }
+      - name: Emulator
+        run: |
+          if [ -d /tmp/apk/new ]; then cp /tmp/apk/new/release/app-x86_64-release.apk /tmp/apk/new.apk; else
+            curl -fsSL --retry 8 --retry-all-errors -o /tmp/apk/new.apk "https://raw.githubusercontent.com/${{ github.repository }}/nova-test-apk/NovaFork-test-x86_64.apk"; fi
+          cp /tmp/apk/new/named/app-x86_64-named.apk /tmp/apk/named.apk 2>/dev/null || true
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+          export ANDROID_AVD_HOME="$HOME/.android/avd" && mkdir -p "$ANDROID_AVD_HOME"
+          IMAGE="system-images;android-$API;google_apis;x86_64"
+          sdkmanager --install "emulator" "platform-tools" "$IMAGE"  > /tmp/sdk.txt 2>&1
+          echo no | avdmanager create avd -n nova -k "$IMAGE" -d pixel_6 --force
+          printf 'hw.lcd.density=450\nhw.lcd.width=1080\nhw.lcd.height=2340\nskin.name=1080x2340\nskin.path=1080x2340\nhw.ramSize=4096\nvm.heapSize=512\ndisk.dataPartition.size=8G\nhw.cpu.ncore=4\nhw.keyboard=yes\n' >> "$ANDROID_AVD_HOME/nova.avd/config.ini"
+          emulator -help-gpu > /tmp/out/gpu.txt 2>&1 || true
+          nohup bash -c 'emulator -avd nova -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -camera-back none -camera-front none -memory 4096 -cores 4; echo "the emulator ended with $?"' > /tmp/out/emulator.txt 2>&1 &
+          adb wait-for-device
+          for i in $(seq 1 180); do [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break; sleep 2; done
+          sleep 20
+          adb devices
+      - name: Run
+        timeout-minutes: 60
+        run: |
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          cd tools/device && python3 run.py
+      - name: Read the traces
+        if: always()
+        run: |
+          sudo dmesg | tail -25 > /tmp/out/machine.txt || true; free -m >> /tmp/out/machine.txt
+          curl -fsSL https://get.perfetto.dev/trace_processor -o /tmp/trace_processor && chmod +x /tmp/trace_processor && /tmp/trace_processor --version
+          ls /tmp/st_*.pftrace >/dev/null 2>&1 && python3 tools/device/starts.py /tmp/trace_processor /tmp/st_*.pftrace > /tmp/out/starts.txt 2>&1 || true
+          cp /tmp/st_306_kept_00.pftrace /tmp/trace_306.pftrace 2>/dev/null || true
+          cp /tmp/st_new_kept_00.pftrace /tmp/trace_new.pftrace 2>/dev/null || true
+          rm -f /tmp/st_*.pftrace
+          for t in /tmp/*.pftrace; do [ -f "$t" ] && python3 tools/device/trace.py /tmp/trace_processor "$t" > "/tmp/out/trace_$(basename "$t" .pftrace).txt" 2>&1 || true; done
+      - name: Publish
+        if: always()
+        run: bash tools/device/publish.sh nova-test-${{ matrix.plan }} /tmp/out "Device run ${{ github.run_number }} (${{ github.sha }})"
+        env: { GH_TOKEN: "${{ secrets.GITHUB_TOKEN }}" }
