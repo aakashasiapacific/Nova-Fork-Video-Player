@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.aakash.novafork.data.music.MusicChoicesTest" tests="8" skipped="0" failures="0" errors="0" timestamp="2026-12-28T04:07:36.024Z" hostname="ip-10-0-140-75" time="0.124">
+  <properties/>
+  <testcase name="aBackupWithoutPasswordsLeavesOutLinksThatHoldOne" classname="com.aakash.novafork.data.music.MusicChoicesTest" time="0.019"/>
+  <testcase name="aFeedIsReadInTheEncodingItNames" classname="com.aakash.novafork.data.music.MusicChoicesTest" time="0.014"/>
+  <testcase name="duplicatesAreTheSameSongAtTheSameLength" classname="com.aakash.novafork.data.music.MusicChoicesTest" time="0.015"/>
+  <testcase name="lyricsTimingIsKeptPerSong" classname="com.aakash.novafork.data.music.MusicChoicesTest" time="0.013"/>
+  <testcase name="aFolderLeftOutTakesWhatIsInsideItToo" classname="com.aakash.novafork.data.music.MusicChoicesTest" time="0.01"/>
+  <testcase name="theStationDirectoryIsRead" classname="com.aakash.novafork.data.music.MusicChoicesTest" time="0.012"/>
+  <testcase name="radioAndPodcastsAreRememberedForTheQueue" classname="com.aakash.novafork.data.music.MusicChoicesTest" time="0.026"/>
+  <testcase name="anEpisodesLine" classname="com.aakash.novafork.data.music.MusicChoicesTest" time="0.015"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

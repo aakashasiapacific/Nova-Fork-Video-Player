@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.aakash.novafork.AudioScreensTest" tests="21" skipped="0" failures="0" errors="0" timestamp="2026-12-28T04:06:07.136Z" hostname="ip-10-0-140-75" time="12.522">
+  <properties/>
+  <testcase name="albumsApartFromSingles" classname="com.aakash.novafork.AudioScreensTest" time="4.408"/>
+  <testcase name="liveRadioPlaying" classname="com.aakash.novafork.AudioScreensTest" time="0.836"/>
+  <testcase name="oneSong" classname="com.aakash.novafork.AudioScreensTest" time="0.258"/>
+  <testcase name="miniPlayer" classname="com.aakash.novafork.AudioScreensTest" time="0.423"/>
+  <testcase name="lyricsTiming" classname="com.aakash.novafork.AudioScreensTest" time="0.165"/>
+  <testcase name="tabletUprightHasLyricsBesideTheCover" classname="com.aakash.novafork.AudioScreensTest" time="0.889"/>
+  <testcase name="favoritesOfEveryKind" classname="com.aakash.novafork.AudioScreensTest" time="0.372"/>
+  <testcase name="lyricsDotsSideways" classname="com.aakash.novafork.AudioScreensTest" time="0.74"/>
+  <testcase name="nowPlaying" classname="com.aakash.novafork.AudioScreensTest" time="0.719"/>
+  <testcase name="noAccessYet" classname="com.aakash.novafork.AudioScreensTest" time="0.181"/>
+  <testcase name="podcast" classname="com.aakash.novafork.AudioScreensTest" time="0.331"/>
+  <testcase name="lyricsWithPauseDots" classname="com.aakash.novafork.AudioScreensTest" time="0.695"/>
+  <testcase name="duplicateSongs" classname="com.aakash.novafork.AudioScreensTest" time="0.347"/>
+  <testcase name="addStation" classname="com.aakash.novafork.AudioScreensTest" time="0.338"/>
+  <testcase name="songsWithThePlayer" classname="com.aakash.novafork.AudioScreensTest" time="0.283"/>
+  <testcase name="radio" classname="com.aakash.novafork.AudioScreensTest" time="0.285"/>
+  <testcase name="podcasts" classname="com.aakash.novafork.AudioScreensTest" time="0.302"/>
+  <testcase name="libraryWithRadioAndPodcasts" classname="com.aakash.novafork.AudioScreensTest" time="0.29"/>
+  <testcase name="oneSongsPage" classname="com.aakash.novafork.AudioScreensTest" time="0.213"/>
+  <testcase name="foldersLeftOut" classname="com.aakash.novafork.AudioScreensTest" time="0.266"/>
+  <testcase name="noSongs" classname="com.aakash.novafork.AudioScreensTest" time="0.176"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

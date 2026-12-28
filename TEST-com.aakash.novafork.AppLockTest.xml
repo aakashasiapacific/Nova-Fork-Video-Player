@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.aakash.novafork.AppLockTest" tests="7" skipped="0" failures="0" errors="0" timestamp="2026-12-28T04:06:00.524Z" hostname="ip-10-0-140-75" time="6.597">
+  <properties/>
+  <testcase name="withoutAScreenLockTheAppAlwaysOpens" classname="com.aakash.novafork.AppLockTest" time="5.267"/>
+  <testcase name="theSwitchIsNotInAnyBackup" classname="com.aakash.novafork.AppLockTest" time="0.051"/>
+  <testcase name="asksAtTheStartAndAfterAWhileAwayOnly" classname="com.aakash.novafork.AppLockTest" time="0.999"/>
+  <testcase name="movingBetweenTheAppsPagesIsNotLeavingIt" classname="com.aakash.novafork.AppLockTest" time="0.102"/>
+  <testcase name="aClosedPageLeavesNoCoverBehind" classname="com.aakash.novafork.AppLockTest" time="0.071"/>
+  <testcase name="pictureInPictureCarriesOnUntilItIsOpened" classname="com.aakash.novafork.AppLockTest" time="0.067"/>
+  <testcase name="offByDefaultNothingIsAsked" classname="com.aakash.novafork.AppLockTest" time="0.039"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

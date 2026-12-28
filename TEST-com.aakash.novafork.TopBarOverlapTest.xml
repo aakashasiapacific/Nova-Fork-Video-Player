@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.aakash.novafork.TopBarOverlapTest" tests="7" skipped="0" failures="0" errors="0" timestamp="2026-12-28T04:07:15.022Z" hostname="ip-10-0-140-75" time="0.528">
+  <properties/>
+  <testcase name="duplicates" classname="com.aakash.novafork.TopBarOverlapTest" time="0.062"/>
+  <testcase name="browse" classname="com.aakash.novafork.TopBarOverlapTest" time="0.039"/>
+  <testcase name="movies" classname="com.aakash.novafork.TopBarOverlapTest" time="0.062"/>
+  <testcase name="browseDir" classname="com.aakash.novafork.TopBarOverlapTest" time="0.089"/>
+  <testcase name="allVideos" classname="com.aakash.novafork.TopBarOverlapTest" time="0.091"/>
+  <testcase name="recentlyAdded" classname="com.aakash.novafork.TopBarOverlapTest" time="0.065"/>
+  <testcase name="playlist" classname="com.aakash.novafork.TopBarOverlapTest" time="0.12"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

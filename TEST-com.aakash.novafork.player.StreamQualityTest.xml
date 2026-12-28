@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.aakash.novafork.player.StreamQualityTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-28T04:07:45.240Z" hostname="ip-10-0-140-75" time="0.013">
+  <properties/>
+  <testcase name="theOptionsFitOnlyThePickedVersion" classname="com.aakash.novafork.player.StreamQualityTest" time="0.003"/>
+  <testcase name="listsTheVersionsBestFirst" classname="com.aakash.novafork.player.StreamQualityTest" time="0.0"/>
+  <testcase name="readsThePlaylistFromTheServer" classname="com.aakash.novafork.player.StreamQualityTest" time="0.01"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

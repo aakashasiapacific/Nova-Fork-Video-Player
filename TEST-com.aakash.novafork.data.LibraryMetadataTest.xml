@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.aakash.novafork.data.LibraryMetadataTest" tests="10" skipped="0" failures="0" errors="0" timestamp="2026-12-28T04:07:31.696Z" hostname="ip-10-0-140-75" time="0.411">
+  <properties/>
+  <testcase name="identifyingAnEpisodeMovesTheWholeShow" classname="com.aakash.novafork.data.LibraryMetadataTest" time="0.04"/>
+  <testcase name="identifyKeepsNumbersTmdbHasNoEpisodesFor" classname="com.aakash.novafork.data.LibraryMetadataTest" time="0.027"/>
+  <testcase name="searchRanksMoviesAndShowsTogether" classname="com.aakash.novafork.data.LibraryMetadataTest" time="0.018"/>
+  <testcase name="theLibraryFollowsItsDetails" classname="com.aakash.novafork.data.LibraryMetadataTest" time="0.152"/>
+  <testcase name="identifyingAHomeVideoAsAMovie" classname="com.aakash.novafork.data.LibraryMetadataTest" time="0.027"/>
+  <testcase name="retryMatchingRetriesMissesOnly" classname="com.aakash.novafork.data.LibraryMetadataTest" time="0.032"/>
+  <testcase name="identifyingAHomeVideoAsAShowMakesItTheFirstEpisode" classname="com.aakash.novafork.data.LibraryMetadataTest" time="0.03"/>
+  <testcase name="clearMetadataResetsEveryAutomaticMatch" classname="com.aakash.novafork.data.LibraryMetadataTest" time="0.034"/>
+  <testcase name="absoluteEpisodeNumbersArePlacedIntoTheShowsSeasons" classname="com.aakash.novafork.data.LibraryMetadataTest" time="0.027"/>
+  <testcase name="identifyingOneEpisodeAsAMovieTakesOnlyThatFile" classname="com.aakash.novafork.data.LibraryMetadataTest" time="0.024"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

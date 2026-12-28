@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.aakash.novafork.data.backup.BackupRestoreTest" tests="19" skipped="0" failures="0" errors="0" timestamp="2026-12-28T04:07:35.216Z" hostname="ip-10-0-140-75" time="0.715">
+  <properties/>
+  <testcase name="roundTripBringsBackSettingsSourcesHistoryMatchesAndPlaylists" classname="com.aakash.novafork.data.backup.BackupRestoreTest" time="0.118"/>
+  <testcase name="everySettingTypeSurvivesTheRoundTrip" classname="com.aakash.novafork.data.backup.BackupRestoreTest" time="0.022"/>
+  <testcase name="aShowBackedUpWithoutDetailsIsFoundUnderItsMatch" classname="com.aakash.novafork.data.backup.BackupRestoreTest" time="0.047"/>
+  <testcase name="everyStoredSettingHasItsTypeListed" classname="com.aakash.novafork.data.backup.BackupRestoreTest" time="0.016"/>
+  <testcase name="newerAndForeignFilesAreRefused" classname="com.aakash.novafork.data.backup.BackupRestoreTest" time="0.024"/>
+  <testcase name="watchProgressOnlyLeavesEverythingElseAlone" classname="com.aakash.novafork.data.backup.BackupRestoreTest" time="0.037"/>
+  <testcase name="ratingsNotesLanguagesAndPickedArtworkComeAlong" classname="com.aakash.novafork.data.backup.BackupRestoreTest" time="0.029"/>
+  <testcase name="newerHistoryOnTheDeviceWins" classname="com.aakash.novafork.data.backup.BackupRestoreTest" time="0.012"/>
+  <testcase name="filesThatCantBeBackupsAreRefusedEarly" classname="com.aakash.novafork.data.backup.BackupRestoreTest" time="0.033"/>
+  <testcase name="videosAreFoundByFolderAndNameThenByNameAndSize" classname="com.aakash.novafork.data.backup.BackupRestoreTest" time="0.037"/>
+  <testcase name="settingsOfAnotherTypeAreNotRestored" classname="com.aakash.novafork.data.backup.BackupRestoreTest" time="0.022"/>
+  <testcase name="secretsStayOutUnlessAskedFor" classname="com.aakash.novafork.data.backup.BackupRestoreTest" time="0.037"/>
+  <testcase name="aMediaStoreIdOnAnotherDeviceIsAnotherFile" classname="com.aakash.novafork.data.backup.BackupRestoreTest" time="0.034"/>
+  <testcase name="waitingEntriesExpireAfterThirtyDays" classname="com.aakash.novafork.data.backup.BackupRestoreTest" time="0.024"/>
+  <testcase name="aMediaServersShowIsSavedUnderItsSourceHere" classname="com.aakash.novafork.data.backup.BackupRestoreTest" time="0.026"/>
+  <testcase name="loginsInStreamAddressesAreSecrets" classname="com.aakash.novafork.data.backup.BackupRestoreTest" time="0.031"/>
+  <testcase name="watchlistAndFavoritesTravelAndWaitForTheirVideos" classname="com.aakash.novafork.data.backup.BackupRestoreTest" time="0.036"/>
+  <testcase name="aRestoredLanguageKeepsTheDetailsUntilNewOnesCome" classname="com.aakash.novafork.data.backup.BackupRestoreTest" time="0.051"/>
+  <testcase name="waitingEntriesAreAppliedWhenTheirSourceIsScanned" classname="com.aakash.novafork.data.backup.BackupRestoreTest" time="0.079"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

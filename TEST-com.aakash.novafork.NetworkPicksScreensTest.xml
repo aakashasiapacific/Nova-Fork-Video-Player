@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.aakash.novafork.NetworkPicksScreensTest" tests="11" skipped="0" failures="0" errors="0" timestamp="2026-12-28T04:06:29.037Z" hostname="ip-10-0-140-75" time="5.796">
+  <properties/>
+  <testcase name="qualityOnTheTablet" classname="com.aakash.novafork.NetworkPicksScreensTest" time="0.882"/>
+  <testcase name="speedTest" classname="com.aakash.novafork.NetworkPicksScreensTest" time="0.164"/>
+  <testcase name="castToATvOnTheTablet" classname="com.aakash.novafork.NetworkPicksScreensTest" time="0.501"/>
+  <testcase name="sourceMenu" classname="com.aakash.novafork.NetworkPicksScreensTest" time="0.411"/>
+  <testcase name="recentStreams" classname="com.aakash.novafork.NetworkPicksScreensTest" time="0.265"/>
+  <testcase name="castToATvOnThePhone" classname="com.aakash.novafork.NetworkPicksScreensTest" time="0.41"/>
+  <testcase name="downloadsList" classname="com.aakash.novafork.NetworkPicksScreensTest" time="0.314"/>
+  <testcase name="qualityOnThePhone" classname="com.aakash.novafork.NetworkPicksScreensTest" time="0.542"/>
+  <testcase name="seasonMenu" classname="com.aakash.novafork.NetworkPicksScreensTest" time="1.03"/>
+  <testcase name="seasonMenuRunningOnTablet" classname="com.aakash.novafork.NetworkPicksScreensTest" time="1.1"/>
+  <testcase name="aTvThatCantPlayTheFormat" classname="com.aakash.novafork.NetworkPicksScreensTest" time="0.177"/>
+  <system-out><![CDATA[View.captureToImage Could not find window for view. Falling back to View#draw instead of PixelCopy(If you are using Material3 dialogs, this is expected).
+View.captureToImage Could not find window for view. Falling back to View#draw instead of PixelCopy(If you are using Material3 dialogs, this is expected).
+View.captureToImage Could not find window for view. Falling back to View#draw instead of PixelCopy(If you are using Material3 dialogs, this is expected).
+]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

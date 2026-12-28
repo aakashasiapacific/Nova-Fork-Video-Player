@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.aakash.novafork.data.NetworkSourceRepositoryTest" tests="8" skipped="0" failures="0" errors="0" timestamp="2026-12-28T04:07:33.454Z" hostname="ip-10-0-140-75" time="0.159">
+  <properties/>
+  <testcase name="editingKeepsTheTokenOnlyForTheSameAccount" classname="com.aakash.novafork.data.NetworkSourceRepositoryTest" time="0.022"/>
+  <testcase name="editingWithAnIdOfAnotherTypeAddsANewSource" classname="com.aakash.novafork.data.NetworkSourceRepositoryTest" time="0.017"/>
+  <testcase name="savingAnFtpServerStoresItNormalised" classname="com.aakash.novafork.data.NetworkSourceRepositoryTest" time="0.026"/>
+  <testcase name="aTypeWithoutAScannerIsSavedButNotScanned" classname="com.aakash.novafork.data.NetworkSourceRepositoryTest" time="0.018"/>
+  <testcase name="badInputIsRefusedBeforeAnythingIsStored" classname="com.aakash.novafork.data.NetworkSourceRepositoryTest" time="0.013"/>
+  <testcase name="scanningAServerUsesItsScanner" classname="com.aakash.novafork.data.NetworkSourceRepositoryTest" time="0.021"/>
+  <testcase name="removingAnFtpFolderHandsItsFilesToTheServerAboveIt" classname="com.aakash.novafork.data.NetworkSourceRepositoryTest" time="0.02"/>
+  <testcase name="sourcesAreFoundForVideosAndForFilesNextToThem" classname="com.aakash.novafork.data.NetworkSourceRepositoryTest" time="0.022"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

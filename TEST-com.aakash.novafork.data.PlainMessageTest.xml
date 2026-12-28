@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.aakash.novafork.data.PlainMessageTest" tests="2" skipped="0" failures="0" errors="0" timestamp="2026-12-28T04:07:33.702Z" hostname="ip-10-0-140-75" time="0.033">
+  <properties/>
+  <testcase name="no message for the screen is made from a class name" classname="com.aakash.novafork.data.PlainMessageTest" time="0.032"/>
+  <testcase name="an error without words of its own never shows its class name" classname="com.aakash.novafork.data.PlainMessageTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

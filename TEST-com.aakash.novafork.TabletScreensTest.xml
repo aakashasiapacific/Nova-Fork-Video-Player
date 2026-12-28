@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.aakash.novafork.TabletScreensTest" tests="33" skipped="0" failures="0" errors="0" timestamp="2026-12-28T04:07:00.030Z" hostname="ip-10-0-140-75" time="14.987">
+  <properties/>
+  <testcase name="portraitMovie" classname="com.aakash.novafork.TabletScreensTest" time="0.438"/>
+  <testcase name="movieEverything" classname="com.aakash.novafork.TabletScreensTest" time="0.411"/>
+  <testcase name="smallShow" classname="com.aakash.novafork.TabletScreensTest" time="0.3"/>
+  <testcase name="addSourceDialog" classname="com.aakash.novafork.TabletScreensTest" time="0.265"/>
+  <testcase name="homeContinueMenu" classname="com.aakash.novafork.TabletScreensTest" time="0.89"/>
+  <testcase name="browseDir" classname="com.aakash.novafork.TabletScreensTest" time="0.319"/>
+  <testcase name="libraryWatchlist" classname="com.aakash.novafork.TabletScreensTest" time="0.302"/>
+  <testcase name="search" classname="com.aakash.novafork.TabletScreensTest" time="0.263"/>
+  <testcase name="libraryTwoPerRow" classname="com.aakash.novafork.TabletScreensTest" time="0.356"/>
+  <testcase name="showWithPoster" classname="com.aakash.novafork.TabletScreensTest" time="0.48"/>
+  <testcase name="libraryList" classname="com.aakash.novafork.TabletScreensTest" time="0.298"/>
+  <testcase name="showMenu" classname="com.aakash.novafork.TabletScreensTest" time="0.858"/>
+  <testcase name="portraitHome" classname="com.aakash.novafork.TabletScreensTest" time="0.447"/>
+  <testcase name="portraitShow" classname="com.aakash.novafork.TabletScreensTest" time="0.469"/>
+  <testcase name="librarySortMenu" classname="com.aakash.novafork.TabletScreensTest" time="0.648"/>
+  <testcase name="movieDetails" classname="com.aakash.novafork.TabletScreensTest" time="0.365"/>
+  <testcase name="home" classname="com.aakash.novafork.TabletScreensTest" time="0.469"/>
+  <testcase name="jellyfinDialog" classname="com.aakash.novafork.TabletScreensTest" time="0.261"/>
+  <testcase name="libraryListSelecting" classname="com.aakash.novafork.TabletScreensTest" time="0.545"/>
+  <testcase name="portraitLibrary" classname="com.aakash.novafork.TabletScreensTest" time="0.365"/>
+  <testcase name="movieScrolled" classname="com.aakash.novafork.TabletScreensTest" time="0.758"/>
+  <testcase name="showSpoilerSafe" classname="com.aakash.novafork.TabletScreensTest" time="0.46"/>
+  <testcase name="browseBookmarks" classname="com.aakash.novafork.TabletScreensTest" time="0.318"/>
+  <testcase name="portraitLibraryFourPerRow" classname="com.aakash.novafork.TabletScreensTest" time="0.321"/>
+  <testcase name="browseRemote" classname="com.aakash.novafork.TabletScreensTest" time="0.299"/>
+  <testcase name="libraryTwoPane" classname="com.aakash.novafork.TabletScreensTest" time="0.353"/>
+  <testcase name="movieMenu" classname="com.aakash.novafork.TabletScreensTest" time="0.759"/>
+  <testcase name="settings" classname="com.aakash.novafork.TabletScreensTest" time="0.225"/>
+  <testcase name="playlist" classname="com.aakash.novafork.TabletScreensTest" time="0.296"/>
+  <testcase name="librarySelecting" classname="com.aakash.novafork.TabletScreensTest" time="0.68"/>
+  <testcase name="showDetails" classname="com.aakash.novafork.TabletScreensTest" time="0.456"/>
+  <testcase name="showEverything" classname="com.aakash.novafork.TabletScreensTest" time="0.465"/>
+  <testcase name="showSeasonMenu" classname="com.aakash.novafork.TabletScreensTest" time="0.846"/>
+  <system-out><![CDATA[View.captureToImage Could not find window for view. Falling back to View#draw instead of PixelCopy(If you are using Material3 dialogs, this is expected).
+View.captureToImage Could not find window for view. Falling back to View#draw instead of PixelCopy(If you are using Material3 dialogs, this is expected).
+View.captureToImage Could not find window for view. Falling back to View#draw instead of PixelCopy(If you are using Material3 dialogs, this is expected).
+View.captureToImage Could not find window for view. Falling back to View#draw instead of PixelCopy(If you are using Material3 dialogs, this is expected).
+View.captureToImage Could not find window for view. Falling back to View#draw instead of PixelCopy(If you are using Material3 dialogs, this is expected).
+]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>
