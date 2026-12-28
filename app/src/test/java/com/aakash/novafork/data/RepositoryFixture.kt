@@ -217,6 +217,11 @@ internal class FakeScanner : SourceScanner {
         files[location] = videos.toList()
     }
 
+    /** [videos] are what could be read; the folders [unread] could not. */
+    fun servePartly(location: String, unread: Set<String>, vararg videos: ScannedVideo) {
+        files[location] = PartialScan(videos.toList(), unread)
+    }
+
     /** Scans of [location] wait from now on until the returned gate is opened. */
     fun hold(location: String): Gate = Gate().also { gates[location] = it }
 
@@ -282,6 +287,10 @@ internal class FakeTmdb : Interceptor {
     /** Set by [RepositoryFixture] to what the app does: the language chosen for one title. */
     var titleLanguage: suspend (String) -> String? = { null }
 
+    /** Called with each path before it is answered, for what changes while a request is on its way. */
+    @Volatile
+    var onRequest: (String) -> Unit = {}
+
     /** Answers [path] ("movie/603", or "movie/603?language=hi-IN" for one language only) with [json] and HTTP [code] from now on. */
     fun route(path: String, json: String, code: Int = 200) {
         routes[path] = Route(code, json)
@@ -291,6 +300,7 @@ internal class FakeTmdb : Interceptor {
         val request = chain.request()
         val path = request.url.encodedPath.removePrefix("/3/")
         log.add(path)
+        onRequest(path)
         val route = routes["$path?language=${request.url.queryParameter("language")}"] ?: routes[path] ?: Route(404, NOT_FOUND)
         return Response.Builder()
             .request(request)

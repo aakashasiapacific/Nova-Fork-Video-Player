@@ -26,6 +26,21 @@ class OwnFontSubtitlesTest {
     }
 
     @Test
+    fun aPlaceInsideAnotherTagIsNotShownAsText() {
+        assertEquals(
+            listOf("0:00:01.00,0:00:02.00,Own,,0,0,0,,{\\i1}{\\an8}Sign{\\i0}\\N{\\an8}\\{two\\}"),
+            events("00:00:01,000 --> 00:00:02,000\n<i>{\\an8}Sign</i>\n{\\an8}{two}\n"),
+        )
+    }
+
+    @Test
+    fun rightToLeftLinesAreLaidOutInTheirOwnDirection() {
+        // libass reads a style's Encoding of -1 as "find each line's direction", anything else as left to right.
+        val style = OwnFontSubtitles.toAss("00:01.000 --> 00:02.000\n\u05E9\u05DC\u05D5\u05DD!", OwnFontStyle("Alef")).orEmpty().lines().single { it.startsWith("Style:") }
+        assertEquals("-1", style.substringAfterLast(','))
+    }
+
+    @Test
     fun aVttFileLosesWhatIsNotSpeech() {
         val vtt = "WEBVTT\n\nNOTE made by hand\n\nintro\n00:01.000 --> 00:02.500 line:0\n<v Ann>Tom &amp; Jerry <00:01.500><c.loud>now</c>\n"
         assertEquals(listOf("0:00:01.00,0:00:02.50,Own,,0,0,0,,Tom & Jerry now"), events(vtt))
@@ -44,7 +59,7 @@ class OwnFontSubtitlesTest {
     fun theStyleIsThePersons() {
         val ass = OwnFontSubtitles.toAss("00:01.000 --> 00:02.000\nA", OwnFontStyle("My, Font", 150, 0xFFCC00, bold = true, box = true, margin = 108)).orEmpty()
         val style = ass.lines().single { it.startsWith("Style:") }
-        assertEquals("Style: Own,My  Font,31.5,&H0000CCFF,&H0000CCFF,&H5F000000,&H5F000000,-1,0,0,0,100,100,0,0,3,2.0,0,2,20,20,42,1", style)
+        assertEquals("Style: Own,My  Font,31.5,&H0000CCFF,&H0000CCFF,&H5F000000,&H5F000000,-1,0,0,0,100,100,0,0,3,2.0,0,2,20,20,42,-1", style)
     }
 
     @Test
@@ -62,6 +77,7 @@ class OwnFontSubtitlesTest {
         assumeTrue(file != null)
         val font = FontFile.read(requireNotNull(file).readBytes())
         assertNotNull(font)
+        assertNull("cut short", file.readBytes().let { FontFile.read(it.copyOf(it.size * 9 / 10)) })
         assertTrue(font?.family.orEmpty().startsWith("Inter"))
         assertTrue(font?.covers(OwnFontSubtitles.letters("Hello, café 42")) == true)
         assertFalse("no Hindi in it", font?.covers(OwnFontSubtitles.letters("नमस्ते दुनिया")) == true)

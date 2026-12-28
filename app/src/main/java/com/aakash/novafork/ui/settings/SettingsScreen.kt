@@ -52,13 +52,14 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aakash.novafork.R
 import com.aakash.novafork.ui.adaptive.DeviceLayout
+import com.aakash.novafork.ui.adaptive.sidebarWidth
 import com.aakash.novafork.ui.common.CollapsedTitleBar
+import com.aakash.novafork.ui.common.FadeText
 import com.aakash.novafork.ui.common.IosColors
 import com.aakash.novafork.ui.common.IosTextButton
 import com.aakash.novafork.ui.common.NovaIcon
@@ -72,7 +73,6 @@ import com.aakash.novafork.ui.model.SettingsUi
 import com.aakash.novafork.ui.phone.PhoneTopBar
 
 private val PhoneMargin = 16.dp
-private val TabletListWidth = 300.dp
 private val TabletContentMaxWidth = 720.dp
 
 /**
@@ -121,7 +121,7 @@ private fun PhoneSettings(state: SettingsUi, actions: AppActions, modifier: Modi
                 Text(
                     text = "Preferences",
                     style = MaterialTheme.typography.headlineLarge,
-                    modifier = Modifier.padding(start = 4.dp, top = 16.dp, bottom = 4.dp).stretchWithPull().largeTitle(titleState),
+                    modifier = Modifier.padding(start = 4.dp, top = 8.dp, bottom = 4.dp).stretchWithPull().largeTitle(titleState),
                 )
             }
             item(key = "search") {
@@ -191,14 +191,13 @@ private fun SectionCard(
                 minHeight = TwoLineRowHeight,
             ) {
                 RowIcon(section.icon)
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                Column(Modifier.weight(1f).padding(vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                     RowTitle(section.title)
-                    Text(
+                    FadeText(
                         text = sectionSummary(section, state),
                         style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp, lineHeight = 17.sp),
                         color = IosColors.SecondaryLabel,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+                        maxLines = 2,
                     )
                 }
                 RowChevron()
@@ -233,7 +232,7 @@ private fun LibraryCard(state: SettingsUi, onOpenSources: () -> Unit, onScan: ()
                 .padding(start = 16.dp, end = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
+            FadeText(
                 text = when {
                     scanning -> "Scanning…"
                     state.lastScanAt != null -> "Updated ${relativeAge(state.lastScanAt, System.currentTimeMillis())}"
@@ -241,9 +240,8 @@ private fun LibraryCard(state: SettingsUi, onOpenSources: () -> Unit, onScan: ()
                 },
                 style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp, lineHeight = 18.sp),
                 color = IosColors.SecondaryLabel,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
+                maxLines = 2,
+                modifier = Modifier.weight(1f).padding(vertical = 6.dp),
             )
             IosTextButton(onClick = onScan, enabled = !scanning) { Text("Scan Now") }
         }
@@ -427,12 +425,11 @@ private fun SearchHitRow(hit: SettingsHit, onClick: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(1.dp),
         ) {
             RowTitle(hit.row.title.orEmpty())
-            Text(
+            FadeText(
                 text = listOfNotNull(hit.section.title, hit.group.title).joinToString(" › "),
                 style = MaterialTheme.typography.bodySmall,
                 color = IosColors.SecondaryLabel,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
             )
         }
         RowChevron()
@@ -485,7 +482,7 @@ private fun TabletSettings(state: SettingsUi, actions: AppActions, modifier: Mod
     Row(modifier.fillMaxSize()) {
         Column(
             Modifier
-                .width(TabletListWidth)
+                .width(sidebarWidth(expanded = 300.dp))
                 .fillMaxHeight()
                 .verticalScroll(rememberScrollState())
                 .padding(contentPadding.extend(horizontal = 16.dp, top = 24.dp, bottom = 16.dp)),
@@ -563,13 +560,13 @@ private fun SectionListItem(section: SettingsSection, selected: Boolean, onClick
             PrefIcon(section.icon)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text(section.title, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(
+                FadeText(section.title, style = MaterialTheme.typography.bodyLarge, maxLines = 2)
+                FadeText(
                     text = section.summary,
                     style = MaterialTheme.typography.bodySmall,
                     color = if (selected) Color.White.copy(alpha = 0.8f) else IosColors.SecondaryLabel,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+                    // What the section holds is worth reading whole; the third line is for large text.
+                    maxLines = 3,
                 )
             }
         }

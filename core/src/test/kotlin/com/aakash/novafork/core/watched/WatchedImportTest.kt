@@ -32,6 +32,49 @@ class WatchedImportTest {
         )
     }
 
+    /** The same list opened in a spreadsheet and saved again, as one set to a European language writes it. */
+    @Test
+    fun aCsvSavedAgainBySpreadsheetsIsRead() {
+        val expected = listOf(WatchedTitle(false, "Amélie, encore", 2001), WatchedTitle(false, "Heat", 1995))
+        val semicolons = "Date;Name;Year;Letterboxd URI\r\n02/01/2024;Amélie, encore;2001;x\r\n03/01/2024;Heat;1995;x\r\n"
+        assertEquals(expected, read("watched.csv", semicolons))
+        assertEquals("not UTF-8", expected, WatchedFiles.read("watched.csv", semicolons.toByteArray(charset("windows-1252"))))
+        assertEquals("tabs, UTF-16", expected, WatchedFiles.read("watched.txt", ("\uFEFF" + semicolons.replace(';', '\t')).toByteArray(Charsets.UTF_16LE)))
+        assertEquals("old Mac line ends", expected, read("watched.csv", semicolons.replace("\r\n", "\r")))
+    }
+
+    @Test
+    fun aStrayQuoteCostsNoOtherRows() {
+        val csv = "Date,Name,Year\n2024-01-02,7\" Single,2020\n2024-01-03,Heat,1995\n2024-01-04,\"Alien, \"\"Director\"\"\",1979"
+        assertEquals(listOf("7\" Single", "Heat", "Alien, \"Director\""), read("watched.csv", csv).map { it.title })
+    }
+
+    @Test
+    fun twoUnidentifiedCopiesWithoutAYearAreBothFound() {
+        val copies = listOf(movie(1, "Heat", null), movie(2, "Heat", null))
+        val watched = listOf(WatchedTitle(false, "Heat", 1995))
+        assertEquals(setOf(1L, 2L), WatchedMatcher.match(watched, copies).videoIds)
+        // Two films of one name, neither from that year: nobody knows which.
+        val films = listOf(movie(1, "Heat", 1994, tmdb = 1), movie(2, "Heat", 1996, tmdb = 2))
+        assertTrue(WatchedMatcher.match(watched, films).videoIds.isEmpty())
+    }
+
+    /** "Frieren - 12.mkv", not placed in a season: Trakt's season one counts the same, and "number_abs" does for later ones. */
+    @Test
+    fun animeNumberedThroughIsFoundWhenNothingElseFits() {
+        fun file(id: Long, number: Int, season: Int? = null) = LibraryTitle(id, true, "show", listOf("Frieren"), null, season = season, episode = number)
+        fun seen(vararg episodes: String) = read("history.json", episodes.joinToString(",", "[", "]") {
+            """{"watched_at":"x","episode":{$it},"show":{"title":"Frieren","year":2023}}"""
+        })
+        val files = listOf(file(1, 12), file(2, 30))
+        assertEquals(setOf(1L, 2L), WatchedMatcher.match(seen(""""season":1,"number":12""", """"season":2,"number":2,"number_abs":30"""), files).videoIds)
+        assertTrue("season 2's twelfth is not the twelfth", WatchedMatcher.match(seen(""""season":2,"number":12"""), files).videoIds.isEmpty())
+        assertTrue("a special", WatchedMatcher.match(seen(""""season":0,"number":12"""), files).videoIds.isEmpty())
+        assertTrue("two files numbered 12", WatchedMatcher.match(seen(""""season":1,"number":12"""), files + file(3, 12)).videoIds.isEmpty())
+        assertEquals("the one in season 1 is meant", setOf(4L), WatchedMatcher.match(seen(""""season":1,"number":12"""), files + file(4, 12, season = 1)).videoIds)
+        assertTrue("files that count by season", WatchedMatcher.match(seen(""""season":1,"number":12"""), files + file(5, 3, season = 2)).videoIds.isEmpty())
+    }
+
     @Test
     fun aReviewWithLineBreaksIsOneRow() {
         val csv = "Date,Name,Year,Letterboxd URI,Rating,Rewatch,Review\n2024-01-02,Heat,1995,x,5,,\"Line one\nLine, two\"\n2024-01-03,Alien,1979,x,5,,"

@@ -154,7 +154,9 @@ class PlexServerClient(
             start += count
             onPage(metadata.size)
             val total = container.totalSize
-            if (count < size || (total != null && start >= total) || start >= MAX_ITEMS) break
+            // A server may hand out fewer at a time than asked: its total says when that was all.
+            val last = if (total != null) count == 0 || start >= total else count < size
+            if (last || start >= MAX_ITEMS) break
         }
         return (first ?: PlexMediaContainer()).copy(size = start, directories = directories, metadata = metadata)
     }

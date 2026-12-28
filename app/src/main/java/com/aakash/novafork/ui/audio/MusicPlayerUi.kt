@@ -109,7 +109,6 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -130,6 +129,7 @@ import com.aakash.novafork.data.music.MusicLibrary
 import com.aakash.novafork.music.MusicPlayerState
 import com.aakash.novafork.music.SleepTimer
 import com.aakash.novafork.ui.common.EqualizerSheet
+import com.aakash.novafork.ui.common.FadeText
 import com.aakash.novafork.ui.common.IosColors
 import com.aakash.novafork.ui.common.IosIconButton
 import com.aakash.novafork.ui.common.Motion
@@ -649,13 +649,16 @@ fun MiniPlayerBar(
     val haptics = LocalHapticFeedback.current
     // While a song plays the mini player takes a soft tint of its cover (owner).
     val coverTint = rememberCoverTint(now?.artUri)
-    val tintStrength by animateFloatAsState(if (player.isPlaying) MiniTintAlpha else MiniTintAlpha / 2f, tween(600), label = "miniTint")
+    val tintStrength = animateFloatAsState(if (player.isPlaying) MiniTintAlpha else MiniTintAlpha / 2f, tween(600), label = "miniTint")
     Row(
         modifier
             .fillMaxWidth()
             .height(if (docked) MiniPlayerDockedHeight else MiniPlayerHeight)
             .then(if (docked) Modifier else Modifier.frostedGlass(RoundedCornerShape(percent = 50)))
-            .drawBehind { drawRect(coverTint.copy(alpha = coverTint.alpha * tintStrength)) }
+            .drawBehind {
+                val tint = coverTint.value
+                drawRect(tint.copy(alpha = tint.alpha * tintStrength.value))
+            }
             // Docked, a hairline along its top edge fills as the song plays (older Apple Music).
             .then(
                 if (docked) {
@@ -718,23 +721,21 @@ fun MiniPlayerBar(
                 .padding(horizontal = 12.dp),
         ) {
             Crossfade(targetState = now?.title ?: "Loading…", animationSpec = tween(MINI_FADE_MS), label = "miniTitle") { title ->
-                Text(
+                FadeText(
                     title,
                     style = androidx.compose.material3.MaterialTheme.typography.bodyLarge,
                     fontWeight = if (docked) FontWeight.Normal else FontWeight.SemiBold,
                     color = Color.White,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
                 )
             }
             // The old docked one names only the song, unless something went wrong.
             if (!docked || player.error != null) {
-                Text(
+                FadeText(
                     player.error ?: now?.artist.orEmpty(),
                     style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
                     color = if (player.error != null) IosColors.Red else Color.White.copy(alpha = 0.6f),
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }
@@ -1007,13 +1008,12 @@ private fun NowPlayingButtons(
     }
     // Apple Music names where the sound goes: "AirPods Pro", "Car Audio", "Headphones".
     rememberAudioOutputName()?.let { name ->
-        Text(
+        FadeText(
             name,
             fontSize = 13.sp,
             fontWeight = FontWeight.Medium,
             color = NovaColors.AppleMusicRed.copy(alpha = 0.9f),
             maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(top = 6.dp, start = 32.dp, end = 32.dp),
         )
     }
@@ -1076,8 +1076,8 @@ private fun SongTitles(player: MusicPlayerState, modifier: Modifier = Modifier, 
             error ?: listOfNotNull(now?.artist, now?.album.takeUnless { small }).joinToString(" — "),
             fontSize = if (small) 15.sp else 18.sp,
             color = if (error != null) IosColors.Red else Color.White.copy(alpha = 0.6f),
-            maxLines = 1,
-            overflow = if (error != null) TextOverflow.Ellipsis else TextOverflow.Clip,
+            // What went wrong is read whole, on a second line when it needs one.
+            maxLines = if (error != null) 3 else 1,
             modifier = if (error != null) Modifier else Modifier.basicMarquee(initialDelayMillis = 2_000),
         )
         if (quality != null && error == null) LosslessBadge(quality, Modifier.padding(top = 4.dp), onDark = true)
@@ -1112,7 +1112,7 @@ private fun NowPlayingMore(menu: @Composable ColumnScope.(close: () -> Unit) -> 
  */
 @Composable
 private fun FavoriteButton(favorite: Boolean, onClick: () -> Unit) {
-    val label = if (favorite) "Remove from Favourites" else "Add to Favourites"
+    val label = if (favorite) "Remove from Favorites" else "Add to Favorites"
     Box(
         Modifier
             .padding(start = 12.dp)
@@ -1148,7 +1148,6 @@ private fun BigCover(player: MusicPlayerState, positionMs: () -> Long) {
     val sheet = LocalNowPlayingSheet.current
     // The shadow takes the cover's own colour, a soft coloured glow under it as in Apple Music.
     val coverTint = rememberCoverTint(player.nowPlaying?.artUri)
-    val glow = if (coverTint.alpha > 0f) coverTint.copy(alpha = 1f) else Color.Black
     // The flying cover starts from, and lands on, this one's size and shadow as they are at that
     // moment, so nothing jumps as the hand-over happens.
     DisposableEffect(sheet) {
@@ -1181,6 +1180,7 @@ private fun BigCover(player: MusicPlayerState, positionMs: () -> Long) {
                     val flying = sheet?.flying == true
                     alpha = if (flying) 0f else 1f
                     shadowElevation = if (flying) 0f else shadow.value.toPx()
+                    val glow = coverTint.value.let { if (it.alpha > 0f) it.copy(alpha = 1f) else Color.Black }
                     spotShadowColor = glow
                     ambientShadowColor = glow
                     shape = RoundedCornerShape(BIG_COVER_CORNER_DP.dp)
@@ -1528,13 +1528,12 @@ private fun QueuePane(player: MusicPlayerState, actions: AudioActions, upNext: L
                 ) {
                     Cover(MusicLibrary.artUri(song), size = 44, corner = 6)
                     Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                        Text(song.title, fontSize = 16.sp, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(
+                        FadeText(song.title, fontSize = 16.sp, color = Color.White, maxLines = 1)
+                        FadeText(
                             song.artist ?: song.albumArtist ?: "Unknown artist",
                             fontSize = 13.sp,
                             color = Color.White.copy(alpha = 0.6f),
                             maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
                         )
                     }
                     // Apple Music's handle: dragging it moves the song straight away.
@@ -1825,8 +1824,8 @@ private fun SleepButton(sleep: SleepTimer?, actions: AudioActions) {
                 RollingText(
                     when (sleep) {
                         is SleepTimer.At -> "${((sleep.endsAt - now).coerceAtLeast(0L) + 59_999L) / 60_000L} min"
-                        SleepTimer.EndOfSong -> "End of song"
-                        SleepTimer.EndOfAlbum -> "End of album"
+                        SleepTimer.EndOfSong -> "End of Song"
+                        SleepTimer.EndOfAlbum -> "End of Album"
                     },
                     style = LocalTextStyle.current.copy(fontSize = 11.sp),
                     color = Color.White.copy(alpha = 0.7f),

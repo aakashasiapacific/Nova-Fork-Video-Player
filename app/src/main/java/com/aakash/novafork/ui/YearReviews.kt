@@ -11,6 +11,9 @@ import java.time.ZoneId
 
 private const val TOP_TITLES = 10
 
+/** Shown as "0 min" below this. */
+private const val LEAST_WATCHED_MS = 30_000L
+
 /**
  * Year in Review, newest year first. The app stores when each video was last played, not every
  * time it was, so a video belongs to the year of its last viewing and counts once: its whole
@@ -29,6 +32,8 @@ internal fun yearReviews(
     .groupBy({ it.first }, { it.second })
     .toSortedMap(reverseOrder())
     .map { (year, played) -> reviewOf(year, played, index, notes) }
+    // Only opened for a moment, or marked unwatched since: nothing to look back on.
+    .filter { it.watchedMs >= LEAST_WATCHED_MS || it.filmsFinished > 0 || it.episodesFinished > 0 }
 
 private fun reviewOf(year: Int, played: List<IndexedVideo>, index: LibraryIndex, notes: Map<String, TitleNoteEntity>): YearReviewUi {
     fun stars(key: String, fallback: String) = (notes[key] ?: notes[fallback])?.rating

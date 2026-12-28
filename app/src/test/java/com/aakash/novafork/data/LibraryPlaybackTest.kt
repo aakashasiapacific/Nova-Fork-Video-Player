@@ -1,6 +1,7 @@
 package com.aakash.novafork.data
 
 import android.app.Application
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -39,6 +40,29 @@ class LibraryPlaybackTest {
         fx.folders.serve(TREE, *videos)
         repo.scanSource(folderId)
         return videos.map { fx.videoAt(it.uri).id }
+    }
+
+    /** What the player reads instead of the whole library: the same episodes the library shows, and the queue's videos, shown or not. */
+    @Test
+    fun aShowsEpisodesAndAQueueAreReadOnTheirOwn() = runTest {
+        val first = scannedVideo("content://tree/Show.S01E01.mkv", "Show.S01E01.mkv", "Show")
+        val second = scannedVideo("content://tree/Show.S01E02.mkv", "Show.S01E02.mkv", "Show")
+        val gone = scannedVideo("content://tree/Show.S01E03.mkv", "Show.S01E03.mkv", "Show")
+        val other = scannedVideo("content://tree/Other.S01E01.mkv", "Other.S01E01.mkv", "Other")
+        val ids = scan(first, second, gone, other)
+        fx.folders.serve(TREE, first, second, other)
+        repo.scanSource(folderId)
+        val showKey = requireNotNull(fx.videoAt(first.uri).showKey)
+        val shown = repo.observeVideos().first().map { it.video }.filter { it.showKey == showKey }
+
+        assertEquals(shown.toSet(), repo.shownEpisodes(showKey).toSet())
+        assertEquals(setOf(ids[0], ids[1]), repo.shownEpisodes(showKey).map { it.id }.toSet())
+        assertEquals(setOf(ids[2], ids[3]), repo.videos(listOf(ids[2], ids[3], ids[3], 9_999L)).map { it.video.id }.toSet())
+        // More than one query may take.
+        assertEquals(4, repo.videos(ids + (10_000L..13_000L)).size)
+
+        fx.database.sourceDao().update(requireNotNull(fx.database.sourceDao().byId(folderId)).copy(enabled = false))
+        assertEquals(emptyList<Long>(), repo.shownEpisodes(showKey).map { it.id })
     }
 
     @Test

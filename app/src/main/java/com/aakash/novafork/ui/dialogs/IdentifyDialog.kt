@@ -27,9 +27,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.aakash.novafork.R
+import com.aakash.novafork.ui.common.FadeText
+import com.aakash.novafork.ui.common.FadingText
 import com.aakash.novafork.ui.common.IosSegmentedControl
 import com.aakash.novafork.ui.common.IosSpinner
 import com.aakash.novafork.ui.common.IosTextButton
@@ -72,7 +73,7 @@ internal fun IdentifyDialog(dialog: DialogUi.Identify, actions: AppActions) {
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                     keyboardActions = KeyboardActions(onSearch = { search() }),
                 )
-                val kinds = listOf(false to "Movie", true to "TV show")
+                val kinds = listOf(false to "Movie", true to "TV Show")
                 IosSegmentedControl(
                     options = kinds.map { it.second },
                     selectedIndex = kinds.indexOfFirst { it.first == tv },
@@ -143,21 +144,14 @@ private fun IdentifyResultRow(result: IdentifyResultUi, onClick: () -> Unit) {
             showTitleOnPlaceholder = false,
         )
         Column(Modifier.weight(1f)) {
-            Text(
+            FadeText(
                 text = result.year?.let { "${result.title} ($it)" } ?: result.title,
                 style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
                 maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
             )
             val overview = result.overview
             if (!overview.isNullOrBlank()) {
-                Text(
-                    text = overview,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                FadingText(overview, MaterialTheme.typography.bodySmall, MaterialTheme.colorScheme.onSurfaceVariant, lines = 2)
             }
         }
     }

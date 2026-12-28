@@ -49,11 +49,11 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.aakash.novafork.data.Settings
 import com.aakash.novafork.ui.adaptive.DeviceLayout
 import com.aakash.novafork.ui.common.EqualizerSheet
+import com.aakash.novafork.ui.common.FadeText
 import com.aakash.novafork.ui.common.Motion
 import com.aakash.novafork.ui.model.PlayerActions
 import com.aakash.novafork.ui.model.PlayerUiState
@@ -93,6 +93,8 @@ fun PlayerScreen(
 ) {
     // How far the video has been pulled down to close the player (iOS), px.
     val dismiss = remember { Animatable(0f) }
+    // Into Pop-Up Play mid-pull (the home swipe): the picture fills the window.
+    LaunchedEffect(state.inPictureInPicture) { dismiss.snapTo(0f) }
     Box(
         modifier
             .fillMaxSize()
@@ -276,9 +278,13 @@ private fun PlayerChrome(
     }
     val onDoubleTap: (TapZone) -> Unit = { zone ->
         when (zone) {
-            TapZone.LEFT -> seekStep(forward = false)
             TapZone.CENTER -> actions.togglePlay()
-            TapZone.RIGHT -> seekStep(forward = true)
+            else -> {
+                val forward = zone == TapZone.RIGHT
+                // In a series every tap is a step, however quickly two of them come.
+                if (seekBubble?.forward == forward) seekStep(forward)
+                seekStep(forward)
+            }
         }
     }
     val openPanel: (PlayerPanel) -> Unit = {
@@ -336,7 +342,11 @@ private fun PlayerChrome(
                 onPullDownEnd = { velocity, height ->
                     pulled[0] = 0f
                     scope.launch {
-                        if (dismiss.value > height * DISMISS_FRACTION || velocity > DISMISS_VELOCITY) {
+                        if (velocity != null && (dismiss.value > height * DISMISS_FRACTION || velocity > DISMISS_VELOCITY)) {
+                            // What back would close first goes along, or the player would only come back.
+                            panel = null
+                            sheet = null
+                            syncingSubtitles = false
                             // Off the bottom, then the player closes (fading out, see PlayerActivity).
                             dismiss.animateTo(height, Motion.page(), initialVelocity = velocity)
                             backDispatcher?.onBackPressed()
@@ -344,7 +354,7 @@ private fun PlayerChrome(
                             delay(400)
                             dismiss.snapTo(0f)
                         } else {
-                            dismiss.animateTo(0f, Motion.page(), initialVelocity = velocity)
+                            dismiss.animateTo(0f, Motion.page(), initialVelocity = velocity ?: 0f)
                         }
                     }
                 },
@@ -575,25 +585,23 @@ private fun PausedInfo(state: PlayerUiState, frame: ImageBitmap?) {
                 },
         ) {
             Text("You're watching", style = MaterialTheme.typography.labelLarge, color = Color.White.copy(alpha = 0.65f))
-            Text(
+            FadeText(
                 state.title,
                 style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.Bold,
                 color = Color.White,
                 maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(top = 4.dp),
             )
             state.subtitle?.let {
                 Text(it, style = MaterialTheme.typography.titleSmall, color = Color.White.copy(alpha = 0.75f), maxLines = 1, modifier = Modifier.padding(top = 4.dp))
             }
             state.overview?.let {
-                Text(
+                FadeText(
                     it,
                     style = MaterialTheme.typography.bodyMedium,
                     color = Color.White.copy(alpha = 0.85f),
                     maxLines = 4,
-                    overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(top = 12.dp),
                 )
             }

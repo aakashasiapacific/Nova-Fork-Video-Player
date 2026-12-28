@@ -370,7 +370,7 @@ private fun OnboardingText(scan: ScanUi, permission: PermissionUi, actions: AppA
     val body: String
     when {
         !permission.granted -> {
-            title = "Your videos, beautifully organised"
+            title = "Your videos, beautifully organized"
             body = "Nova finds the movies, shows and clips on this tablet, in folders you pick and on " +
                 "network shares, then dresses them up with posters and details."
         }

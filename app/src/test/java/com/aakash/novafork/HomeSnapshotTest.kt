@@ -6,7 +6,9 @@ import com.aakash.novafork.ui.model.HeroTarget
 import com.aakash.novafork.ui.model.HeroUi
 import com.aakash.novafork.ui.model.HomeUi
 import com.aakash.novafork.ui.model.LibraryCounts
+import com.aakash.novafork.ui.model.LibraryItemUi
 import com.aakash.novafork.ui.model.MediaKind
+import com.aakash.novafork.ui.model.ShowCardUi
 import com.aakash.novafork.ui.model.VideoCardUi
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -40,6 +42,10 @@ class HomeSnapshotTest {
             VideoCardUi(id = 7, title = "Dune", subtitle = "2021", kind = MediaKind.MOVIE, progress = 0.4f, durationMs = 9_300_000, newEpisode = true),
         ),
         upNext = listOf(VideoCardUi(id = 9, title = "Hello, Ms. Cobel", year = 2022, rating = 8.3f, sourceId = 2)),
+        watchlist = listOf(
+            LibraryItemUi.Show(ShowCardUi(key = "tv:1396", title = "Breaking Bad", year = 2008, rating = 8.9f, seasonCount = 5, episodeCount = 62, unwatchedCount = 60)),
+            LibraryItemUi.Video(VideoCardUi(id = 12, title = "Arrival", kind = MediaKind.MOVIE, year = 2016)),
+        ),
         isEmpty = false,
         libraryCounts = LibraryCounts(favorites = 3, all = 42),
     )
@@ -50,6 +56,7 @@ class HomeSnapshotTest {
         assertEquals(home.hero, back.hero)
         assertEquals(home.continueWatching, back.continueWatching)
         assertEquals(home.upNext, back.upNext)
+        assertEquals(home.watchlist, back.watchlist)
         assertEquals(home.libraryCounts, back.libraryCounts)
         assertTrue(!back.isEmpty)
     }
@@ -59,6 +66,21 @@ class HomeSnapshotTest {
         assertNull(HomeSnapshot.decode("not json"))
         assertNull(HomeSnapshot.decode("{\"v\":99}"))
         assertNull(HomeSnapshot.decode(HomeSnapshot.encode(HomeUi())))
+    }
+
+    @Test
+    fun aDamagedFileNeverStopsTheStart() {
+        val text = HomeSnapshot.encode(home)
+        for (length in text.indices) assertNull(HomeSnapshot.decode(text.take(length)))
+        // Whole, but with values of the wrong kind: what can be read is kept.
+        for (value in listOf("null", "7", "\"x\"", "[]", "{}")) {
+            HomeSnapshot.decode(text.replace("\"id\":7", "\"id\":$value"))
+            HomeSnapshot.decode("""{"v":1,"all":3,"hero":$value,"continueWatching":[$value],"upNext":[{"id":1,"title":"A","art":$value,"kind":$value}]}""")
+        }
+        val dir = folder.newFolder()
+        HomeSnapshot.file(dir).writeText(text.take(300))
+        HomeSnapshot.readAhead(dir)
+        assertNull(HomeSnapshot.read(dir))
     }
 
     /** The file an older version wrote (every card of the library in it) still opens the first start after an update. */

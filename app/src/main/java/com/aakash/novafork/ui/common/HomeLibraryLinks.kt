@@ -22,6 +22,7 @@ import com.aakash.novafork.ui.model.LibraryCounts
 import com.aakash.novafork.ui.model.LibraryFilter
 import com.aakash.novafork.ui.model.LibrarySort
 import com.aakash.novafork.ui.model.Route
+import com.aakash.novafork.ui.settings.RowChevron
 import com.aakash.novafork.ui.theme.NovaColors
 
 /**
@@ -44,7 +45,7 @@ fun HomeLibraryLinks(actions: AppActions, modifier: Modifier = Modifier, counts:
         LibraryLink(R.drawable.ic_history, "History") { actions.navigate(Route.History) }
         LibraryLink(R.drawable.ic_shuffle, "Surprise Me") { actions.surpriseMe() }
         LibraryLink(R.drawable.ic_event, "Coming Up") { actions.navigate(Route.Upcoming) }
-        LibraryLink(R.drawable.ic_language, "Streams and playlists", last = true) { actions.navigate(Route.Browse) }
+        LibraryLink(R.drawable.ic_language, "Streams and Playlists", last = true) { actions.navigate(Route.Browse) }
     }
 }
 
@@ -75,7 +76,7 @@ private fun LibraryLink(@DrawableRes icon: Int, label: String, last: Boolean = f
                     modifier = Modifier.padding(start = 8.dp, end = 6.dp).popOnChange(count),
                 )
             }
-            NovaIcon(R.drawable.ic_chevron_right, contentDescription = null, tint = IosColors.TertiaryLabel)
+            RowChevron()
         }
         if (!last) {
             Box(

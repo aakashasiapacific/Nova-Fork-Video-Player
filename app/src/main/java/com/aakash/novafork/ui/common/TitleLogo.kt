@@ -3,7 +3,6 @@ package com.aakash.novafork.ui.common
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -16,7 +15,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
@@ -36,6 +34,8 @@ fun HeroTitle(
     maxWidthFraction: Float = 0.72f,
     textAlign: TextAlign = TextAlign.Center,
     logoAlignment: Alignment = Alignment.BottomCenter,
+    /** How many lines a written title may take; a title page shows it whole. */
+    maxLines: Int = 2,
 ) {
     var failed by remember(logoUrl) { mutableStateOf(false) }
     if (logoUrl != null && !failed) {
@@ -52,14 +52,13 @@ fun HeroTitle(
             )
         }
     } else {
-        Text(
+        FadeText(
             text = title,
             style = textStyle,
             fontWeight = FontWeight.Bold,
             color = Color.White,
             textAlign = textAlign,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
+            maxLines = maxLines,
             modifier = modifier,
         )
     }

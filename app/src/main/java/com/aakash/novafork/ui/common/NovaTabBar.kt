@@ -57,6 +57,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -65,6 +66,19 @@ import com.aakash.novafork.ui.model.TopDestination
 import com.aakash.novafork.ui.theme.NovaColors
 import kotlin.math.sqrt
 import kotlinx.coroutines.launch
+
+/**
+ * A tab's name under its icon. As in iOS, tab names stop growing with the phone's text size after
+ * a little: in a bar of fixed size a larger one would be cut off ("Preferenc").
+ */
+@Composable
+internal fun tabLabelStyle(): TextStyle {
+    val style = MaterialTheme.typography.labelSmall
+    val scale = LocalDensity.current.fontScale
+    return if (scale <= TAB_LABEL_GROWTH) style else style.copy(fontSize = style.fontSize * (TAB_LABEL_GROWTH / scale), lineHeight = style.lineHeight * (TAB_LABEL_GROWTH / scale))
+}
+
+private const val TAB_LABEL_GROWTH = 1.05f
 
 /**
  * The tab capsule shared by the phone's bottom dock and the tablet's top bar (iOS 26 / iPad
@@ -127,7 +141,7 @@ internal fun NovaTabCapsule(selected: TopDestination, onSelect: (TopDestination)
                     TabIcon(tab = tab, active = isActive, tint = tint)
                     Text(
                         tab.label,
-                        style = MaterialTheme.typography.labelSmall,
+                        style = tabLabelStyle(),
                         fontWeight = FontWeight.SemiBold,
                         color = tint,
                         maxLines = 1,
@@ -141,14 +155,14 @@ internal fun NovaTabCapsule(selected: TopDestination, onSelect: (TopDestination)
 
 /** One of the shrunken bar's round glass buttons. */
 @Composable
-internal fun GlassCircle(onClick: () -> Unit, description: String, size: Dp, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+internal fun GlassCircle(onClick: () -> Unit, description: String, size: Dp, modifier: Modifier = Modifier, enabled: Boolean = true, content: @Composable () -> Unit) {
     val press = remember { MutableInteractionSource() }
     Box(
         modifier
             .pressScale(press, pressed = 0.9f)
             .size(size)
             .frostedGlass(CircleShape)
-            .clickable(interactionSource = press, indication = LocalIndication.current, onClickLabel = description, role = Role.Button, onClick = onClick)
+            .clickable(interactionSource = press, indication = LocalIndication.current, enabled = enabled, onClickLabel = description, role = Role.Button, onClick = onClick)
             .semantics { contentDescription = description },
         contentAlignment = Alignment.Center,
     ) { content() }

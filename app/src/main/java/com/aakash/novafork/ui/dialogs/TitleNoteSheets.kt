@@ -4,6 +4,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -50,7 +51,6 @@ import com.aakash.novafork.ui.settings.DetailsLanguages
 import com.aakash.novafork.ui.settings.RowSeparator
 import com.aakash.novafork.ui.settings.RowSurface
 import com.aakash.novafork.ui.settings.RowTitle
-import com.aakash.novafork.ui.settings.SettingsCard
 import com.aakash.novafork.ui.theme.NovaColors
 import androidx.compose.ui.graphics.RectangleShape
 import kotlinx.coroutines.delay
@@ -137,14 +137,16 @@ internal fun TitleLanguageSheet(dialog: DialogUi.TitleLanguage, actions: AppActi
     }
     var picked by remember { mutableStateOf(chosen) }
     IosSheet(onDismissRequest = actions::dismissDialog, title = "Details Language", subtitle = dialog.title) { _ ->
-        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             GreyCaption(
                 dialog.error ?: "The title, summary, episode names and posters TMDB has in that language.",
-                Modifier.padding(horizontal = 4.dp),
+                // In line with the languages below, which run to the sheet's edges.
+                Modifier.padding(horizontal = 16.dp),
             )
-            SettingsCard(Modifier.padding(bottom = 16.dp)) {
+            Box {
                 LazyColumn(
-                    Modifier.heightIn(max = 460.dp),
+                    Modifier.heightIn(max = 476.dp),
+                    contentPadding = PaddingValues(bottom = 16.dp),
                     state = rememberLazyListState(options.indexOfFirst { it.first == chosen }.coerceAtLeast(0)),
                 ) {
                     itemsIndexed(options, key = { _, option -> option.first.orEmpty() }) { index, (value, label) ->

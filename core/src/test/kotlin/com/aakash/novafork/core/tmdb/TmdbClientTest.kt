@@ -448,7 +448,72 @@ class TmdbClientTest {
             }
         }
         assertNull(client.findMovie(ParsedName(ParsedKind.MOVIE, "Inception", null)))
-        assertTrue(recorded().none { it.requestUrl?.encodedPath?.startsWith("/3/movie/") == true })
+    }
+
+    /** TMDB's year filter hides the film itself when the file's year is a year off. */
+    @Test
+    fun aFilmOneYearOffBeatsASimilarNameOfTheFilesYear() = runBlocking<Unit> {
+        routes { request ->
+            val url = request.requestUrl!!
+            val similar = """{"id":1,"title":"Parasites","release_date":"2020-03-01","popularity":2.0}"""
+            when {
+                url.encodedPath == "/3/search/movie" && url.queryParameter("year") == "2020" -> json(page(similar))
+                url.encodedPath == "/3/search/movie" ->
+                    json(page("""{"id":496243,"title":"Parasite","release_date":"2019-05-30","popularity":90.0}""", similar))
+                url.encodedPath == "/3/movie/1" -> json("""{"id":1,"title":"Parasites"}""")
+                url.encodedPath == "/3/movie/496243" -> json("""{"id":496243,"title":"Parasite"}""")
+                else -> null
+            }
+        }
+        assertEquals("Parasite", client.findMovie(ParsedName(ParsedKind.MOVIE, "Parasite", 2020))?.title)
+    }
+
+    @Test
+    fun aShowOneYearOffBeatsASimilarNameOfTheFilesYear() = runBlocking<Unit> {
+        routes { request ->
+            val url = request.requestUrl!!
+            when {
+                url.encodedPath == "/3/search/tv" && url.queryParameter("first_air_date_year") == "2012" ->
+                    json(page("""{"id":1,"name":"Homelands","first_air_date":"2012-03-01"}"""))
+                url.encodedPath == "/3/search/tv" -> json(page("""{"id":2,"name":"Homeland","first_air_date":"2011-10-02"}"""))
+                url.encodedPath == "/3/tv/1" -> json("""{"id":1,"name":"Homelands"}""")
+                url.encodedPath == "/3/tv/2" -> json("""{"id":2,"name":"Homeland"}""")
+                else -> null
+            }
+        }
+        assertEquals("Homeland", client.findShow(ParsedName(ParsedKind.EPISODE, "Homeland", 2012, season = 1, episode = 1))?.name)
+    }
+
+    /** TMDB finds these by their other titles, but its results only carry the main and the original one. */
+    @Test
+    fun titlesInAThirdLanguageAreFound() = runBlocking<Unit> {
+        routes { request ->
+            val url = request.requestUrl!!
+            when (url.encodedPath) {
+                "/3/search/tv" -> json(
+                    page(
+                        """{"id":1429,"name":"Attack on Titan","original_name":"進撃の巨人","first_air_date":"2013-04-07"}""",
+                        """{"id":63510,"name":"Attack on Titan: Junior High","original_name":"進撃!巨人中学校"}""",
+                    ),
+                )
+                "/3/tv/1429" -> json("""{"id":1429,"name":"Attack on Titan","alternative_titles":{"results":[{"iso_3166_1":"JP","title":"Shingeki no Kyojin"}]}}""")
+                "/3/search/movie" ->
+                    if (url.queryParameter("year") == null) {
+                        json(page("""{"id":77338,"title":"The Intouchables","original_title":"Intouchables","release_date":"2011-11-02"}"""))
+                    } else {
+                        null
+                    }
+                "/3/movie/77338" -> json(
+                    """{"id":77338,"title":"The Intouchables","translations":{"translations":[{"iso_639_1":"de","data":{"title":"Ziemlich beste Freunde"}},{"iso_639_1":"xx","data":{"title":null}}]}}""",
+                )
+                else -> null
+            }
+        }
+        assertEquals(1429, client.findShow(ParsedName(ParsedKind.EPISODE, "Shingeki no Kyojin", season = 1, episode = 1))?.id)
+        assertEquals(77338, client.findMovie(ParsedName(ParsedKind.MOVIE, "Ziemlich beste Freunde", 2012))?.id)
+        // Another film's year, and a name neither title has.
+        assertNull(client.findMovie(ParsedName(ParsedKind.MOVIE, "Ziemlich beste Freunde", 1990)))
+        assertNull(client.findShow(ParsedName(ParsedKind.EPISODE, "Something else", season = 1, episode = 1)))
     }
 
     @Test

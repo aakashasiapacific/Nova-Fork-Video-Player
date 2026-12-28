@@ -114,7 +114,7 @@ object FakeLibrary {
     }
 
     val sources: List<SourceEntity> = listOf(
-        SourceEntity(id = DEVICE, type = SourceType.DEVICE, name = "Device storage", location = "device", addedAt = NOW - 60 * DAY),
+        SourceEntity(id = DEVICE, type = SourceType.DEVICE, name = "Device Storage", location = "device", addedAt = NOW - 60 * DAY),
         SourceEntity(id = MOVIES_FOLDER, type = SourceType.FOLDER, name = "Movies", location = MOVIES_TREE, addedAt = NOW - 40 * DAY),
         SourceEntity(
             id = NAS,
@@ -925,7 +925,7 @@ object FakePlayer {
         positionMs = 0,
         durationMs = 0,
         seekable = false,
-        error = "Couldn't open this video. The network share nas.local didn't answer — check that it's on and " +
+        error = "Couldn't open this video. The network share nas.local didn't answer. Check that it's on and " +
             "on the same Wi-Fi.",
         hasNext = true,
     )

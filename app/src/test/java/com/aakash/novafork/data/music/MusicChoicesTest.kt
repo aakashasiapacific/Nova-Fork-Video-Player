@@ -101,6 +101,15 @@ class MusicChoicesTest {
     }
 
     @Test
+    fun aFeedIsReadInTheEncodingItNames() {
+        val latin = "<?xml version=\"1.0\" encoding=\"ISO-8859-1\"?><rss>Caf\u00E9</rss>"
+        assertTrue(WebAudio.decodeText(latin.toByteArray(Charsets.ISO_8859_1), null).contains("Caf\u00E9"))
+        assertTrue("the server says", WebAudio.decodeText(latin.toByteArray(), Charsets.UTF_8).contains("Caf\u00E9"))
+        assertEquals("<rss>\u00E9</rss>", WebAudio.decodeText("<rss>\u00E9</rss>".toByteArray(), null))
+        assertTrue(WebAudio.decodeText(latin.replace("ISO-8859-1", "no-such one").toByteArray(), null).contains("Caf\u00E9"))
+    }
+
+    @Test
     fun anEpisodesLine() {
         val today = LocalDate.of(2024, 12, 1)
         assertEquals("5 Mar · 1 hr 2 min · Played", episodeLine(episode("x"), true, today, ZoneOffset.UTC))

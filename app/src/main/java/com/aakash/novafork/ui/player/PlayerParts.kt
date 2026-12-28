@@ -48,12 +48,12 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.aakash.novafork.R
 import com.aakash.novafork.core.format.Formats
 import com.aakash.novafork.data.AspectMode
+import com.aakash.novafork.ui.common.FadeText
 import com.aakash.novafork.ui.common.IosIconButton
 import com.aakash.novafork.ui.common.playerGlass
 import com.aakash.novafork.ui.common.SymbolSwap
@@ -70,7 +70,7 @@ internal enum class PlayerPanel { AUDIO, SUBTITLES, SPEED, ASPECT }
 /** Lists that open over the player (phone bottom sheet, tablet side panel), apart from the track options. */
 internal enum class PlayerSheet(val title: String) {
     QUEUE("Queue"),
-    CAST("Cast to a device"),
+    CAST("Cast to a Device"),
     CHAPTERS("Chapters"),
     BOOKMARKS("Bookmarks"),
 }
@@ -233,7 +233,7 @@ internal fun PlayerToggleButton(
                 Box(
                     Modifier
                         .align(Alignment.BottomCenter)
-                        .offset(y = 7.dp)
+                        .offset(y = 5.dp)
                         .size(4.dp)
                         .clip(CircleShape)
                         .background(accent),
@@ -387,20 +387,18 @@ private class LatestHolder<T : Any> {
 @Composable
 internal fun PlayerTitle(state: PlayerUiState, modifier: Modifier = Modifier, large: Boolean = false) {
     Column(modifier) {
-        Text(
+        FadeText(
             text = state.title,
             style = if (large) MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleMedium,
             maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
         )
         val subtitle = state.subtitle
         if (!subtitle.isNullOrBlank()) {
-            Text(
+            FadeText(
                 text = subtitle,
                 style = if (large) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodySmall,
                 color = Color.White.copy(alpha = 0.72f),
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
             )
         }
         // The status bar is hidden while a video plays: the time and battery stay in sight here.

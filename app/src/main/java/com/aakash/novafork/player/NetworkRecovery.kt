@@ -6,6 +6,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.launch
 
 /**
@@ -18,6 +19,8 @@ internal class NetworkRecovery(
     changes: Flow<LinkChange>,
     private val host: Host,
     private val now: () -> Long = SystemClock::elapsedRealtime,
+    /** Wi-Fi Only, each time it is turned on or off. */
+    wifiOnly: Flow<Boolean> = emptyFlow(),
 ) {
     interface Host {
         /** A network video is open on this device. */
@@ -48,11 +51,16 @@ internal class NetworkRecovery(
                 job?.cancel()
                 when {
                     change != LinkChange.BACK -> Unit
-                    host.blocked -> if (host.playsNetworkVideo && !host.failed) host.block()
+                    host.blocked -> stopIfBlocked()
                     else -> job = scope.launch { carryOn() }
                 }
             }
         }
+        scope.launch { wifiOnly.collect { on -> if (on) stopIfBlocked() } }
+    }
+
+    private fun stopIfBlocked() {
+        if (host.blocked && host.playsNetworkVideo && !host.failed) host.block()
     }
 
     /** The video failed; [wanted] = it was playing or about to. */

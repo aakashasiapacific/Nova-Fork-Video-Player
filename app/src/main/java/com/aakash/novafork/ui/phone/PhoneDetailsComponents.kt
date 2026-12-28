@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.size
@@ -40,6 +41,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -89,12 +91,14 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.currentStateAsState
 import com.aakash.novafork.R
+import com.aakash.novafork.StartTimes
 import com.aakash.novafork.ui.adaptive.LocalNovaDimens
 import com.aakash.novafork.ui.audio.LocalNowPlayingSheet
 import com.aakash.novafork.ui.common.ArtImage
 import com.aakash.novafork.ui.common.ArtPlaceholder
 import com.aakash.novafork.ui.common.ArtViewer
 import com.aakash.novafork.ui.common.BackdropArt
+import com.aakash.novafork.ui.common.FadeText
 import com.aakash.novafork.ui.common.Hairline
 import com.aakash.novafork.ui.common.HeroTitle
 import com.aakash.novafork.ui.common.IosColors
@@ -111,6 +115,7 @@ import com.aakash.novafork.ui.common.RatingPill
 import com.aakash.novafork.ui.common.bottomScrim
 import com.aakash.novafork.ui.common.GlassCircle
 import com.aakash.novafork.ui.common.easedVerticalFade
+import com.aakash.novafork.ui.common.maskFoot
 import com.aakash.novafork.ui.model.Artwork
 import kotlin.math.abs
 import kotlinx.coroutines.flow.first
@@ -120,6 +125,9 @@ import kotlinx.coroutines.flow.first
  * details pages alike (so opening a title from the hero keeps the poster where it was).
  */
 internal val PosterOverlap = 40.dp
+
+/** The round back and "…" buttons at the top of a title's page, and a little air under them. */
+private val ButtonRowSpace = 56.dp
 
 /** Extra side margin for a details page's text on a phone in landscape. */
 private val LandscapeExtraGutter = 48.dp
@@ -205,17 +213,19 @@ internal fun BackdropPosterHeader(
                     if (fadeTo == Color.Transparent) {
                         Modifier.drawWithContent {
                             drawContent()
-                            drawRect(
-                                easedVerticalFade(Color.Black, start = 0.5f, fromAlpha = 1f, toAlpha = 0f),
-                                blendMode = BlendMode.DstIn,
-                            )
+                            maskFoot(from = 0.5f)
                         }
                     } else {
                         Modifier
                     },
                 ),
         ) {
-            BackdropArt(artwork = artwork, modifier = Modifier.fillMaxSize().then(if (drift) Modifier.slowZoom() else Modifier))
+            BackdropArt(
+                artwork = artwork,
+                modifier = Modifier.fillMaxSize().then(if (drift) Modifier.slowZoom() else Modifier),
+                // Only Home's hero drifts.
+                onShown = { if (drift) StartTimes.onPicture() },
+            )
             Box(
                 Modifier
                     .fillMaxSize()
@@ -223,11 +233,12 @@ internal fun BackdropPosterHeader(
             )
         }
         if (!showPoster) {
-            Box(Modifier.fillMaxWidth().height(backdropHeight)) {
+            // As tall as the picture, or taller when an endless title needs it: never up under the round buttons.
+            Box(Modifier.fillMaxWidth().heightIn(min = backdropHeight)) {
                 // Darker towards the foot, so the white text reads over any picture.
                 Box(
                     Modifier
-                        .fillMaxSize()
+                        .matchParentSize()
                         .background(
                             Brush.verticalGradient(
                                 0f to Color.Transparent,
@@ -243,7 +254,7 @@ internal fun BackdropPosterHeader(
                     Modifier
                         .align(Alignment.BottomStart)
                         .fillMaxWidth()
-                        .padding(start = dims.gutter, end = dims.gutter, bottom = 14.dp),
+                        .padding(start = dims.gutter, end = dims.gutter, top = statusBar + ButtonRowSpace, bottom = 14.dp),
                     content = info,
                 )
             }
@@ -423,14 +434,14 @@ internal fun PhoneDetailsHeader(
             logoAlignment = Alignment.BottomStart,
             maxWidthFraction = 1f,
             logoHeight = 48.dp,
+            maxLines = Int.MAX_VALUE,
         )
         if (!originalTitle.isNullOrBlank() && originalTitle != title) {
-            Text(
+            FadeText(
                 text = originalTitle,
                 style = MaterialTheme.typography.bodySmall,
                 color = secondary,
                 maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
             )
         }
         if (meta.isNotEmpty() || badges.isNotEmpty()) {
@@ -453,7 +464,7 @@ internal fun PhoneDetailsHeader(
         }
         if (genres.isNotEmpty()) {
             Spacer(Modifier.height(8.dp))
-            Text(
+            FadeText(
                 // Each name opens its genre's page; it looks the same as before.
                 text = buildAnnotatedString {
                     genres.forEachIndexed { index, genre ->
@@ -464,7 +475,6 @@ internal fun PhoneDetailsHeader(
                 style = MaterialTheme.typography.bodySmall,
                 color = secondary,
                 maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
             )
         }
         if (!note.isNullOrBlank()) {
@@ -481,10 +491,11 @@ internal fun PhoneDetailsHeader(
 /**
  * A details page's tint, as Home's hero has (owner: the page was blank black under the backdrop):
  * the colour of the foot of the backdrop, taken much deeper so it reads as the picture's own dark
- * on an AMOLED screen, never grey. Clear until known.
+ * on an AMOLED screen, never grey. Clear until known. A state, for [tintBand] to read while drawing: it eases in just as the
+ * page slides in, and read any earlier it would build the whole page again on each of those frames.
  */
 @Composable
-internal fun rememberDetailsTint(artwork: Artwork): Color {
+internal fun rememberDetailsTint(artwork: Artwork): State<Color> {
     val base = rememberArtTint(artwork.backdropUrl ?: artwork.stillUrl ?: artwork.posterUrl)
     val deep = remember(base) {
         if (base.alpha == 0f) {
@@ -496,8 +507,7 @@ internal fun rememberDetailsTint(artwork: Artwork): Color {
             Color(android.graphics.Color.HSVToColor(hsv))
         }
     }
-    val shown by animateColorAsState(deep, tween(600), label = "detailsTint")
-    return shown
+    return animateColorAsState(deep, tween(600), label = "detailsTint")
 }
 
 /**
@@ -523,12 +533,11 @@ internal fun rememberPlayColor(artwork: Artwork, fallback: Color): Color {
  * One stretch of a details page's tint, from [from] of its strength at the top to [to] at the
  * foot; the header, Play and summary each carry one, so it runs on down to plain black.
  */
-internal fun Modifier.tintBand(tint: Color, from: Float, to: Float): Modifier =
-    if (tint.alpha == 0f) {
-        this
-    } else {
-        background(Brush.verticalGradient(listOf(tint.copy(alpha = tint.alpha * from), tint.copy(alpha = tint.alpha * to))))
-    }
+internal fun Modifier.tintBand(tint: State<Color>, from: Float, to: Float): Modifier = drawBehind {
+    val color = tint.value
+    if (color.alpha == 0f) return@drawBehind
+    drawRect(Brush.verticalGradient(listOf(color.copy(alpha = color.alpha * from), color.copy(alpha = color.alpha * to))))
+}
 
 /** How much of the backdrop colour's brightness the details tint keeps. */
 private const val DetailsTintDepth = 0.6f
@@ -540,10 +549,12 @@ internal fun ScrimIconButton(
     contentDescription: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    tint: Color = Color.White,
 ) {
     // The same glass circle as every other page's Back button (one family of buttons).
-    GlassCircle(onClick = onClick, description = contentDescription, size = 40.dp, modifier = modifier) {
-        NovaIcon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
+    GlassCircle(onClick = onClick, description = contentDescription, size = 40.dp, modifier = modifier, enabled = enabled) {
+        NovaIcon(icon, contentDescription = null, tint = if (enabled) tint else tint.copy(alpha = 0.3f), modifier = Modifier.size(20.dp))
     }
 }
 
@@ -582,13 +593,12 @@ internal fun PhoneDetailsTopBar(
             .padding(horizontal = 12.dp, vertical = 8.dp),
     ) {
         if (title != null) {
-            Text(
+            FadeText(
                 text = title,
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
                 color = Color.White,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
                 textAlign = TextAlign.Center,
                 modifier = Modifier
                     .align(Alignment.Center)
@@ -632,7 +642,8 @@ internal fun rememberTitleCollapse(listState: LazyListState, backdropHeight: Dp)
 }
 
 /** iOS's bar material once content runs under it. */
-private val CollapsedBarColor = Color(0xF2121214)
+// Solid like the tab bar: what scrolls under a see-through one shows as ghosts of its words.
+private val CollapsedBarColor = Color(0xFF121214)
 
 /** Shown while details for the current route are loading. */
 @Composable
@@ -679,7 +690,7 @@ private fun nameSpans(names: String, base: Int): List<NameSpan> {
 private fun CreditLine(label: String, names: String, onName: ((String) -> Unit)?) {
     val spans = remember(label, names) { nameSpans(names, base = label.length + 2) }
     var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
-    Text(
+    FadeText(
         buildAnnotatedString {
             withStyle(SpanStyle(color = Color.White, fontWeight = FontWeight.SemiBold)) { append(label) }
             append("  ")
@@ -688,7 +699,6 @@ private fun CreditLine(label: String, names: String, onName: ((String) -> Unit)?
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         maxLines = 2,
-        overflow = TextOverflow.Ellipsis,
         onTextLayout = { layout = it },
         modifier = if (onName == null) {
             Modifier

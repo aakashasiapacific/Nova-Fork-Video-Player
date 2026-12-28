@@ -31,7 +31,10 @@ class FontFile private constructor(
             if (u32(start) !in KINDS) return null
             val tables = (0 until u16(start + 4)).associate { index ->
                 val record = start + 12 + index * 16
-                u32(record) to u32(record + 8)
+                val from = u32(record + 8)
+                // A download cut short, say: the names may be there, the letters are not.
+                if (from < 0 || from.toLong() + (u32(record + 12).toLong() and 0xFFFFFFFFL) > bytes.size) return null
+                u32(record) to from
             }
             val family = family(tables[NAME] ?: return null) ?: return null
             return FontFile(family, covered(tables[CMAP] ?: return null))

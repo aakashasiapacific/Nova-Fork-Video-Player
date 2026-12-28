@@ -1,13 +1,22 @@
 package com.aakash.novafork.player.dlna
 
 import androidx.test.core.app.ApplicationProvider
+import com.aakash.novafork.NovaApp
+import com.aakash.novafork.TestFileServer
+import com.aakash.novafork.data.db.SourceEntity
+import com.aakash.novafork.data.db.SourceType
+import com.aakash.novafork.data.db.VideoEntity
 import com.aakash.novafork.sources.LocalVideoServer
 import com.aakash.novafork.sources.RemoteRead
 import java.io.ByteArrayInputStream
 import java.io.IOException
 import java.net.InetAddress
+import java.net.Socket
+import java.net.SocketException
 import java.util.concurrent.TimeUnit
+import javax.net.SocketFactory
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -58,7 +67,7 @@ class DlnaTest {
 
     private fun CoroutineScope.player(events: Events): TvPlayer {
         val device = checkNotNull(DlnaDevice.parse(tv.description, tv.location))
-        return TvPlayer(device, DlnaControl(client, device), server, this, this, events) { TimeUnit.NANOSECONDS.toMillis(System.nanoTime()) }
+        return TvPlayer(device, DlnaControl(client, device), server, this, this, events, now = { TimeUnit.NANOSECONDS.toMillis(System.nanoTime()) })
     }
 
     private suspend fun until(condition: () -> Boolean) = withTimeout(15_000) { while (!condition()) delay(20) }
@@ -169,6 +178,75 @@ class DlnaTest {
         until { tv.state == "PAUSED_PLAYBACK" }
         assertTrue(events.seen.toString(), "playing" !in events.seen)
         player.unload()
+    }
+
+    /** Then the end looked like a stop with the remote: nothing followed, and no place was saved. */
+    @Test
+    fun aTvThatDoesNotTellTheLengthStillReachesTheEnd() = runBlocking {
+        tv.duration = "NOT_IMPLEMENTED"
+        val events = Events()
+        val player = player(events)
+        player.load(content, "Film", "mkv", knownDurationMs = 600_000)
+        player.play()
+        until { player.isPlaying }
+        tv.positionMs = 598_000
+        until { "at 598000 of 600000" in events.seen }
+        tv.state = "STOPPED"
+        until { !player.isPlaying }
+        assertEquals("ended", events.seen.last())
+        player.unload()
+    }
+
+    /** The Wi-Fi went and came back: sockets made for the old one never work again. */
+    @Test
+    fun tryAgainWorksAfterTheWifiCameBack() = runBlocking {
+        val device = checkNotNull(DlnaDevice.parse(tv.description, tv.location))
+        val gone = client.newBuilder().socketFactory(object : SocketFactory() {
+            private fun fail(): Nothing = throw SocketException("Binding socket to network failed: ENONET")
+            override fun createSocket(): Socket = fail()
+            override fun createSocket(host: String?, port: Int): Socket = fail()
+            override fun createSocket(host: String?, port: Int, localHost: InetAddress?, localPort: Int): Socket = fail()
+            override fun createSocket(host: InetAddress?, port: Int): Socket = fail()
+            override fun createSocket(host: InetAddress?, port: Int, local: InetAddress?, localPort: Int): Socket = fail()
+        }).build()
+        var back = false
+        val old = LocalVideoServer(home)
+        val events = Events()
+        val player = TvPlayer(device, DlnaControl(gone, device), old, this, this, events, { TimeUnit.NANOSECONDS.toMillis(System.nanoTime()) }) {
+            if (back) DlnaControl(client, device) to server else null
+        }
+        player.load(content, "Film", "mkv")
+        player.play()
+        until { events.seen.isNotEmpty() }
+        assertTrue(events.seen.single(), "doesn't answer" in events.seen.single())
+        back = true
+        player.load(content, "Film", "mkv")
+        player.play()
+        until { player.isPlaying }
+        assertArrayEquals(film, tv.fetched)
+        try {
+            old.serve(content, "mkv")
+            fail("the old server still listens")
+        } catch (e: IOException) {
+            // Closed.
+        }
+        player.unload()
+    }
+
+    /** A saved stream link is a library video of its own source: the TV said it was on FTP. */
+    @Test
+    fun aSavedStreamLinkIsSentLikeOneTypedIn() = runBlocking(Dispatchers.IO) {
+        val graph = NovaApp.graph(ApplicationProvider.getApplicationContext())
+        TestFileServer(film).use { web ->
+            val source = graph.database.sourceDao().insert(SourceEntity(type = SourceType.STREAM, name = "Streams", location = "streams"))
+            graph.database.videoDao().insert(VideoEntity(sourceId = source, uri = web.url, fileName = "Film.mkv", folder = "", parsedTitle = "Film"))
+            try {
+                val sent = TvContent.of(ApplicationProvider.getApplicationContext(), graph, web.url, "mkv")
+                assertEquals(film.size.toLong(), sent.total)
+            } finally {
+                graph.database.clearAllTables()
+            }
+        }
     }
 
     @Test

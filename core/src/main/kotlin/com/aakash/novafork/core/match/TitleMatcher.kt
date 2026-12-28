@@ -21,6 +21,18 @@ object TitleMatcher {
     private const val POPULARITY_WEIGHT = 0.005
     private const val MAX_POPULARITY_BOOST = 0.03
 
+    /** What a title counts for when the query is only its name before the subtitle ("Rogue One"). */
+    private const val MAIN_NAME_SIMILARITY = 0.85
+
+    /** Where a subtitle starts: "Rogue One: A Star Wars Story", "Birdman or (The Unexpected Virtue…)". */
+    private val SUBTITLE = Regex(":|\\s[-\u2013\u2014]\\s|(?:\\sor)?\\s\\(")
+
+    /** Sequel numbers as films write them; a lone "I" is a word. */
+    private val ROMAN_NUMBERS = mapOf(
+        "ii" to "2", "iii" to "3", "iv" to "4", "v" to "5", "vi" to "6", "vii" to "7", "viii" to "8", "ix" to "9", "x" to "10",
+    )
+    private val SEQUEL_NUMBERS = (2..30).map { it.toString() }.toSet()
+
     private val COMBINING_MARKS = Regex("\\p{Mn}+")
     private val SPACES = Regex("\\s+")
     private val ARTICLES = setOf("the", "a", "an")
@@ -106,7 +118,9 @@ object TitleMatcher {
     /**
      * Picks the best candidate for [query] or null when nothing is convincing.
      * Score = title similarity (best of title/original title), boosted when the year matches
-     * (±1 allowed), lightly boosted by popularity; reject below ~0.6 similarity.
+     * (±1 allowed), lightly boosted by popularity; reject below ~0.6 similarity. The name before
+     * a candidate's subtitle is enough, as is another way to write its number; another part of the
+     * same series never is, unless the year says so.
      */
     fun <T> best(
         query: String,
@@ -117,15 +131,20 @@ object TitleMatcher {
         candidateYear: (T) -> Int?,
         popularity: (T) -> Double,
     ): T? {
-        val normalizedQuery = normalize(query)
-        if (normalizedQuery.isEmpty()) return null
+        val wanted = comparable(query)
+        if (wanted.isEmpty()) return null
+        fun isMainName(candidate: T) = wanted == mainName(title(candidate)) || wanted == originalTitle(candidate)?.let { mainName(it) }
+        // "CSI" alone could be any of its series; a year tells them apart.
+        val mainNames = if (year == null) candidates.count { isMainName(it) } == 1 else true
         var bestCandidate: T? = null
         var bestScore = Double.NEGATIVE_INFINITY
         for (candidate in candidates) {
-            val similarity = max(
-                normalizedSimilarity(normalizedQuery, normalize(title(candidate))),
-                originalTitle(candidate)?.let { normalizedSimilarity(normalizedQuery, normalize(it)) } ?: 0.0,
-            )
+            val names = listOfNotNull(title(candidate), originalTitle(candidate)).map { comparable(it) }
+            val sameYear = year != null && year == candidateYear(candidate)
+            var similarity = names.maxOf { if (sameYear || !isAnotherPart(wanted, it)) normalizedSimilarity(wanted, it) else 0.0 }
+            if (mainNames && similarity < MAIN_NAME_SIMILARITY && isNearYear(year, candidateYear(candidate)) && isMainName(candidate)) {
+                similarity = MAIN_NAME_SIMILARITY
+            }
             if (similarity < MIN_SIMILARITY) continue
             val score = similarity + yearScore(year, candidateYear(candidate)) + popularityBoost(popularity(candidate))
             if (score < MIN_SCORE) continue
@@ -135,6 +154,30 @@ object TitleMatcher {
             }
         }
         return bestCandidate
+    }
+
+    /** The same name, whatever its case, accents or way of writing sequel numbers. */
+    fun isSameTitle(a: String, b: String): Boolean = comparable(a).let { it.isNotEmpty() && it == comparable(b) }
+
+    /** True when both years are known and at most one apart, or one of them isn't known. */
+    fun isNearYear(a: Int?, b: Int?): Boolean = a == null || b == null || abs(a - b) <= 1
+
+    /** [normalize], with sequel numbers in digits: "Rocky IV" and "Rocky 4" are one film. */
+    private fun comparable(title: String): String =
+        normalize(title).split(' ').mapIndexed { i, word -> if (i > 0) ROMAN_NUMBERS[word] ?: word else word }.joinToString(" ")
+
+    /** The name before the subtitle; null when [title] has none. */
+    private fun mainName(title: String): String? =
+        SUBTITLE.find(title)?.let { comparable(title.substring(0, it.range.first)) }?.takeIf { it.isNotEmpty() }
+
+    /** "Bad Boys 4" is neither "Bad Boys II" nor "Bad Boys", however alike the names are. */
+    private fun isAnotherPart(wanted: String, name: String): Boolean {
+        val wantedWords = wanted.split(' ')
+        val wantedNumbers = wantedWords.filter { word -> word.all { it.isDigit() } }
+        val numbers = name.split(' ').filter { word -> word.isNotEmpty() && word.all { it.isDigit() } }
+        if (wantedNumbers.isEmpty()) return false
+        if (numbers.isNotEmpty()) return wantedNumbers.none { it in numbers }
+        return wantedWords.size > 1 && wantedWords.last() in SEQUEL_NUMBERS && name == wantedWords.dropLast(1).joinToString(" ")
     }
 
     private fun yearScore(wanted: Int?, actual: Int?): Double {

@@ -28,6 +28,7 @@ data class OwnFontStyle(
 object OwnFontSubtitles {
     private val TIMES = Regex("((?:\\d+:)?\\d{1,2}:\\d{2}[,.]\\d{1,3})\\s*-->\\s*((?:\\d+:)?\\d{1,2}:\\d{2}[,.]\\d{1,3})")
     private val TAG = Regex("<(/?)([a-zA-Z]+)([^>]*)>")
+    private val ASS_BLOCK = Regex("\\{\\\\[^}]*\\}")
     private val VTT_TIME_TAG = Regex("<[\\d:.]+>")
     private val HEX_COLOR = Regex("#?([0-9a-fA-F]{6})\\b")
 
@@ -91,27 +92,28 @@ object OwnFontSubtitles {
         val margin = 14 + style.margin.coerceAtLeast(0) * 288 / 1080
         val family = style.family.replace(",", " ").replace("\n", " ")
         val outlineColor = if (style.box) "&H5F000000" else "&H00000000"
+        // The last value, -1: each line is laid out in its own direction, so Arabic and Hebrew keep
+        // their full stops and dashes on the right side; any other number means left to right.
         return "[Script Info]\nScriptType: v4.00+\nWrapStyle: 0\nScaledBorderAndShadow: yes\nPlayResX: 512\nPlayResY: 288\n\n" +
             "[V4+ Styles]\n" +
             "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, " +
             "StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\n" +
             "Style: Own,$family,${number(size)},&H00${bgr(style.color)},&H00${bgr(style.color)},$outlineColor,$outlineColor," +
-            "${if (style.bold) -1 else 0},0,0,0,100,100,0,0,${if (style.box) 3 else 1},${number(outline)},0,2,20,20,$margin,1\n\n" +
+            "${if (style.bold) -1 else 0},0,0,0,100,100,0,0,${if (style.box) 3 else 1},${number(outline)},0,2,20,20,$margin,-1\n\n" +
             "[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n"
     }
 
     /** One line's tags as .ass ones: italic, bold, underline and colour stay, the rest goes. */
     private fun styled(line: String): String {
-        val placed = StringBuilder()
-        var rest = line
-        // "{\an8}" (at the top) and its kind are .ass already, and common in .srt files.
-        while (rest.startsWith("{\\")) {
-            val end = rest.indexOf('}')
-            if (end < 0) break
-            placed.append(rest, 0, end + 1)
-            rest = rest.substring(end + 1)
+        // "{\an8}" (at the top) and its kind are .ass already, and common in .srt files, also inside
+        // other tags; every other bracket is speech.
+        val plain = StringBuilder()
+        var at = 0
+        for (block in ASS_BLOCK.findAll(line)) {
+            plain.append(spoken(line.substring(at, block.range.first))).append(block.value)
+            at = block.range.last + 1
         }
-        val plain = VTT_TIME_TAG.replace(rest, "").replace("\\", "\\\u2060").replace("{", "\\{").replace("}", "\\}")
+        plain.append(spoken(line.substring(at)))
         val tagged = TAG.replace(plain) { found ->
             val closing = found.groupValues[1].isNotEmpty()
             when (val name = found.groupValues[2].lowercase(Locale.ROOT)) {
@@ -124,10 +126,13 @@ object OwnFontSubtitles {
                 else -> ""
             }
         }
-        return placed.toString() + tagged
+        return tagged
             .replace("&lt;", "<").replace("&gt;", ">").replace("&nbsp;", "\\h")
             .replace("&lrm;", "\u200E").replace("&rlm;", "\u200F").replace("&amp;", "&")
     }
+
+    private fun spoken(text: String): String =
+        VTT_TIME_TAG.replace(text, "").replace("\\", "\\\u2060").replace("{", "\\{").replace("}", "\\}")
 
     private fun millis(stamp: String): Long {
         val (clock, fraction) = stamp.replace(',', '.').split('.')

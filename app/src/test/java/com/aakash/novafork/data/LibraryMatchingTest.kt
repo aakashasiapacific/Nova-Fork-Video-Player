@@ -3,6 +3,7 @@ package com.aakash.novafork.data
 import android.app.Application
 import android.content.Context
 import com.aakash.novafork.core.library.LibraryKeys
+import com.aakash.novafork.data.db.MatchCacheEntity
 import com.aakash.novafork.data.db.MatchState
 import com.aakash.novafork.data.db.SourceEntity
 import com.aakash.novafork.data.db.SourceType
@@ -285,6 +286,36 @@ class LibraryMatchingTest {
         assertEquals(INCEPTION_KEY, fx.videoAt(INCEPTION.uri).metadataKey)
         assertEquals("Inception", fx.database.metadataDao().get(INCEPTION_KEY)?.title)
         awaitUntil("the new language to be recorded") { metadataLanguage() == "de-DE" }
+    }
+
+    /** TMDB merges doubles and removes titles; the match remembered for a name can be one of those. */
+    @Test
+    fun aRememberedTitleTmdbRemovedIsLookedUpAgain() = runBlocking<Unit> {
+        val query = LibraryKeys.matchQueryKey("movie", "Inception", 2010)
+        fx.database.matchCacheDao().put(MatchCacheEntity(query = query, metadataKey = "movie:999", checkedAt = 1L))
+        fx.tmdb.route("search/movie", TmdbJson.inceptionSearch)
+        fx.tmdb.route("movie/${TmdbJson.INCEPTION_ID}", TmdbJson.inception)
+        scanFolder(INCEPTION)
+
+        val (movie) = awaitMatched(INCEPTION)
+        assertEquals(INCEPTION_KEY, movie.metadataKey)
+        assertEquals(INCEPTION_KEY, fx.database.matchCacheDao().get(query)?.metadataKey)
+    }
+
+    /** TMDB answering one title with a server error, every time, while it answers the others. */
+    @Test
+    fun oneTitleTmdbFailsOnDoesNotHoldUpTheOthers() = runBlocking<Unit> {
+        fx.tmdb.route("search/tv", TmdbJson.UNAVAILABLE, code = 500)
+        fx.tmdb.route("search/movie", TmdbJson.inceptionSearch)
+        fx.tmdb.route("movie/${TmdbJson.INCEPTION_ID}", TmdbJson.inception)
+        // Newest first: the film's turn comes only after the show's.
+        fx.tmdb.onRequest = { if (it == "search/movie") Thread.sleep(500) }
+        scanFolder(INCEPTION, SEV_1.copy(dateAdded = 9_000L))
+
+        val (movie) = awaitMatched(INCEPTION)
+        assertEquals(INCEPTION_KEY, movie.metadataKey)
+        assertEquals(MatchState.PENDING, fx.videoAt(SEV_1.uri).matchState)
+        assertNull(repo.scanState.value.lastError)
     }
 
     private companion object {

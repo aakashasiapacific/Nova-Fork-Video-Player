@@ -104,7 +104,7 @@ class SubtitleFinder(
     /** Copies a subtitle the user picked into the cache so libVLC can open it by path. */
     suspend fun importPicked(uri: Uri): File? = withContext(Dispatchers.IO) {
         try {
-            val dir = File(context.cacheDir, "subs/picked")
+            val dir = File(context.cacheDir, "subs/$PICKED_FOLDER")
             if (!dir.isDirectory && !dir.mkdirs()) return@withContext null
             val target = File(dir, safeFileName(displayName(uri)) ?: DEFAULT_PICKED_NAME)
             val input = resolver.openInputStream(uri) ?: return@withContext null
@@ -305,6 +305,8 @@ class SubtitleFinder(
         if (matches.isEmpty()) return
         val dir = File(context.cacheDir, "subs/" + Integer.toHexString(videoUri.hashCode()))
         if (!dir.isDirectory && !dir.mkdirs()) return
+        dir.setLastModified(System.currentTimeMillis())
+        dropOldCopies(dir)
         for (name in matches) {
             if (out.size >= MAX_FILES) return
             val sibling = siblings[name] ?: continue
@@ -335,6 +337,17 @@ class SubtitleFinder(
                 picturesTarget?.delete()
             }
         }
+    }
+
+    /**
+     * Copies made for other videos over a day ago go: they are made anew whenever a video opens, and
+     * picture subtitles can take 150 MB each. The user's own files and what they picked stay.
+     */
+    internal fun dropOldCopies(current: File) {
+        val before = System.currentTimeMillis() - COPIES_KEPT_MS
+        current.parentFile?.listFiles().orEmpty()
+            .filter { it.isDirectory && it != current && it.name != PICKED_FOLDER && it.lastModified() < before }
+            .forEach { it.deleteRecursively() }
     }
 
     /** The ".sub" picture file that goes with a VobSub [idxName] (same name, any case), if it is small enough. */
@@ -436,6 +449,8 @@ class SubtitleFinder(
     }
 
     private companion object {
+        private const val PICKED_FOLDER = "picked"
+        private const val COPIES_KEPT_MS = 24 * 60 * 60_000L
         private val SUBS_FOLDERS = setOf("subs", "subtitles", "sub")
         private val SUBS_FOLDER_EXTENSIONS = setOf("srt", "ass", "ssa", "vtt", "smi")
         const val MAX_FILES = 8

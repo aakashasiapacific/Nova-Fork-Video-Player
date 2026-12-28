@@ -1,8 +1,10 @@
 package com.aakash.novafork.ui.phone
 
 import android.app.Activity
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.speech.RecognizerIntent
+import android.util.Log
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -35,7 +37,6 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -69,13 +70,13 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.aakash.novafork.R
 import com.aakash.novafork.ui.adaptive.LocalNovaDimens
 import com.aakash.novafork.ui.common.CollapsedTitleBar
 import com.aakash.novafork.ui.common.CollapsingTitle
+import com.aakash.novafork.ui.common.FadeText
 import com.aakash.novafork.ui.common.Hairline
 import com.aakash.novafork.ui.common.IosColors
 import com.aakash.novafork.ui.common.IosIconButton
@@ -138,7 +139,14 @@ fun PhoneSearchScreen(
     // Asked of the system once a visit: it is a call to another process.
     val hasSpeech = remember(context) { speechIntent.resolveActivity(context.packageManager) != null }
     val voice: (() -> Unit)? = if (hasSpeech) {
-        { speech.launch(speechIntent) }
+        {
+            try {
+                speech.launch(speechIntent)
+            } catch (e: ActivityNotFoundException) {
+                // Switched off since this page was opened.
+                Log.w("PhoneSearchScreen", "No speech recogniser any more", e)
+            }
+        }
     } else {
         null
     }
@@ -458,9 +466,9 @@ private fun TopHit(item: LibraryItemUi, actions: AppActions) {
                     .clip(RoundedCornerShape(TopHitPosterCorner)),
             )
             Column(Modifier.weight(1f).padding(start = 14.dp)) {
-                Text(searchHighlighted(title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                FadeText(searchHighlighted(title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 3)
                 if (!caption.isNullOrBlank()) {
-                    Text(caption, style = MaterialTheme.typography.bodyMedium, color = IosColors.SecondaryLabel, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
+                    FadeText(caption, style = MaterialTheme.typography.bodyMedium, color = IosColors.SecondaryLabel, maxLines = 2, modifier = Modifier.padding(top = 4.dp))
                 }
             }
         }
@@ -502,12 +510,13 @@ private fun SearchField(
         ) {
             if (value.text.isEmpty()) {
                 // One line always (owner: it broke in two once Cancel narrowed the field).
-                Text(
+                FadeText(
                     "Movies, music and more",
                     style = MaterialTheme.typography.bodyLarge,
                     color = IosColors.TertiaryLabel,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+                    // Clear of the caret, which stood on the first letter.
+                    modifier = Modifier.padding(start = 3.dp),
                 )
             }
             BasicTextField(
@@ -592,12 +601,11 @@ internal fun RecentSearchesBlock(
                         Row(Modifier.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                             // A clock: something searched before (iOS).
                             NovaIcon(R.drawable.ic_history, contentDescription = null, tint = IosColors.SecondaryLabel, modifier = Modifier.size(18.dp))
-                            Text(
+                            FadeText(
                                 query,
                                 style = MaterialTheme.typography.bodyLarge,
                                 color = MaterialTheme.colorScheme.primary,
                                 maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.padding(start = 12.dp),
                             )
                         }

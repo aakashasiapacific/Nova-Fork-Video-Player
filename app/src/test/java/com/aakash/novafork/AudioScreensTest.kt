@@ -185,6 +185,9 @@ class AudioScreensTest {
     }
 
     @Test fun libraryWithRadioAndPodcasts() = page("audio_library", null)
+    @Test fun oneSong() = page("audio_one_song", null, songs.take(1))
+    @Test fun oneSongsPage() = page("audio_one_song_list", "songs", songs.take(1))
+    @Test fun noSongs() = page("audio_no_songs", null, emptyList(), MusicPlayerState())
     @Test fun favoritesOfEveryKind() = page("audio_favorites", "favorites")
     @Test fun foldersLeftOut() = page("audio_folders", "folders")
     @Test fun duplicateSongs() = page("audio_duplicates", "duplicates", songs + songs[0].copy(id = 9, folder = "Download", fileName = "a.flac", sizeBytes = 31_000_000))

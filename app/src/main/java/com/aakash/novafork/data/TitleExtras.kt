@@ -91,9 +91,12 @@ class TitleExtras(
 
     private suspend fun fetchRating(key: String, id: Int, isTv: Boolean) {
         val country = country()
+        // Named now: another country may be picked before the answer is here.
+        val ratingKey = certKey(key)
+        val timeKey = certAtKey(key)
         try {
             val rating = if (isTv) tmdb.tvCertification(id, country) else tmdb.movieCertification(id, country)
-            prefs.edit().putString(certKey(key), rating.orEmpty()).putLong(certAtKey(key), now()).apply()
+            prefs.edit().putString(ratingKey, rating.orEmpty()).putLong(timeKey, now()).apply()
             failedAt.remove(key)
             _changes.update { it + 1 }
         } catch (e: IOException) {

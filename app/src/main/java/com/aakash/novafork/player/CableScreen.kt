@@ -95,7 +95,9 @@ internal class CableScreen(
 
     /** Only from the phone's own screen: with DeX the player is on the TV already. */
     private fun target(): Display? {
-        val here = activity.window.decorView.display ?: return null
+        // Asked of the activity: its window belongs to no screen yet while it starts.
+        @Suppress("DEPRECATION")
+        val here = activity.windowManager.defaultDisplay ?: return null
         if (here.displayId != Display.DEFAULT_DISPLAY) return null
         return displays?.getDisplays(DisplayManager.DISPLAY_CATEGORY_PRESENTATION)
             ?.firstOrNull { it.displayId != Display.DEFAULT_DISPLAY && it.state != Display.STATE_OFF }

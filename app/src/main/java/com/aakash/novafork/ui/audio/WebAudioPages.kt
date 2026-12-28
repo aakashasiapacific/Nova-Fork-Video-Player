@@ -157,7 +157,7 @@ internal fun PodcastsPage(ctx: PageContext) {
         header("Podcasts", ctx)
         row("add") {
             var adding by rememberSaveable { mutableStateOf(false) }
-            AddRow("Add Podcast…") { adding = true }
+            AddRow("Add Podcast…", artSize = 56) { adding = true }
             if (adding) {
                 AddPodcastDialog(
                     ctx.actions,
@@ -250,7 +250,7 @@ internal fun PodcastPage(show: PodcastShow, ctx: PageContext) {
         }
         row("cover") {
             Column(Modifier.fillMaxWidth().padding(bottom = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Cover(show.image, size = 200, corner = 12)
+                Cover(show.image, size = 200, corner = 12, modifier = Modifier.padding(top = 8.dp))
                 Text(show.title, fontSize = 22.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 16.dp))
                 show.author?.let { Text(it, fontSize = 17.sp, color = NovaColors.AppleMusicRed, textAlign = TextAlign.Center) }
             }
@@ -323,14 +323,14 @@ internal fun episodeLine(episode: FeedEpisode, played: Boolean, today: LocalDate
     return listOfNotNull(date, length, "Played".takeIf { played }).joinToString(" · ").ifEmpty { null }
 }
 
-/** The red "+" row that opens a list of things to add. */
+/** The red "+" row that opens a list of things to add; [artSize] is the covers' below, so the names line up. */
 @Composable
-private fun AddRow(label: String, onClick: () -> Unit) {
+private fun AddRow(label: String, artSize: Int = 48, onClick: () -> Unit) {
     ListRow(
         title = label,
         titleColor = NovaColors.AppleMusicRed,
         art = {
-            Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(artSize.dp), contentAlignment = Alignment.Center) {
                 NovaIcon(R.drawable.ic_add, contentDescription = null, tint = NovaColors.AppleMusicRed, modifier = Modifier.size(24.dp))
             }
         },

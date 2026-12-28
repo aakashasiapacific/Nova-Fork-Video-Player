@@ -39,6 +39,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ButtonColors
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
@@ -66,7 +67,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.aakash.novafork.R
@@ -74,6 +74,8 @@ import com.aakash.novafork.core.format.Formats
 import com.aakash.novafork.ui.adaptive.LocalNovaDimens
 import com.aakash.novafork.ui.common.ArtPlaceholder
 import com.aakash.novafork.ui.common.BackdropArt
+import com.aakash.novafork.ui.common.FadeText
+import com.aakash.novafork.ui.common.FadingText
 import com.aakash.novafork.ui.common.IosButton
 import com.aakash.novafork.ui.common.IosSpinner
 import com.aakash.novafork.ui.common.LandscapeArt
@@ -201,7 +203,7 @@ internal fun TabletPlayButton(
     ) {
         NovaIcon(R.drawable.ic_play_arrow, contentDescription = null, modifier = Modifier.size(22.dp))
         Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-        Text(label, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        FadeText(label, maxLines = 2)
     }
 }
 
@@ -345,19 +347,17 @@ internal fun TabletPosterCard(
             ProgressStrip(progress, Modifier.align(Alignment.BottomCenter))
         }
         Spacer(Modifier.height(Spacing.sm))
-        Text(
+        FadeText(
             text = title,
             style = MaterialTheme.typography.titleSmall,
             maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
         )
         if (!subtitle.isNullOrBlank()) {
-            Text(
+            FadeText(
                 text = subtitle,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
             )
         }
     }
@@ -451,21 +451,19 @@ internal fun TabletLandscapeCard(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f)) {
-                Text(
+                FadeText(
                     text = card.primaryLine(),
                     style = MaterialTheme.typography.titleMedium,
                     color = Color.White,
                     maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
                 )
                 val secondary = metaLine(card.secondaryLine(), card.remainingLabel())
                 if (secondary.isNotEmpty()) {
-                    Text(
+                    FadeText(
                         text = secondary,
                         style = MaterialTheme.typography.bodySmall,
                         color = Color.White.copy(alpha = 0.78f),
                         maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
@@ -550,29 +548,26 @@ internal fun TabletStillCard(
             ProgressStrip(progress, Modifier.align(Alignment.BottomCenter))
         }
         Spacer(Modifier.height(10.dp))
-        Text(
+        FadeText(
             text = title,
             style = MaterialTheme.typography.titleSmall,
             maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
         )
         if (!subtitle.isNullOrBlank()) {
-            Text(
+            FadeText(
                 text = subtitle,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
             )
         }
         if (!description.isNullOrBlank()) {
             Spacer(Modifier.height(4.dp))
-            Text(
+            FadingText(
                 text = description,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
+                lines = 2,
             )
         }
         if (!footnote.isNullOrBlank()) {
@@ -586,6 +581,11 @@ internal fun TabletStillCard(
         }
     }
 }
+
+/** A grey pill with the accent on icon and label: the secondary Play and Shuffle buttons, as on the phone. */
+@Composable
+internal fun accentPillColors(): ButtonColors =
+    ButtonDefaults.filledTonalButtonColors(contentColor = MaterialTheme.colorScheme.primary)
 
 /** Episode tile for the show grid: still, "E3 · Title", two lines of overview, duration. */
 @Composable
@@ -608,7 +608,7 @@ internal fun TabletEpisodeCard(
         footnote = metaLine(episodeLengthLabel(episode), airDateLabel(episode.airDate)),
         progress = episode.progress,
         watched = episode.watched,
-        badge = if (isNextUp) "Next up" else null,
+        badge = if (isNextUp) "Next Up" else null,
         highlighted = isNextUp,
         blurArt = spoilerHidden,
     )

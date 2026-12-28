@@ -9,6 +9,10 @@ import java.io.Closeable
 import java.io.IOException
 import java.io.InputStream
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.coroutineScope
@@ -20,6 +24,7 @@ import okhttp3.Credentials
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.Response
 import kotlin.coroutines.coroutineContext
 
 /**
@@ -53,7 +58,8 @@ internal class RemoteRead(
  * Reads with [block] and closes. A read waits for the network, not for a cancel: it is cut off then.
  */
 internal suspend fun <T> RemoteRead.abortable(block: suspend (RemoteRead) -> T): T = coroutineScope {
-    val watch = launch(Dispatchers.IO) {
+    // Undispatched: it is there however soon the cancel comes.
+    val watch = launch(Dispatchers.IO, CoroutineStart.UNDISPATCHED) {
         try {
             awaitCancellation()
         } finally {
@@ -69,6 +75,52 @@ internal suspend fun <T> RemoteRead.abortable(block: suspend (RemoteRead) -> T):
     } finally {
         close()
         watch.cancel()
+    }
+}
+
+/** Opens with [open] off the main thread; what a cancelled caller no longer gets is closed. */
+internal suspend fun openOnIo(open: suspend () -> RemoteRead): RemoteRead {
+    val opened = AtomicReference<RemoteRead?>(null)
+    try {
+        withContext(Dispatchers.IO) { opened.set(open()) }
+    } catch (e: CancellationException) {
+        opened.getAndSet(null)?.run {
+            abort()
+            close()
+        }
+        throw e
+    }
+    return opened.getAndSet(null) ?: throw IOException("Couldn't open the file")
+}
+
+/** Like [Call.execute], but a cancel ends the wait for the server's answer. */
+private suspend fun Call.answer(): Response {
+    val call = this
+    var response: Response? = null
+    try {
+        return coroutineScope {
+            val answered = AtomicBoolean()
+            val watch = launch(Dispatchers.IO, CoroutineStart.UNDISPATCHED) {
+                try {
+                    awaitCancellation()
+                } finally {
+                    if (!answered.get()) call.cancel()
+                }
+            }
+            try {
+                call.execute().also { response = it }
+            } catch (e: IOException) {
+                // Cancelled, rather than broken.
+                coroutineContext.ensureActive()
+                throw e
+            } finally {
+                answered.set(true)
+                watch.cancel()
+            }
+        }
+    } catch (e: CancellationException) {
+        response?.close()
+        throw e
     }
 }
 
@@ -108,7 +160,7 @@ internal class RemoteFiles(
      * file that changed since comes from its start again (see [RemoteRead.start]).
      */
     suspend fun open(source: SourceEntity, uri: String, from: Long = 0L, validator: String? = null): RemoteRead =
-        withContext(Dispatchers.IO) {
+        openOnIo {
             mayRead()
             if (source.type == SourceType.SMB) openSmb(uri, from) else openHttp(source, uri, from, validator)
         }
@@ -149,7 +201,7 @@ internal class RemoteFiles(
         }
 
         /** Opens a web address at byte [from], signed in as libVLC would be by its user info and [options]. */
-        fun openUrl(client: OkHttpClient, playUri: String, options: List<String>, from: Long, validator: String?): RemoteRead {
+        suspend fun openUrl(client: OkHttpClient, playUri: String, options: List<String>, from: Long, validator: String?): RemoteRead {
             // The address may hold a token: never put it in an error message.
             val url = playUri.toHttpUrlOrNull() ?: throw IOException("Not a web address")
             val request = Request.Builder()
@@ -170,7 +222,7 @@ internal class RemoteFiles(
                 if (validator != null && !validator.startsWith("W/")) request.header("If-Range", validator)
             }
             val call = client.newCall(request.build())
-            val response = call.execute()
+            val response = call.answer()
             val contentRange = response.header("Content-Range").orEmpty()
             if (response.code == 416 && from > 0) {
                 response.close()

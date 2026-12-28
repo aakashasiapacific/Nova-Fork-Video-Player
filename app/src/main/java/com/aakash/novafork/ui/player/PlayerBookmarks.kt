@@ -30,10 +30,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.aakash.novafork.R
 import com.aakash.novafork.core.format.Formats
+import com.aakash.novafork.ui.common.FadeText
 import com.aakash.novafork.ui.model.BookmarkUi
 import com.aakash.novafork.ui.model.PlayerActions
 import com.aakash.novafork.ui.model.PlayerUiState
@@ -87,7 +87,7 @@ internal fun BookmarkOptions(state: PlayerUiState, actions: PlayerActions, onDis
                     )
                 }
                 if (state.leftPlaces.isNotEmpty()) {
-                    item(key = "left-header") { OptionHeader("Jump back to") }
+                    item(key = "left-header") { OptionHeader("Jump Back To") }
                     items(state.leftPlaces, key = { "left:$it" }) { place ->
                         LeftPlaceRow(place) {
                             onDismiss()
@@ -140,11 +140,10 @@ private fun BookmarkRow(bookmark: BookmarkUi, onJump: () -> Unit, onDelete: () -
                 modifier = Modifier.size(18.dp),
             )
             Spacer(Modifier.width(12.dp))
-            Text(
+            FadeText(
                 text = bookmark.label,
                 style = MaterialTheme.typography.bodyLarge,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
             if (bookmark.label != Formats.clock(bookmark.positionMs)) {

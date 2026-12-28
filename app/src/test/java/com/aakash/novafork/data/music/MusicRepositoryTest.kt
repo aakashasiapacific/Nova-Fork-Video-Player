@@ -67,6 +67,20 @@ class MusicRepositoryTest {
     }
 
     @Test
+    fun aFixedNameShowsInPlaylistsToo() = runTest {
+        val deviceId = addSource(SourceType.DEVICE)
+        device.songs[deviceId] = listOf(song("a.mp3", title = "track01"))
+        repository.rescan()
+        val id = repository.observeLibrary().first().songs.single().id
+        val playlist = repository.createPlaylist("Mine")
+        repository.addToPlaylist(playlist, listOf(id))
+        repository.renameSong(id, "Angie", "")
+        assertEquals("Angie", repository.playlistSongs(playlist).single().title)
+        assertEquals("Angie", repository.songs(listOf(id)).single().title)
+        assertEquals("Angie", repository.shownSongs().single().title)
+    }
+
+    @Test
     fun aRescanKeepsPlayCountsAndHidesFilesThatAreGone() = runTest {
         val deviceId = addSource(SourceType.DEVICE)
         device.songs[deviceId] = listOf(song("a.mp3", title = "A"), song("b.mp3", title = "B"))

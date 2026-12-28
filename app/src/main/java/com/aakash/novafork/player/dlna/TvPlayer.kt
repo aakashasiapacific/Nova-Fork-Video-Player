@@ -24,13 +24,15 @@ import kotlinx.coroutines.withTimeoutOrNull
  */
 internal class TvPlayer(
     val device: DlnaDevice,
-    private val control: DlnaControl,
-    private val server: LocalVideoServer,
+    private var control: DlnaControl,
+    private var server: LocalVideoServer,
     private val scope: CoroutineScope,
     /** Outlives the player: the TV is told to stop even as the player closes. */
     private val stopScope: CoroutineScope,
     private val host: Host,
     private val now: () -> Long,
+    /** New ones once the phone is on another Wi-Fi, or on the same one again; null while nothing changed. */
+    private val renew: () -> Pair<DlnaControl, LocalVideoServer>? = { null },
 ) {
     interface Host {
         /** Where to start, asked when the TV begins to play; null = the beginning. */
@@ -61,9 +63,15 @@ internal class TvPlayer(
     /** Answers from just after a command may still tell of the time before it. */
     private var commandAt = 0L
 
-    /** Hands [content] to the TV; it plays once [play] was called too. */
-    fun load(content: TvContent, title: String, extension: String) {
+    /** Hands [content] to the TV; it plays once [play] was called too. [knownDurationMs] is for a TV that doesn't tell. */
+    fun load(content: TvContent, title: String, extension: String, knownDurationMs: Long = -1L) {
         unload()
+        durationMs = knownDurationMs
+        renew()?.let { (newControl, newServer) ->
+            server.close()
+            control = newControl
+            server = newServer
+        }
         job = scope.launch {
             try {
                 val url = withContext(Dispatchers.IO) { server.serve(content, extension) }

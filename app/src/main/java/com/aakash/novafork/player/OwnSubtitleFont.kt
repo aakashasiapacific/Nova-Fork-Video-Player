@@ -75,7 +75,7 @@ class OwnSubtitleFont(context: Context) {
                     box = settings.subtitleBackground,
                     margin = settings.subtitleMargin,
                 )
-                val key = listOf(subtitle.absolutePath, subtitle.length(), subtitle.lastModified(), style, settings.subtitleEncoding).hashCode()
+                val key = listOf(CONVERSION, subtitle.absolutePath, subtitle.length(), subtitle.lastModified(), style, settings.subtitleEncoding).hashCode()
                 // The name shows in the subtitle tracks, so it stays the file's own.
                 val out = File(File(converted, key.toUInt().toString(16)), subtitle.nameWithoutExtension + ".ass")
                 if (out.length() > 0) return@withContext out
@@ -117,6 +117,9 @@ class OwnSubtitleFont(context: Context) {
         /** [Settings.subtitleFont] when the person's own font is the one chosen. */
         const val CHOSEN = "own"
         private const val TAG = "OwnSubtitleFont"
+
+        /** Raised when [OwnFontSubtitles] writes files differently, so older copies aren't shown. */
+        private const val CONVERSION = 2
         private const val LARGEST_FONT = 40 * 1024 * 1024
         private const val LARGEST_SUBTITLE = 5L * 1024 * 1024
         private const val MOST_KEPT = 60

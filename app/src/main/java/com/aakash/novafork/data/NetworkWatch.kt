@@ -17,7 +17,8 @@ import kotlinx.coroutines.flow.asSharedFlow
 class NetworkWatch(context: Context) {
     private val manager: ConnectivityManager? =
         context.applicationContext.getSystemService(ConnectivityManager::class.java)
-    private val tracker = LinkTracker()
+    // Without a network now the first one to come is a return: Android reports nothing until then.
+    private val tracker = LinkTracker(connected = isConnected)
     private val _changes = MutableSharedFlow<LinkChange>(extraBufferCapacity = 8, onBufferOverflow = BufferOverflow.DROP_OLDEST)
 
     /** Emits when the network goes, comes back, or gives way to another one. */
@@ -68,11 +69,14 @@ class NetworkWatch(context: Context) {
 
 enum class LinkChange { LOST, BACK }
 
-/** Tells real changes of the network from the many reports about the same one. */
-internal class LinkTracker {
+/**
+ * Tells real changes of the network from the many reports about the same one.
+ * [connected]: whether there is a network at the start, which then isn't a change.
+ */
+internal class LinkTracker(connected: Boolean = true) {
     private var current: Int? = null
     private var mobile = false
-    private var seenAny = false
+    private var seenAny = !connected
 
     /** [LinkChange.BACK] when [id] is another network than before; null for the first one (how it was at the start). */
     @Synchronized

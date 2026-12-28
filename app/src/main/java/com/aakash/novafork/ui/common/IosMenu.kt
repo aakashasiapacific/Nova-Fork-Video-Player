@@ -35,7 +35,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -51,7 +50,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.IntOffset
@@ -136,12 +134,11 @@ fun NovaDropdownMenu(
                         .verticalScroll(menuScroll),
                 ) {
                     if (title != null) {
-                        Text(
+                        FadeText(
                             title,
                             style = MaterialTheme.typography.bodySmall,
                             color = IosColors.SecondaryLabel,
                             maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 8.dp),
                         )
                         NovaMenuDivider()
@@ -192,7 +189,8 @@ fun NovaMenuItem(
             leadingIconColor = tint,
             trailingIconColor = tint,
         ),
-        contentPadding = PaddingValues(horizontal = 16.dp),
+        // Above and below too, so a label on two lines keeps off the rows next to it.
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
     )
 }
 
@@ -258,10 +256,10 @@ fun NovaMenuQuickAction(
 /** The tick of a pick-one menu's current choice; room for it on the others. */
 @Composable
 private fun MenuTick(on: Boolean) {
-    // The tick draws itself in with a small pop as the menu opens (iOS).
+    // The tick draws itself in as the menu opens (iOS).
     val shown = remember { androidx.compose.animation.core.Animatable(0f) }
     androidx.compose.runtime.LaunchedEffect(on) {
-        if (on) shown.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = 0.55f, stiffness = 600f)) else shown.snapTo(0f)
+        if (on) shown.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = 1f, stiffness = 600f)) else shown.snapTo(0f)
     }
     Box(Modifier.size(18.dp), contentAlignment = Alignment.Center) {
         if (on) {

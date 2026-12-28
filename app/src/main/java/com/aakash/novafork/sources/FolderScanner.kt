@@ -58,7 +58,7 @@ class FolderScanner(context: Context) : SourceScanner {
         }
         val rootName = rootQuery { displayName(resolver, treeUri, rootId) }?.takeIf { it.isNotBlank() } ?: fallbackName
         val rootDocs = rootQuery { children(resolver, treeUri, rootId) }
-            ?: throw IOException("Can't open $rootName. Is the storage connected?")
+            ?: throw IOException(notConnected(rootName))
 
         val root = Folder(documentId = rootId, name = rootName, path = rootName, parent = null, depth = 0)
         val now = System.currentTimeMillis()
@@ -68,7 +68,12 @@ class FolderScanner(context: Context) : SourceScanner {
         while (queue.isNotEmpty()) {
             currentCoroutineContext().ensureActive()
             val folder = queue.removeFirst()
-            val docs = if (folder === root) rootDocs else subfolderDocs(resolver, treeUri, folder.documentId) ?: continue
+            val docs = if (folder === root) rootDocs else subfolderDocs(resolver, treeUri, folder.documentId)
+            if (docs == null) {
+                // The storage may have been taken out meanwhile: half a list would hide the rest.
+                rootQuery { children(resolver, treeUri, rootId) } ?: throw IOException(notConnected(rootName))
+                continue
+            }
 
             val images = HashMap<String, String>()
             val videos = ArrayList<Doc>()
@@ -128,6 +133,8 @@ class FolderScanner(context: Context) : SourceScanner {
         }
         return found
     }
+
+    private fun notConnected(name: String): String = "Can't open $name. Is the storage connected?"
 
     private fun artUri(treeUri: Uri, folder: Folder, file: ArtFile?): String? {
         if (file == null) return null

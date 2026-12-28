@@ -36,12 +36,12 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.coerceAtMost
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aakash.novafork.R
+import com.aakash.novafork.ui.common.FadeText
 import com.aakash.novafork.ui.common.playerGlass
 import com.aakash.novafork.ui.common.RollingText
 import com.aakash.novafork.ui.common.rememberEndsAt
@@ -148,22 +148,20 @@ private fun PhoneTopBar(state: PlayerUiState, modifier: Modifier = Modifier, com
             .fillMaxWidth()
             .padding(start = if (compact) 16.dp else 20.dp, end = if (compact) 16.dp else 20.dp, top = if (compact) 6.dp else 12.dp),
     ) {
-        Text(
+        FadeText(
             text = state.title,
             style = if (compact) MaterialTheme.typography.titleMedium else MaterialTheme.typography.headlineSmall,
             fontWeight = FontWeight.Bold,
             color = Color.White,
             maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
         )
         // An episode says which one, in grey under the show's name ("S2 · E3 · Who Is Alive?").
         state.subtitle?.takeIf { !compact && EpisodeLine.containsMatchIn(it) }?.let { episode ->
-            Text(
+            FadeText(
                 text = episode,
                 style = MaterialTheme.typography.bodyMedium,
                 color = Color.White.copy(alpha = 0.78f),
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
             )
         }
         EndsAt(state)
@@ -312,13 +310,13 @@ private fun playerOptions(
     add(PlayerOption { PlayerIconButton(state.aspect.iconRes(), "Fit or fill: ${state.aspect.label}", actions::cycleAspect, iconSize = OptionIcon) })
     val hidden = state.hiddenButtons
     if (state.canEnterPictureInPicture && PlayerButton.POPUP.key !in hidden) {
-        add(PlayerOption { PlayerIconButton(R.drawable.ic_player_popup, "Pop-up play", actions::enterPictureInPicture, iconSize = OptionIcon) })
+        add(PlayerOption { PlayerIconButton(R.drawable.ic_player_popup, "Pop-Up Play", actions::enterPictureInPicture, iconSize = OptionIcon) })
     }
     add(PlayerOption { SpeedPill(rate = state.rate, onClick = { onOpenPanel(PlayerPanel.SPEED) }) })
     if (state.canRotate && PlayerButton.ROTATE.key !in hidden) {
         add(PlayerOption { PlayerIconButton(R.drawable.ic_player_rotate, "Rotate", actions::rotate, iconSize = OptionIcon) })
     }
-    if (PlayerButton.LOCK.key !in hidden) add(PlayerOption { PlayerIconButton(R.drawable.ic_player_lock, "Lock screen", actions::toggleLock, iconSize = OptionIcon) })
+    if (PlayerButton.LOCK.key !in hidden) add(PlayerOption { PlayerIconButton(R.drawable.ic_player_lock, "Lock Screen", actions::toggleLock, iconSize = OptionIcon) })
     if (PlayerButton.REPEAT.key !in hidden) add(PlayerOption { PlayerIconButton(state.repeatMode.iconRes(), state.repeatMode.label, actions::cycleRepeat, iconSize = OptionIcon) })
     add(
         PlayerOption {
@@ -331,7 +329,7 @@ private fun playerOptions(
             )
         },
     )
-    add(PlayerOption { PlayerIconButton(R.drawable.ic_player_audio, "Audio track", { onOpenPanel(PlayerPanel.AUDIO) }, iconSize = OptionIcon) })
+    add(PlayerOption { PlayerIconButton(R.drawable.ic_player_audio, "Audio Track", { onOpenPanel(PlayerPanel.AUDIO) }, iconSize = OptionIcon) })
     // The sound: the equaliser, night mode and the sleep timer.
     if (PlayerButton.EQUALIZER.key !in hidden) add(PlayerOption { EqualizerButton(on = state.equalizerOn, iconSize = OptionIcon) })
     if (PlayerButton.NIGHT.key !in hidden) add(PlayerOption { NightModeButton(on = state.nightMode, onClick = actions::toggleNightMode, iconSize = OptionIcon) })
@@ -358,7 +356,7 @@ private fun playerOptions(
             },
         )
     }
-    if (PlayerButton.BACKGROUND.key !in hidden) add(PlayerOption { PlayerIconButton(R.drawable.ic_player_headphones, "Play in background", actions::playInBackground, iconSize = OptionIcon) })
+    if (PlayerButton.BACKGROUND.key !in hidden) add(PlayerOption { PlayerIconButton(R.drawable.ic_player_headphones, "Play in Background", actions::playInBackground, iconSize = OptionIcon) })
 }
 
 /**
@@ -447,7 +445,7 @@ internal fun rememberChapterJump(state: PlayerUiState, actions: PlayerActions): 
     }
 }
 
-/** Samsung's speed button: the rate, "1.0x", small in a low grey pill, in a full-size touch target. */
+/** Samsung's speed button: the rate, "1.0x" or "1.25x", small in a low grey pill, in a full-size touch target. */
 @Composable
 private fun SpeedPill(rate: Float, onClick: () -> Unit) {
     Box(
@@ -456,7 +454,7 @@ private fun SpeedPill(rate: Float, onClick: () -> Unit) {
             .wrapContentWidth(Alignment.CenterHorizontally, unbounded = true)
             .height(48.dp)
             .clip(RoundedCornerShape(percent = 50))
-            .clickable(onClickLabel = "Playback speed", role = Role.Button, onClick = onClick)
+            .clickable(onClickLabel = "Playback Speed", role = Role.Button, onClick = onClick)
             .padding(horizontal = 2.dp),
         contentAlignment = Alignment.Center,
     ) {
@@ -470,8 +468,9 @@ private fun SpeedPill(rate: Float, onClick: () -> Unit) {
             // Blue while the video plays at any speed other than normal, so it is never missed.
             val changed = kotlin.math.abs(rate - 1f) >= 0.01f
             Text(
-                "%.1fx".format(rate),
+                formatRate(rate).replace('×', 'x'),
                 fontSize = 13.sp,
+                lineHeight = 16.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = if (changed) com.aakash.novafork.ui.theme.NovaColors.IosBlue else Color.White,
                 maxLines = 1,

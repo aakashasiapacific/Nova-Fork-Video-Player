@@ -3,8 +3,11 @@ package com.aakash.novafork.ui.settings
 import android.util.Log
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
@@ -93,7 +96,8 @@ internal fun SpeedTestLine(test: SourceSpeedTest) {
     val error = test.error
     if (!test.running && mbps == null && error == null) return
     Row(
-        Modifier.fillMaxWidth().padding(start = SpeedTestInset, end = 16.dp, bottom = 10.dp),
+        // One height while it runs and after, so the list below never jumps.
+        Modifier.fillMaxWidth().padding(start = SpeedTestInset, end = 16.dp, bottom = 10.dp).heightIn(min = SpeedTestHeight),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -112,9 +116,10 @@ internal fun SpeedTestLine(test: SourceSpeedTest) {
                 Text(SpeedTest.enoughFor(mbps), style = MaterialTheme.typography.bodySmall, color = IosColors.SecondaryLabel)
             }
         }
-        if (test.running) IosTextButton(onClick = test::stop) { Text("Stop") }
+        if (test.running) IosTextButton(onClick = test::stop, modifier = Modifier.height(SpeedTestHeight), contentPadding = PaddingValues(horizontal = 12.dp)) { Text("Stop") }
     }
 }
 
 /** Under the row's name, past its icon. */
 private val SpeedTestInset = 58.dp
+private val SpeedTestHeight = 40.dp

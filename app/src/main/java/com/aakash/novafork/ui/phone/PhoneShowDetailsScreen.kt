@@ -21,6 +21,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Arrangement
+import com.aakash.novafork.ui.common.FadeText
 import com.aakash.novafork.ui.common.ShowInformation
 import com.aakash.novafork.ui.common.TitlePersonalMenuItems
 import com.aakash.novafork.ui.common.TitlePersonalRow
@@ -50,7 +51,6 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.aakash.novafork.R
 import com.aakash.novafork.ui.AppShortcuts
@@ -158,20 +158,18 @@ fun PhoneShowDetailsScreen(
                     ) {
                         NovaIcon(R.drawable.ic_play_arrow, contentDescription = null, modifier = Modifier.size(24.dp))
                         Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-                        Text(
+                        FadeText(
                             text = details.playLabel,
                             style = MaterialTheme.typography.titleSmall,
                             maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
                         )
                     }
                     if (nextUp != null && nextUp.title.isNotBlank()) {
-                        Text(
+                        FadeText(
                             text = metaLine(nextUp.code, nextUp.title),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.padding(top = 8.dp),
                         )
                     }
@@ -552,12 +550,11 @@ private fun SeasonPosterRow(seasons: List<SeasonUi>, selected: Int?, gutter: and
                     )
                 }
                 Spacer(Modifier.height(4.dp))
-                Text(
+                FadeText(
                     item.title,
                     style = MaterialTheme.typography.bodySmall,
                     color = if (chosen) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }

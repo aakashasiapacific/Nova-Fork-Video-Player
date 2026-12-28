@@ -181,6 +181,7 @@ class MusicViewModel(app: Application) : AndroidViewModel(app), AudioActions {
     fun renameSong(songId: Long, title: String, artist: String) {
         music.renameSong(songId, title, artist)
         player.onRenamed(songId)
+        launchSafely { refreshOpenPlaylist() }
     }
 
     override fun saveQueueAsPlaylist() {

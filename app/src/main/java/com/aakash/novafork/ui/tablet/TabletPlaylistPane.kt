@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -28,10 +29,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.aakash.novafork.R
 import com.aakash.novafork.ui.common.EmptyState
+import com.aakash.novafork.ui.common.FadeText
+import com.aakash.novafork.ui.common.IosColors
 import com.aakash.novafork.ui.common.IosFilledTonalButton
 import com.aakash.novafork.ui.common.IosIconButton
 import com.aakash.novafork.ui.common.IosTextButton
@@ -100,11 +102,10 @@ internal fun TabletPlaylistPane(playlist: PlaylistDetailsUi, actions: AppActions
 @Composable
 private fun PlaylistHeader(playlist: PlaylistDetailsUi, actions: AppActions, modifier: Modifier = Modifier) {
     Column(modifier) {
-        Text(
+        FadeText(
             text = playlist.name,
             style = MaterialTheme.typography.headlineMedium,
             maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
         )
         Text(
             text = playlistCountLabel(playlist.videos.size),
@@ -121,6 +122,7 @@ private fun PlaylistHeader(playlist: PlaylistDetailsUi, actions: AppActions, mod
             IosFilledTonalButton(
                 onClick = { actions.playPlaylist(playlist.id, shuffle = true) },
                 enabled = hasVideos,
+                colors = accentPillColors(),
                 modifier = Modifier.height(48.dp),
             ) {
                 ButtonLabel(R.drawable.ic_shuffle, "Shuffle")
@@ -134,6 +136,8 @@ private fun PlaylistHeader(playlist: PlaylistDetailsUi, actions: AppActions, mod
             IosTextButton(
                 onClick = { actions.showDialog(DialogUi.ConfirmDeletePlaylist(playlist.id, playlist.name)) },
                 modifier = Modifier.height(48.dp),
+                // Red, as in the phone's menu.
+                colors = ButtonDefaults.textButtonColors(contentColor = IosColors.Red),
             ) {
                 ButtonLabel(R.drawable.ic_delete, "Delete Playlist")
             }
@@ -181,20 +185,18 @@ private fun PlaylistItemRow(
         }
         Spacer(Modifier.width(20.dp))
         Column(Modifier.weight(1f)) {
-            Text(
+            FadeText(
                 text = video.primaryLine(),
                 style = MaterialTheme.typography.titleMedium,
                 maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
             )
             val subtitle = video.secondaryLine()
             if (!subtitle.isNullOrBlank()) {
-                Text(
+                FadeText(
                     text = subtitle,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }

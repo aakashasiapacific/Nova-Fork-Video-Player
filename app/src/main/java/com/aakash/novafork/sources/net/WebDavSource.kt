@@ -6,6 +6,7 @@ import com.aakash.novafork.core.webdav.WebDavClient
 import com.aakash.novafork.core.webdav.WebDavException
 import com.aakash.novafork.data.NetworkBrowser
 import com.aakash.novafork.data.NetworkLocation
+import com.aakash.novafork.data.PartialScan
 import com.aakash.novafork.data.PlaybackOptions
 import com.aakash.novafork.data.RemoteEntry
 import com.aakash.novafork.data.ScannedVideo
@@ -44,18 +45,26 @@ internal class WebDavSource(private val client: WebDavClient) : NetworkBrowser, 
 
     override suspend fun scan(source: SourceEntity, onProgress: (found: Int) -> Unit): List<ScannedVideo> {
         val location = WebDavRules.location(source)
-        return RemoteFolderWalk.scan(
+        val unread = LinkedHashSet<String>()
+        val found = RemoteFolderWalk.scan(
             rootSegments = location.path.split('/').filter { it.isNotEmpty() },
             list = { path -> listAll(source, path) },
             uriOf = { path -> location.child(path).toUri() },
             withArtwork = true,
             onProgress = onProgress,
-            onFolderFailure = { _, error ->
-                // A folder gone or off limits is skipped; a login refused or a server gone ends the scan.
+            onFolderFailure = { path, error ->
+                // A folder gone or off limits is skipped; a login refused or a server too busy ends
+                // the scan, or the folder's videos would be hidden. Any other bad answer (0: half
+                // of one) is about this folder alone as long as the root can still be listed.
                 val status = (error as? WebDavException)?.status
-                if (status == null || status == 401 || status >= 500) throw error
+                if (status in SCAN_ENDING) throw error
+                if (status == null || status in UNREADABLE || status >= 500) {
+                    listAll(source, "")
+                    unread += path
+                }
             },
         )
+        return if (unread.isEmpty()) found else PartialScan(found, unread)
     }
 
     override suspend fun mediaOptions(source: SourceEntity, uri: String): List<String> = emptyList()
@@ -79,6 +88,14 @@ internal class WebDavSource(private val client: WebDavClient) : NetworkBrowser, 
         }
         return WebDavRules.entries(location, path, entries)
     }
+
+    private companion object {
+        /** Login refused, too many requests. */
+        val SCAN_ENDING = setOf(401, 429)
+
+        /** No usable answer, request timeout. */
+        val UNREADABLE = setOf(0, 408)
+    }
 }
 
 /** The pure part of [WebDavSource]: addresses, logins in URIs, listings, messages. */
@@ -94,8 +111,9 @@ internal object WebDavRules {
     /** The entries of the folder at [folderPath] below [location]; videos carry their URI. */
     fun entries(location: NetworkLocation, folderPath: String, entries: List<DavEntry>): List<RemoteEntry> =
         entries.mapNotNull { entry ->
-            val name = entry.name.trim()
-            if (name.isEmpty() || '/' in name) return@mapNotNull null
+            // As the server has it: a space at either end is part of the address.
+            val name = entry.name
+            if (name.isBlank() || '/' in name) return@mapNotNull null
             val path = if (folderPath.isEmpty()) name else "$folderPath/$name"
             RemoteEntry(
                 name = name,

@@ -165,7 +165,7 @@ class PhoneBehaviourTest {
         val top = FakeScreens.settingsPage().copy(canGoBack = true, stackDepth = 2, previousRoute = Route.Home)
         val player = FakeScreens.settingsSection("PLAYER").copy(stackDepth = 3, previousRoute = Route.Settings)
         val over = FakeScreens.browse().copy(stackDepth = 4, previousRoute = player.route)
-        val firstRow = "Hardware decoding"
+        val firstRow = "Hardware Decoding"
         fun atTop() = compose.onAllNodesWithText(firstRow).fetchSemanticsNodes().isNotEmpty()
 
         start(top)

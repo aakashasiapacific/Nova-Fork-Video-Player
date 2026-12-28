@@ -135,17 +135,20 @@ class JellyfinClient(
         onPage: (fetched: Int) -> Unit = {},
     ): List<JellyfinItem> {
         val size = pageSize.coerceAtLeast(1)
-        val all = ArrayList<JellyfinItem>()
+        val all = LinkedHashMap<String, JellyfinItem>()
         var start = 0
         while (true) {
             val page = itemsPage(auth, query, start, size)
-            all += page.items
+            for (item in page.items) all.putIfAbsent(item.id, item)
             start += page.items.size
             onPage(all.size)
             val total = page.totalRecordCount
-            if (page.items.size < size || (total > 0 && start >= total) || start >= MAX_ITEMS) break
+            // An item the server can't read is counted but left out: a short page is only the last
+            // one when the total says so, or isn't known.
+            val last = if (total > 0) page.items.isEmpty() || start >= total else page.items.size < size
+            if (last || start >= MAX_ITEMS) break
         }
-        return all
+        return all.values.toList()
     }
 
     /** "…/Items/{id}/Images/Primary?maxWidth=500&quality=90&tag=…": needs no token. Null without an id or a valid address. */

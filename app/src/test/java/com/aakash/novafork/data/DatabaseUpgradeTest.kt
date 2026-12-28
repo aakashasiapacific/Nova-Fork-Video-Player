@@ -118,11 +118,17 @@ class DatabaseUpgradeTest {
             val movie = requireNotNull(dao.get("movie:603"))
             assertEquals("Title of movie:603", movie.title)
             assertEquals("Collection", movie.collectionName)
+            assertEquals("the cast stays until TMDB answers: he may be offline", "Someone", movie.castNames)
             assertNull(movie.originalLanguage)
             assertNull(movie.imdbId)
             // TMDB's titles come once more for the two new fields; a media server's row is its own.
             assertEquals(setOf("movie:603", SHOW_KEY), dao.keysWithoutDetails().toSet())
             assertEquals("Someone", dao.get("server:1:movie:9")?.castNames)
+            // One TMDB no longer has isn't asked for again, one fetched again is done.
+            dao.markDetailsChecked("movie:603", 7)
+            dao.upsert(requireNotNull(dao.get(SHOW_KEY)).copy(updatedAt = 8))
+            assertTrue(dao.keysWithoutDetails().isEmpty())
+            assertEquals("Someone", dao.get("movie:603")?.castNames)
             assertEquals("/mine.jpg", dao.artworkChoices().single().backdropPath)
 
             assertTrue(database.titleNoteDao().all().isEmpty())
@@ -188,6 +194,83 @@ class DatabaseUpgradeTest {
         }
     }
 
+    /**
+     * From every version he may still have: each table filled as that version could fill it, every
+     * column of every row the same after the upgrade (but the time a title was fetched, which asks for it once more).
+     */
+    @Test
+    fun everyOlderVersionKeepsEveryRow() = runTest {
+        for (version in 1..9) {
+            val schema = Json.parseToJsonElement(schemaFile(version).readText()).jsonObject.getValue("database").jsonObject
+            context.deleteDatabase(DATABASE_NAME)
+            val file = context.getDatabasePath(DATABASE_NAME)
+            file.parentFile?.mkdirs()
+            val before = LinkedHashMap<String, List<Map<String, String?>>>()
+            SQLiteDatabase.openOrCreateDatabase(file, null).use { db ->
+                for (element in schema.getValue("entities").jsonArray) {
+                    val entity = element.jsonObject
+                    val table = entity.getValue("tableName").jsonPrimitive.content
+                    db.execSQL(entity.createSql(table))
+                    for (index in entity["indices"]?.jsonArray.orEmpty()) db.execSQL(index.jsonObject.createSql(table))
+                    val columns = entity.getValue("fields").jsonArray.map { it.jsonObject }
+                    db.beginTransaction()
+                    for (row in 1..ROWS) {
+                        val values = columns.map { column -> valueFor(table, column.getValue("columnName").jsonPrimitive.content, column.getValue("affinity").jsonPrimitive.content, row) }
+                        db.execSQL(
+                            "INSERT INTO `$table` (${columns.joinToString { "`" + it.getValue("columnName").jsonPrimitive.content + "`" }}) VALUES (${columns.joinToString { "?" }})",
+                            values.toTypedArray(),
+                        )
+                    }
+                    db.setTransactionSuccessful()
+                    db.endTransaction()
+                }
+                for (query in schema.getValue("setupQueries").jsonArray) db.execSQL(query.jsonPrimitive.content)
+                db.version = version
+                for (element in schema.getValue("entities").jsonArray) {
+                    val table = element.jsonObject.getValue("tableName").jsonPrimitive.content
+                    before[table] = rowsOf(db, table)
+                }
+            }
+            val database = NovaDatabase.create(context)
+            try {
+                assertEquals(ROWS, database.sourceDao().all().size)
+                assertEquals(ROWS, database.metadataDao().keysWithoutDetails().size)
+            } finally {
+                database.close()
+            }
+            SQLiteDatabase.openDatabase(file.path, null, SQLiteDatabase.OPEN_READONLY).use { db ->
+                for ((table, rows) in before) {
+                    val after = rowsOf(db, table)
+                    assertEquals("version $version, $table", rows.size, after.size)
+                    for ((old, new) in rows.zip(after)) {
+                        for ((column, value) in old) {
+                            if (table == "metadata" && column == "updatedAt") continue
+                            assertEquals("version $version, $table.$column", value, new[column])
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private fun valueFor(table: String, column: String, affinity: String, row: Int): Any = when {
+        table == "sources" && column == "type" -> "SMB"
+        column == "kind" -> "EPISODE"
+        column == "matchState" -> "MANUAL"
+        column == "metadataKey" || (table == "metadata" && column == "key") -> if (row % 2 == 0) "tv:$row" else "movie:$row"
+        column in setOf("enabled", "present", "watched") -> 1
+        affinity == "INTEGER" -> row
+        affinity == "REAL" -> row + 0.5
+        else -> "$column $row"
+    }
+
+    private fun rowsOf(db: SQLiteDatabase, table: String): List<Map<String, String?>> =
+        db.rawQuery("SELECT * FROM `$table` ORDER BY rowid", null).use { cursor ->
+            buildList {
+                while (cursor.moveToNext()) add(cursor.columnNames.indices.associate { cursor.getColumnName(it) to cursor.getString(it) })
+            }
+        }
+
     private fun JsonObject.createSql(table: String): String =
         getValue("createSql").jsonPrimitive.content.replace("\${TABLE_NAME}", table)
 
@@ -201,6 +284,7 @@ class DatabaseUpgradeTest {
     private companion object {
         /** NovaDatabase.create's file name. */
         const val DATABASE_NAME = "nova.db"
+        const val ROWS = 40
         const val SHARE = "smb://nas.local/media"
         const val EPISODE_URI = "$SHARE/TV/Severance/Severance.S01E02.mkv"
         const val SCANNED_AT = 1_700_000_000_000L

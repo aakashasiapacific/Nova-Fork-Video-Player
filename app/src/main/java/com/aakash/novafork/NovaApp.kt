@@ -1,6 +1,7 @@
 package com.aakash.novafork
 
 import android.app.Activity
+import android.app.ActivityManager
 import android.app.Application
 import android.content.Context
 import android.os.Bundle
@@ -9,6 +10,8 @@ import coil.ImageLoaderFactory
 import com.aakash.novafork.ui.AppLock
 import com.aakash.novafork.ui.HomeSnapshot
 import com.aakash.novafork.ui.MainActivity
+import com.aakash.novafork.ui.common.OpeningPictures
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
@@ -22,19 +25,33 @@ class NovaApp : Application(), ImageLoaderFactory {
         // First, so a crash anywhere below still leaves a report for the next start.
         CrashReporter.install(this)
         super.onCreate()
+        StartTimes.onAppCreate()
         HomeSnapshot.readAhead(filesDir)
         com.aakash.novafork.player.MediaSource.loadPerVideoDecoding(this)
         graph = AppGraph(this)
+        graph.appScope.launch(Dispatchers.IO) {
+            // Not for a process Android starts for a scan or a widget: nobody is looking.
+            val hero = if (opensScreen()) StartTimes.part("last home") { HomeSnapshot.peek()?.hero?.firstOrNull() } else null
+            OpeningPictures.load(this@NovaApp, { graph.imageLoader }, hero, graph.settings.settings.value.heroStyle)
+        }
         registerActivityLifecycleCallbacks(MainScreenLaunches())
         // Preferences › Appearance › Lock Nova Fork: covers every activity until the owner is confirmed.
         AppLock.install(this)
         // Preferences › Sources › Scan schedule: keeps the background scan in step with the setting.
         graph.appScope.launch {
+            graph.awaitOpened()
             graph.settings.settings
                 .map { it.scanEveryHours }
                 .distinctUntilChanged()
                 .collect { hours -> com.aakash.novafork.data.ScanSchedule.apply(this@NovaApp, hours) }
         }
+    }
+
+    /** Whether this process was started to show something, as opposed to working in the background. */
+    private fun opensScreen(): Boolean {
+        val state = ActivityManager.RunningAppProcessInfo()
+        ActivityManager.getMyMemoryState(state)
+        return state.importance == ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND
     }
 
     /** Opening the main screen is an app launch for the library (see AppGraph.onMainScreenCreated). */

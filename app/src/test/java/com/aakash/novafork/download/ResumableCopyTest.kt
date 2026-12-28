@@ -7,11 +7,14 @@ import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
 import java.io.OutputStream
+import java.net.InetAddress
+import java.net.ServerSocket
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
@@ -105,6 +108,23 @@ class ResumableCopyTest {
             // Cancelled.
         }
         assertTrue((System.nanoTime() - started) / 1_000_000 < 2_000)
+    }
+
+    /** A server that takes the call and says nothing: a pause or cancel then waited a minute for it. */
+    @Test
+    fun aCancelDoesNotWaitForTheFirstAnswer() = runBlocking {
+        ServerSocket(0, 5, InetAddress.getByName("127.0.0.1")).use { silent ->
+            val job = async(Dispatchers.IO) {
+                RemoteFiles.openUrl(client, "http://127.0.0.1:${silent.localPort}/film.mkv", emptyList(), 0L, null)
+            }
+            val asked = withContext(Dispatchers.IO) { silent.accept() }
+            delay(300)
+            val started = System.nanoTime()
+            job.cancel()
+            job.join()
+            assertTrue((System.nanoTime() - started) / 1_000_000 < 2_000)
+            asked.close()
+        }
     }
 
     @Test

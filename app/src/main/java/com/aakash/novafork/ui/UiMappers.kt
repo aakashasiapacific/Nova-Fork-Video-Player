@@ -214,6 +214,9 @@ object UiMappers {
         return if (video.kind == MediaKind.EPISODE) video.showKey?.let { "s:$it" } else "v:$videoId"
     }
 
+    /** Two at most: a third takes a phone hero's details to a second line of one word. */
+    private fun heroGenres(genres: List<String>): String = genres.take(2).joinToString(", ")
+
     private fun heroForInProgress(index: LibraryIndex, video: IndexedVideo): HeroUi {
         val show = video.showKey?.let { index.showsByKey[it] } ?: return heroForVideo(video)
         val code = episodeLabel(video.video.season, video.video.episode, video.video.episodeEnd)
@@ -242,7 +245,7 @@ object UiMappers {
             metaLine = joinMeta(
                 video.card.year?.toString(),
                 runtimeLabel(video.video, video.meta.takeIf { isMovie }),
-                genres.take(3).joinToString(", "),
+                heroGenres(genres),
             ),
             rating = video.card.rating,
             genres = genres,
@@ -263,7 +266,7 @@ object UiMappers {
             metaLine = joinMeta(
                 show.card.year?.toString(),
                 countLabel(show.card.seasonCount, "season"),
-                genres.take(3).joinToString(", "),
+                heroGenres(genres),
             ),
             rating = show.card.rating,
             genres = genres,
@@ -456,7 +459,11 @@ object UiMappers {
      */
     private fun timeline(index: LibraryIndex, now: Long, zone: ZoneId): List<TimelineMonth> {
         val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
-        return index.videos
+        return index.timeline(today, zone) { timelineOf(index, today, zone) }
+    }
+
+    private fun timelineOf(index: LibraryIndex, today: LocalDate, zone: ZoneId): List<TimelineMonth> =
+        index.videos
             .filter { it.id !in index.extraIds }
             .sortedWith(compareByDescending<IndexedVideo> { it.video.dateAdded }.thenBy(NaturalOrder) { it.sortKey })
             .map { video ->
@@ -469,6 +476,15 @@ object UiMappers {
             }
             .groupBy({ it.first }, { it.second })
             .map { (month, cards) -> TimelineMonth(monthTitle(month, today), cards) }
+
+    /** The titles saved under [keys] ("v:12", "s:tv:1396"), in that order; those the library no longer shows are left out. */
+    fun saved(index: LibraryIndex, keys: List<String>): List<LibraryItemUi> {
+        if (keys.isEmpty()) return emptyList()
+        val wanted = keys.toHashSet()
+        val found = HashMap<String, LibraryItemUi>()
+        for (video in index.movies + index.otherVideos) LibraryItemUi.Video(video.card).let { if (it.key in wanted) found[it.key] = it }
+        for (show in index.shows) LibraryItemUi.Show(show.card).let { if (it.key in wanted) found[it.key] = it }
+        return keys.mapNotNull { found[it] }
     }
 
     /** "October" this year, "October 2024" before. */
@@ -604,11 +620,8 @@ object UiMappers {
             showTitle = item.showTitle,
             season = season,
             episode = episode,
-            episodeCode = if (isEpisode && season != null && episode != null) {
-                Formats.episodeCode(season, episode, video.episodeEnd)
-            } else {
-                null
-            },
+            // "S2 · E3", as on every card.
+            episodeCode = if (isEpisode && season != null && episode != null) episodeLabel(season, episode, video.episodeEnd) else null,
             airDate = video.episodeAirDate.nonBlank(),
             nextEpisode = nextEpisode(index, item)?.card,
             fileName = video.fileName,

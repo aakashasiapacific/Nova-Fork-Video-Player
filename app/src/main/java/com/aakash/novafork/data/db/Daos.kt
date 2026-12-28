@@ -10,6 +10,10 @@ import androidx.room.Upsert
 import com.aakash.novafork.data.KindCount
 import com.aakash.novafork.data.PlaylistWithCount
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.runningFold
 
 /** SQLite allows 999 bound arguments per statement on older Android versions; stay well below. */
 const val SQL_CHUNK = 900
@@ -63,16 +67,55 @@ interface SourceDao {
 
 @Dao
 interface VideoDao {
-    @Transaction
+    /**
+     * What the library shows, newest first, again after every change. The details are kept from one
+     * time to the next while only videos change (a watched mark, a position), and joined here: with
+     * thousands of videos Room's own join reads every row twice.
+     */
+    fun observePresent(): Flow<List<VideoWithMeta>> = flow {
+        var details: Map<String, MetadataEntity> = emptyMap()
+        var detailsOf = 0
+        combine(videoChanges(), metadataChanges().runningFold(0) { count, _ -> count + 1 }.drop(1)) { _, count -> count }
+            .collect { count ->
+                // A video matched a moment ago may be here before the word that its details are.
+                val known = if (count == detailsOf) present().takeIf { all -> all.all { it.metadataKey == null || it.metadataKey in details } } else null
+                val videos = known ?: presentAndMetadata().let { (all, metadata) ->
+                    details = metadata.associateBy { it.key }
+                    detailsOf = count
+                    all
+                }
+                emit(videos.map { VideoWithMeta(it, it.metadataKey?.let(details::get)) })
+            }
+    }
+
+    /** Emits at once and after every change of the videos or sources; the number says nothing. */
+    @Query("SELECT EXISTS(SELECT 1 FROM videos) + EXISTS(SELECT 1 FROM sources)")
+    fun videoChanges(): Flow<Int>
+
+    /** The same for the details. */
+    @Query("SELECT EXISTS(SELECT 1 FROM metadata)")
+    fun metadataChanges(): Flow<Int>
+
     @Query(
         "SELECT * FROM videos WHERE present = 1 AND sourceId IN (SELECT id FROM sources WHERE enabled = 1) " +
             "ORDER BY dateAdded DESC, id DESC",
     )
-    fun observePresent(): Flow<List<VideoWithMeta>>
+    suspend fun present(): List<VideoEntity>
+
+    @Query("SELECT * FROM metadata")
+    suspend fun allMetadata(): List<MetadataEntity>
+
+    @Transaction
+    suspend fun presentAndMetadata(): Pair<List<VideoEntity>, List<MetadataEntity>> = present() to allMetadata()
 
     @Transaction
     @Query("SELECT * FROM videos WHERE id = :id")
     suspend fun withMeta(id: Long): VideoWithMeta?
+
+    /** At most [SQL_CHUNK] ids per call. */
+    @Transaction
+    @Query("SELECT * FROM videos WHERE id IN (:ids)")
+    suspend fun withMeta(ids: List<Long>): List<VideoWithMeta>
 
     @Transaction
     @Query("SELECT * FROM videos WHERE uri = :uri LIMIT 1")
@@ -134,6 +177,10 @@ interface VideoDao {
             "AND (metadataKey IS NULL OR metadataKey NOT LIKE 'server:%')",
     )
     suspend fun automaticEpisodeTitles(): List<String>
+
+    /** Every show the library has and the names its files give it. */
+    @Query("SELECT DISTINCT parsedTitle, showKey FROM videos WHERE kind = 'EPISODE' AND present = 1 AND showKey IS NOT NULL")
+    suspend fun showNames(): List<ShowName>
 
     // Queues
 
@@ -361,6 +408,9 @@ data class VideoIdentity(
     val present: Boolean,
 )
 
+/** A show's library key, and a name its files give it. */
+data class ShowName(val parsedTitle: String, val showKey: String)
+
 /** How many videos of a source are shown ([present]) or hidden. */
 data class SourceVideoCount(
     val sourceId: Long,
@@ -479,17 +529,17 @@ interface MetadataDao {
     @Query("DELETE FROM metadata WHERE `key` NOT IN (SELECT metadataKey FROM videos WHERE metadataKey IS NOT NULL)")
     suspend fun deleteUnreferenced()
 
-    /** TMDB rows saved before version 6, without textless poster, credits and logo yet. */
-    @Query("SELECT `key` FROM metadata WHERE castNames IS NULL AND `key` NOT LIKE 'server:%'")
+    /** TMDB rows without credits yet, and those an upgrade marked to be fetched once more ([NovaDatabase], updatedAt 0). */
+    @Query("SELECT `key` FROM metadata WHERE (castNames IS NULL OR updatedAt = 0) AND `key` NOT LIKE 'server:%'")
     suspend fun keysWithoutDetails(): List<String>
 
-    /** TMDB no longer has the title: don't ask again for its details. */
-    @Query("UPDATE metadata SET castNames = '' WHERE `key` = :key AND castNames IS NULL")
-    suspend fun markDetailsChecked(key: String)
+    /** TMDB no longer has the title: don't ask again for its details, and keep those there are. */
+    @Query("UPDATE metadata SET castNames = COALESCE(castNames, ''), updatedAt = :checkedAt WHERE `key` = :key")
+    suspend fun markDetailsChecked(key: String, checkedAt: Long)
 
-    /** Its videos point at a missing row then, which the next metadata pass fetches again, episodes included. */
-    @Query("DELETE FROM metadata WHERE `key` = :key")
-    suspend fun delete(key: String)
+    /** Has the next metadata pass that reaches TMDB fetch the title again; what there is stays until then. */
+    @Query("UPDATE metadata SET updatedAt = 0 WHERE `key` = :key")
+    suspend fun fetchAgain(key: String)
 
     @Query("SELECT * FROM artwork_choices")
     fun observeArtworkChoices(): Flow<List<ArtworkChoiceEntity>>

@@ -67,10 +67,10 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.aakash.novafork.R
 import com.aakash.novafork.core.format.Formats
+import com.aakash.novafork.ui.common.FadeText
 import com.aakash.novafork.ui.common.IosButton
 import com.aakash.novafork.ui.common.IosTextButton
 import com.aakash.novafork.ui.common.LandscapeArt
@@ -108,12 +108,11 @@ internal fun FeedbackOverlay(
                 }
                 FeedbackPill(shown)
                 if (next != null && shown is GestureFeedback.Seek && durationMs > 0L && shown.targetMs >= durationMs - NEXT_NAME_WITHIN_MS) {
-                    Text(
+                    FadeText(
                         text = "Next: $next",
                         style = MaterialTheme.typography.bodySmall,
                         color = Color.White.copy(alpha = 0.8f),
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.padding(top = 8.dp),
                     )
                 }
@@ -379,20 +378,18 @@ private fun UpNextContent(item: UpNextUi, onPlayNow: () -> Unit, onCancel: () ->
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.primary,
                     )
-                    Text(
+                    FadeText(
                         text = item.title,
                         style = if (large) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleSmall,
                         maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
                     )
                     val subtitle = item.subtitle
                     if (!subtitle.isNullOrBlank()) {
-                        Text(
+                        FadeText(
                             text = subtitle,
                             style = MaterialTheme.typography.bodySmall,
                             color = Color.White.copy(alpha = 0.7f),
                             maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
                         )
                     }
                     val countdown = item.countdownSeconds
@@ -502,12 +499,13 @@ internal fun ErrorCard(
             Spacer(Modifier.height(20.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 IosTextButton(
-                    onClick = onRetry,
+                    onClick = onClose,
                     colors = ButtonDefaults.textButtonColors(contentColor = Color.White),
                 ) {
-                    Text("Try Again")
+                    Text("Close")
                 }
-                IosButton(onClick = onClose) { Text("Close") }
+                // The way on is the blue one at the right, as on the Up Next card.
+                IosButton(onClick = onRetry) { Text("Try Again") }
             }
         }
     }

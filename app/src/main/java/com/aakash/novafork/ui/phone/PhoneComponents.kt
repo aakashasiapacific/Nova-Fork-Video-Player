@@ -3,6 +3,8 @@ package com.aakash.novafork.ui.phone
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.staticCompositionLocalOf
+import com.aakash.novafork.ui.common.FadeText
+import com.aakash.novafork.ui.common.FadingText
 import com.aakash.novafork.ui.common.IosCheckCircle
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
@@ -147,7 +149,7 @@ private val ThumbShape = RoundedCornerShape(12.dp)
 internal fun VideoCardUi.infoLine(): String? = listOfNotNull(
     rating?.let { "★ " + String.format(java.util.Locale.US, "%.1f", it) },
     year?.toString(),
-    durationMs?.takeIf { it > 0 }?.let { Formats.runtime((it / 60_000L).toInt()) },
+    durationLabel(durationMs),
 ).joinToString(" · ").ifEmpty { null }
 
 internal fun VideoCardUi.displayTitle(): String {
@@ -271,13 +273,7 @@ private fun PosterCardLayout(
                 modifier = Modifier.fadeLastLine(1) { titleCut },
             )
             // Always present, one line each (Apple TV), so cards in a row or grid line up tidily.
-            Text(
-                text = subtitle.orEmpty(),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            FadingText(subtitle.orEmpty(), MaterialTheme.typography.bodySmall, MaterialTheme.colorScheme.onSurfaceVariant, lines = 1)
             Spacer(Modifier.height(Spacing.xs))
         }
     }
@@ -526,14 +522,7 @@ private fun WideCardLayout(
                     .clipToBounds(),
             )
         } else {
-            Text(
-                text = subtitle.orEmpty(),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                minLines = 1,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            FadingText(subtitle.orEmpty(), MaterialTheme.typography.bodySmall, MaterialTheme.colorScheme.onSurfaceVariant, lines = 1)
         }
         Spacer(Modifier.height(4.dp))
     }
@@ -614,21 +603,19 @@ internal fun PhoneVideoRow(
         }
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
-            Text(
+            FadeText(
                 text = card.displayTitle(),
                 style = MaterialTheme.typography.titleSmall,
                 maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
             )
             val subtitle = card.displaySubtitle()
             if (!subtitle.isNullOrBlank()) {
                 Spacer(Modifier.height(2.dp))
-                Text(
+                FadeText(
                     text = subtitle,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }
@@ -734,20 +721,18 @@ internal fun PhoneEpisodeRow(
                     append(episode.title.ifBlank { episode.code })
                 }
             }
-            Text(
+            FadeText(
                 text = heading,
                 style = MaterialTheme.typography.titleSmall,
                 maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
             )
             val overview = episode.overview.takeUnless { spoilerHidden }
             if (!overview.isNullOrBlank()) {
-                Text(
+                FadingText(
                     text = overview,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
+                    lines = 2,
                     modifier = Modifier.padding(top = Spacing.xs),
                 )
             }
@@ -833,14 +818,13 @@ internal fun PhoneLibraryListRow(
         }
         Spacer(Modifier.width(Spacing.md))
         Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            FadeText(title, style = MaterialTheme.typography.titleSmall, maxLines = 1)
             if (!subtitle.isNullOrBlank()) {
-                Text(
+                FadeText(
                     subtitle,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }
@@ -1164,7 +1148,7 @@ private const val MaxGridColumns = 4
 
 /**
  * iOS 26's navigation bar: a round glass back button, the title centred in 17pt semibold and the
- * page's buttons on the right. A root page (no [onBack]) gets a bold title on the left instead.
+ * page's buttons on the right, in glass circles of the same size ([ScrimIconButton]). A root page (no [onBack]) gets a bold title on the left instead.
  */
 @Composable
 internal fun PhoneTopBar(
@@ -1188,22 +1172,20 @@ internal fun PhoneTopBar(
             GlassCircle(onClick = onBack, description = "Back", size = 40.dp, modifier = Modifier.align(Alignment.CenterStart)) {
                 NovaIcon(R.drawable.ic_arrow_back, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
             }
-            Text(
+            FadeText(
                 text = title,
                 style = MaterialTheme.typography.titleMedium,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
                 textAlign = TextAlign.Center,
                 modifier = Modifier
                     .align(Alignment.Center)
                     .padding(horizontal = side),
             )
         } else {
-            Text(
+            FadeText(
                 text = title,
                 style = MaterialTheme.typography.headlineMedium,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier
                     .align(Alignment.CenterStart)
                     .padding(start = 4.dp, end = side),
@@ -1213,6 +1195,7 @@ internal fun PhoneTopBar(
             Modifier
                 .align(Alignment.CenterEnd)
                 .onSizeChanged { actionsWidth = with(density) { it.width.toDp() } },
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
             content = actions,
         )
@@ -1279,7 +1262,7 @@ internal fun LoadingBox(modifier: Modifier = Modifier) {
 internal fun RowScope.ButtonContent(@DrawableRes icon: Int, label: String) {
     NovaIcon(icon, contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
     Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-    Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    FadeText(label, maxLines = 1)
 }
 
 /** How far a finished episode's row fades back. */

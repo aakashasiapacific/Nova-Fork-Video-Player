@@ -52,7 +52,7 @@ object Network {
      * Coil's loader: video frames for local files, smb:// artwork, 20% memory and 250 MB disk
      * cache, and 40 MB more for frames grabbed out of videos (written in [scope]).
      */
-    fun createImageLoader(context: Context, okHttp: OkHttpClient, smb: SmbBrowser, scope: CoroutineScope): ImageLoader {
+    fun createImageLoader(context: Context, okHttp: () -> OkHttpClient, smb: SmbBrowser, scope: CoroutineScope): ImageLoader {
         val appContext = context.applicationContext
         val memory by lazy { MemoryCache.Builder(appContext).maxSizePercent(0.20).build() }
         val disk by lazy {
@@ -68,8 +68,9 @@ object Network {
                 .build()
         }
         return ImageLoader.Builder(appContext)
-            // Coil keeps images in its own disk cache; without this they would be stored twice.
-            .okHttpClient { okHttp.newBuilder().cache(null).build() }
+            // Coil keeps images in its own disk cache; without this they would be stored twice. Made
+            // for the first picture that has to be downloaded: a start with all of them kept needs none.
+            .okHttpClient { okHttp().newBuilder().cache(null).build() }
             .components {
                 add(RightSizePosters(memory = { memory }, disk = { disk }))
                 add(SavedFrames(memory = { memory }, store = { frames }, scope = scope))

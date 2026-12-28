@@ -166,6 +166,8 @@ class WebDavClient(private val http: OkHttpClient) {
         if (responses.isEmpty() && !body.contains("multistatus", ignoreCase = true)) {
             throw WebDavException(0, "The server didn't answer like a WebDAV server")
         }
+        // Half an answer would make the files after the cut look deleted.
+        if (!END.containsMatchIn(body)) throw WebDavException(0, "The server broke off its answer")
         // After a redirect the listing describes the collection it ended at.
         return DavPaths.children(responses, answered.pathSegments.filter { it.isNotEmpty() })
     }
@@ -225,6 +227,9 @@ class WebDavClient(private val http: OkHttpClient) {
 
     companion object {
         const val HTTP_MULTISTATUS = 207
+
+        /** The end of a whole answer, whatever its prefix ("</D:multistatus>"), an empty one included. */
+        private val END = Regex("""</[^<>]*multistatus\s*>|<[^<>]*multistatus[^<>]*/>""", RegexOption.IGNORE_CASE)
 
         private val XML = "application/xml; charset=utf-8".toMediaType()
 

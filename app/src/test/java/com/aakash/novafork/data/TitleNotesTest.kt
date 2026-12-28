@@ -3,7 +3,9 @@ package com.aakash.novafork.data
 import android.app.Application
 import com.aakash.novafork.core.tmdb.TmdbException
 import com.aakash.novafork.data.db.MatchState
+import com.aakash.novafork.data.db.MetadataEntity
 import com.aakash.novafork.data.db.VideoKind
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -62,6 +64,34 @@ class TitleNotesTest {
         fx.titleNotes.setLanguage("movie:27205", "", null)
         assertEquals("Inception", fx.database.metadataDao().get("movie:27205")?.title)
         assertTrue(dao.all().isEmpty())
+    }
+
+    /** After an upgrade the whole library is fetched again, for minutes: a title may get its own language meanwhile. */
+    @Test
+    fun aRefreshUnderWayDoesNotBringTheOldLanguageBack() = runBlocking<Unit> {
+        val live = LiveScope()
+        val app = RepositoryFixture(live.scope)
+        try {
+            setNetwork(validated = true)
+            val metas = app.database.metadataDao()
+            metas.upsert(MetadataEntity(key = "movie:27205", tmdbId = 27205, type = "movie", title = "Inception"))
+            app.tmdb.route("movie/27205", TmdbJson.inception)
+            app.tmdb.route("movie/27205?language=hi-IN", """{"id":27205,"title":"इन्सेप्शन"}""")
+            var chosen = false
+            app.tmdb.onRequest = { path ->
+                if (path == "movie/27205" && !chosen) {
+                    chosen = true
+                    runBlocking { app.titleNotes.setLanguage("movie:27205", "", "hi-IN") }
+                }
+            }
+            app.repository.retryMatching()
+            awaitUntil("the refresh") { chosen && !app.repository.scanState.value.enriching && metas.keysWithoutDetails().isEmpty() }
+            delay(300)
+            assertEquals("इन्सेप्शन", metas.get("movie:27205")?.title)
+        } finally {
+            live.close()
+            app.close()
+        }
     }
 
     @Test

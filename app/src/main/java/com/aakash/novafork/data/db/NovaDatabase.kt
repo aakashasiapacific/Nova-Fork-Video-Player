@@ -153,13 +153,14 @@ abstract class NovaDatabase : RoomDatabase() {
         }
 
         /**
-         * Adds the title logo. TMDB rows are marked as missing their details (castNames NULL), so
-         * the next metadata pass fetches them again, logo included, as it did for version 5.
+         * Adds the title logo. TMDB rows are marked to be fetched once more (updatedAt 0), so the
+         * next metadata pass brings the logo. They keep all they have until then: that pass may be
+         * days away (no connection, TMDB blocked), and a cast wiped here couldn't be searched so long.
          */
         val MIGRATION_5_6: Migration = object : Migration(5, 6) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE `metadata` ADD COLUMN `logoPath` TEXT")
-                db.execSQL("UPDATE `metadata` SET `castNames` = NULL WHERE `key` LIKE 'movie:%' OR `key` LIKE 'tv:%'")
+                db.execSQL("UPDATE `metadata` SET `updatedAt` = 0 WHERE `key` LIKE 'movie:%' OR `key` LIKE 'tv:%'")
             }
         }
 
@@ -182,22 +183,21 @@ abstract class NovaDatabase : RoomDatabase() {
         }
 
         /**
-         * Adds the movie's collection. Movie rows are marked as missing their details (castNames
-         * NULL), so the next metadata pass fetches each movie once more, collection included, as
-         * version 6 did for the logo; shows are left alone.
+         * Adds the movie's collection. Movie rows are marked to be fetched once more, collection
+         * included, as version 6 did for the logo; shows are left alone.
          */
         val MIGRATION_8_9: Migration = object : Migration(8, 9) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE `metadata` ADD COLUMN `collectionId` INTEGER")
                 db.execSQL("ALTER TABLE `metadata` ADD COLUMN `collectionName` TEXT")
-                db.execSQL("UPDATE `metadata` SET `castNames` = NULL WHERE `key` LIKE 'movie:%'")
+                db.execSQL("UPDATE `metadata` SET `updatedAt` = 0 WHERE `key` LIKE 'movie:%'")
             }
         }
 
         /**
          * Adds the user's own rating, note and details language per title, and the original
-         * language and IMDb id of a title. TMDB rows are marked as missing their details, so the
-         * next metadata pass fetches each once more, both included, as version 6 did for the logo.
+         * language and IMDb id of a title. TMDB rows are marked to be fetched once more, both
+         * included, as version 6 did for the logo.
          */
         val MIGRATION_9_10: Migration = object : Migration(9, 10) {
             override fun migrate(db: SupportSQLiteDatabase) {
@@ -207,7 +207,7 @@ abstract class NovaDatabase : RoomDatabase() {
                 )
                 db.execSQL("ALTER TABLE `metadata` ADD COLUMN `originalLanguage` TEXT")
                 db.execSQL("ALTER TABLE `metadata` ADD COLUMN `imdbId` TEXT")
-                db.execSQL("UPDATE `metadata` SET `castNames` = NULL WHERE `key` LIKE 'movie:%' OR `key` LIKE 'tv:%'")
+                db.execSQL("UPDATE `metadata` SET `updatedAt` = 0 WHERE `key` LIKE 'movie:%' OR `key` LIKE 'tv:%'")
             }
         }
 

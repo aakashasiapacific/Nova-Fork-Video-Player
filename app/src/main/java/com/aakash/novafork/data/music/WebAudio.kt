@@ -11,6 +11,7 @@ import com.aakash.novafork.data.SettingsStore
 import com.aakash.novafork.data.db.SongEntity
 import java.io.File
 import java.io.IOException
+import java.nio.charset.Charset
 import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
@@ -172,8 +173,7 @@ class WebAudio(context: Context, private val settings: SettingsStore, http: OkHt
             if (!response.isSuccessful) throw IOException("The server answered with an error (${response.code}).")
             val source = response.body?.source() ?: throw IOException("The server sent nothing.")
             if (source.request(limit + 1)) throw IOException("That page is too large.")
-            val charset = response.body?.contentType()?.charset(Charsets.UTF_8) ?: Charsets.UTF_8
-            return source.buffer.readString(charset)
+            return decodeText(source.buffer.readByteArray(), response.body?.contentType()?.charset())
         }
     }
 
@@ -206,6 +206,24 @@ class WebAudio(context: Context, private val settings: SettingsStore, http: OkHt
         WebSong(song.title, song.artist, song.album, song.albumKey, song.uri, song.coverUri?.ifEmpty { null }, song.durationMs)
 
     companion object {
+        private val XmlEncoding = Regex("^.{0,3}<\\?xml[^>]*encoding\\s*=\\s*[\"']([\\w.:-]+)[\"']")
+
+        /** A page's text: in the encoding its server names, else the one its XML names, else UTF-8. */
+        internal fun decodeText(bytes: ByteArray, named: Charset?): String {
+            val head = String(bytes, 0, minOf(bytes.size, XML_HEAD), Charsets.ISO_8859_1)
+            val charset = named ?: XmlEncoding.find(head)?.groupValues?.get(1)?.let { name ->
+                try {
+                    Charset.forName(name)
+                } catch (e: IllegalArgumentException) {
+                    // An encoding this phone doesn't know.
+                    null
+                }
+            }
+            return String(bytes, charset ?: Charsets.UTF_8)
+        }
+
+        private const val XML_HEAD = 200
+
         private const val TAG = "WebAudio"
         private const val PREFS = "web_audio"
         private const val KEY_PLAYED = "played"

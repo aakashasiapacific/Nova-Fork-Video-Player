@@ -50,7 +50,7 @@ fun PhonePlaylistScreen(
             LoadingBox()
         } else if (playlist.videos.isEmpty()) {
             CenteredScrollable {
-                PhoneEmptyLine("No videos yet. Long-press a video and pick Add to playlist.")
+                PhoneEmptyLine("No videos yet. Long-press a video and pick Add to Playlist.")
             }
         } else {
             PlaylistContent(playlist = playlist, actions = actions)
@@ -122,9 +122,7 @@ private fun PlaylistContent(playlist: PlaylistDetailsUi, actions: AppActions) {
 private fun PlaylistMenu(playlist: PlaylistDetailsUi, actions: AppActions) {
     var open by remember { mutableStateOf(false) }
     Box {
-        IosIconButton(onClick = { open = true }) {
-            NovaIcon(R.drawable.ic_more_vert, contentDescription = "Playlist options")
-        }
+        ScrimIconButton(R.drawable.ic_more_vert, contentDescription = "Playlist options", onClick = { open = true })
         NovaDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             NovaMenuItem(
                 text = { Text("Rename") },

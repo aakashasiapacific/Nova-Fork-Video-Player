@@ -299,6 +299,17 @@ headlineMedium = Title 1 28, headlineSmall = Title 2 22, titleLarge = Title 3 20
 titleMedium = Headline 17 semibold, bodyLarge = Body 17, bodyMedium = Subheadline 15,
 bodySmall = Footnote 13, labelMedium/labelSmall = Captions 12/11. Nothing heavier than bold.
 
+## Start-up
+
+What makes the first frame, in order: `NovaApp` reads the last Home (`HomeSnapshot.peek`) and decodes its
+first picture and logo on background threads (`OpeningPictures`) while the activity is made; `MainActivity`
+holds the splash for them at most 60 ms, so Home appears whole; `AppGraph.onOpened()` then lets the scans,
+the backup check, the widgets and the shortcuts go (`awaitOpened()`, never over 4 s).
+
+`StartTimes` notes the moments of each start; Library Diagnostics lists them. The code that a start needs is
+in the recorded profile (`app/src/main/baseline-prof.txt`, `baselineProfiles/startup-prof.txt`); how to record
+it again is in `HANDOFF.md`.
+
 ## Screenshot tests (CI)
 
 `app/src/test/.../PhoneScreensTest.kt` (`qualifiers = "w411dp-h891dp-port-420dpi"`) and

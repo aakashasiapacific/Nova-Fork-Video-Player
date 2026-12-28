@@ -16,7 +16,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.aakash.novafork.R
@@ -72,18 +71,17 @@ internal fun TitlePersonalRow(title: String, personal: TitlePersonalUi, actions:
         val rating = personal.rating
         if (rating != null) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                GreyCaption("Your rating")
+                GreyCaption("Your Rating")
                 Stars(rating, size = 14.dp)
             }
         }
         val note = personal.note
         if (!note.isNullOrBlank()) {
-            Text(
+            FadeText(
                 text = note,
                 style = MaterialTheme.typography.bodyMedium,
                 color = IosColors.SecondaryLabel,
                 maxLines = 4,
-                overflow = TextOverflow.Ellipsis,
             )
         }
     }

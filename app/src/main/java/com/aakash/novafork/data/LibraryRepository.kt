@@ -2,6 +2,7 @@ package com.aakash.novafork.data
 
 import com.aakash.novafork.data.db.MatchState
 import com.aakash.novafork.data.db.SourceEntity
+import com.aakash.novafork.data.db.VideoEntity
 import com.aakash.novafork.data.db.VideoKind
 import com.aakash.novafork.data.db.VideoWithMeta
 import kotlinx.coroutines.flow.Flow
@@ -98,6 +99,12 @@ interface LibraryRepository {
     val scanState: StateFlow<ScanState>
 
     suspend fun video(id: Long): VideoWithMeta?
+
+    /** Those of [ids] the library has, shown or not, in no particular order. */
+    suspend fun videos(ids: Collection<Long>): List<VideoWithMeta>
+
+    /** A show's episodes as the library shows them: on hand, from a source that is turned on. */
+    suspend fun shownEpisodes(showKey: String): List<VideoEntity>
 
     suspend fun source(id: Long): SourceEntity?
     suspend fun findByUri(uri: String): VideoWithMeta?

@@ -20,6 +20,8 @@ import com.aakash.novafork.data.WifiOnlyException
 import com.aakash.novafork.data.db.SourceEntity
 import com.aakash.novafork.data.db.VideoEntity
 import com.aakash.novafork.data.db.VideoWithMeta
+import com.aakash.novafork.data.plainMessage
+import com.aakash.novafork.player.PlaybackLocks
 import com.aakash.novafork.sources.RemoteRefusedException
 import com.aakash.novafork.sources.SmbPathException
 import java.io.IOException
@@ -46,6 +48,9 @@ class DownloadService : Service() {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private lateinit var notifications: NotificationManager
+
+    /** With the screen off the phone would sleep between packets: a foreground service alone doesn't stop that. */
+    private val locks by lazy { PlaybackLocks(this) }
 
     /** The download running now; what else is to come is WAITING in [VideoDownloads.items]. */
     private var current: Long? = null
@@ -117,6 +122,8 @@ class DownloadService : Service() {
     private suspend fun stop(ids: LongArray?, state: DownloadState?) {
         val items = VideoDownloads.items.value.filter { if (ids == null) it.active else it.videoId in ids }
         val running = items.any { it.videoId == current } && job?.isActive == true
+        // Its Resume would download a cancelled one after all.
+        if (state == null) notifications.cancel(PAUSED_ID)
         // What waits first, so that nothing new starts in between.
         for (item in items) {
             if (running && item.videoId == current) continue
@@ -150,6 +157,7 @@ class DownloadService : Service() {
 
     override fun onDestroy() {
         interruptAll(null)
+        locks.release()
         scope.cancel()
         super.onDestroy()
     }
@@ -168,6 +176,7 @@ class DownloadService : Service() {
         if (job?.isActive == true || current != null) return
         val item = VideoDownloads.items.value.firstOrNull { it.state == DownloadState.WAITING }
         if (item == null) {
+            locks.release()
             if (commands > 0) return
             stopForeground(STOP_FOREGROUND_REMOVE)
             stopSelf(lastStartId)
@@ -176,6 +185,7 @@ class DownloadService : Service() {
         val id = item.videoId
         current = id
         stopAs = null
+        locks.update(awake = true, network = true)
         VideoDownloads.change(id) { it.copy(state = DownloadState.RUNNING, note = null) }
         job = scope.launch {
             val outcome = try {
@@ -184,7 +194,7 @@ class DownloadService : Service() {
                 null
             } catch (e: Exception) {
                 Log.w(TAG, "Download failed", e)
-                Outcome.Failed(e.message ?: e.javaClass.simpleName)
+                Outcome.Failed(e.plainMessage("The file can't be read"))
             }
             withContext(NonCancellable) { settle(id, outcome) }
             VideoDownloads.save(this@DownloadService)
@@ -217,7 +227,8 @@ class DownloadService : Service() {
             }
             null -> when (val state = stopAs) {
                 null -> drop(item)
-                else -> VideoDownloads.change(id) { it.copy(state = state) }
+                // "Reconnecting…" is over with a pause; what an interruption noted stays.
+                else -> VideoDownloads.change(id) { it.copy(state = state, note = it.note.takeIf { state != DownloadState.PAUSED }) }
             }
         }
     }
@@ -280,7 +291,7 @@ class DownloadService : Service() {
                 return Outcome.Stopped(DownloadState.INTERRUPTED, "Waiting for Wi-Fi")
             } catch (e: IOException) {
                 if (e is SmbPathException || (e is RemoteRefusedException && e.code in 400..499)) {
-                    return Outcome.Failed(e.message ?: "The file can't be read")
+                    return Outcome.Failed(e.plainMessage("The file can't be read"))
                 }
                 Log.w(TAG, "A download broke off", e)
                 // Something arrived: the connection works, so it gets all its tries again.
@@ -308,7 +319,7 @@ class DownloadService : Service() {
             if (kept.renew()) return kept
             VideoDownloads.change(videoId) { it.copy(target = null, copied = 0L, total = 0L, validator = null) }
         }
-        val made = MediaStorePartial.create(contentResolver, fileName(video), FOLDER)
+        val made = MediaStorePartial.create(contentResolver, SeasonDownloads.savedName(video.fileName), FOLDER)
         VideoDownloads.change(videoId) { it.copy(target = made.uri.toString()) }
         VideoDownloads.save(this)
         return made
@@ -324,12 +335,9 @@ class DownloadService : Service() {
         }
         if (now - lastPostAt < POST_INTERVAL_MS) return
         lastPostAt = now
+        // "Wi-Fi Only" can be turned on while it runs over mobile data.
+        NovaApp.graph(this).wifiOnly.check()
         post()
-    }
-
-    private fun fileName(video: VideoEntity): String {
-        val clean = video.fileName.replace(Regex("[\\\\/:*?\"<>|]"), " ").trim().ifEmpty { "Video" }
-        return if (clean.substringAfterLast('.', "").isEmpty()) "$clean.mkv" else clean
     }
 
     private fun goForeground(notification: Notification) {
@@ -347,7 +355,10 @@ class DownloadService : Service() {
     }
 
     private suspend fun post() = withContext(Dispatchers.Main) {
-        if (current != null && job?.isActive == true) notifications.notify(NOTIFICATION_ID, progressNotification())
+        if (current != null && job?.isActive == true) {
+            locks.update(awake = true, network = true)
+            notifications.notify(NOTIFICATION_ID, progressNotification())
+        }
     }
 
     /** "Downloading <title>", the bar (moving while the size is unknown), "2 more waiting", Pause and Cancel. */
@@ -425,7 +436,7 @@ class DownloadService : Service() {
         /** Movies/<this>, as the owner asked. */
         internal const val FOLDER = "Nova Fork"
         private const val CHANNEL_ID = "downloads"
-        private const val NOTIFICATION_ID = 1003
+        internal const val NOTIFICATION_ID = 1003
         private const val PAUSED_ID = 1998
         private const val DONE_ID = 1999
         private const val FAILED_ID_BASE = 2000

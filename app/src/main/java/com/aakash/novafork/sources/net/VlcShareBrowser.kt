@@ -3,6 +3,7 @@ package com.aakash.novafork.sources.net
 import com.aakash.novafork.data.NetworkBrowser
 import com.aakash.novafork.data.NetworkLocation
 import com.aakash.novafork.data.NetworkSources
+import com.aakash.novafork.data.PartialScan
 import com.aakash.novafork.data.PlaybackOptions
 import com.aakash.novafork.data.RemoteEntry
 import com.aakash.novafork.data.ScannedVideo
@@ -26,8 +27,11 @@ import java.net.UnknownHostException
  */
 internal class VlcShareBrowser(
     private val type: SourceType,
-    private val vlc: VlcBrowser,
+    /** Lists the folder at an MRL with libVLC media options, as [VlcBrowser.list] does. */
+    private val listFolder: suspend (mrl: String, options: List<String>) -> List<VlcItem>,
 ) : NetworkBrowser, SourceScanner, PlaybackOptions {
+
+    constructor(type: SourceType, vlc: VlcBrowser) : this(type, { mrl, options -> vlc.list(mrl, options) })
 
     init {
         require(type == SourceType.FTP || type == SourceType.SFTP || type == SourceType.NFS) { "Not a libVLC share type: $type" }
@@ -48,17 +52,23 @@ internal class VlcShareBrowser(
 
     override suspend fun scan(source: SourceEntity, onProgress: (found: Int) -> Unit): List<ScannedVideo> {
         val location = location(source)
-        return RemoteFolderWalk.scan(
+        val unread = LinkedHashSet<String>()
+        val found = RemoteFolderWalk.scan(
             rootSegments = location.path.split('/').filter { it.isNotEmpty() },
             list = { path -> listAll(source, path) },
             uriOf = { path -> location.child(path).toUri() },
             withArtwork = false,
             onProgress = onProgress,
-            onFolderFailure = { _, error ->
-                // A folder that can't be opened is skipped; a server that stopped answering ends the scan.
+            onFolderFailure = { path, error ->
+                // A folder that can't be opened is skipped, one that takes too long is reported as
+                // unread. A server that stopped answering or no longer lets us in (listing its root
+                // throws) ends the scan, or its videos would be hidden as if they had been deleted.
                 if (error is ServerUnreachableException) throw error
+                listAll(source, "")
+                if ((error.cause as? VlcBrowseException)?.timedOut == true) unread += path
             },
         )
+        return if (unread.isEmpty()) found else PartialScan(found, unread)
     }
 
     override suspend fun mediaOptions(source: SourceEntity, uri: String): List<String> = VlcBrowserRules.loginOptions(source)
@@ -69,7 +79,7 @@ internal class VlcShareBrowser(
         if (type == SourceType.SFTP && source.username.isNullOrBlank()) throw IOException("Enter the user name")
         val folder = location.child(path)
         val items = try {
-            vlc.list(folder.toUri(), VlcBrowserRules.loginOptions(source))
+            listFolder(folder.toUri(), VlcBrowserRules.loginOptions(source))
         } catch (e: VlcBrowseException) {
             throw failure(location, folder, e)
         }

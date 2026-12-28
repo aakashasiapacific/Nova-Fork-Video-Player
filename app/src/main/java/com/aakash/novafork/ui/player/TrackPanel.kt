@@ -30,7 +30,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
@@ -38,10 +37,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.aakash.novafork.R
+import com.aakash.novafork.ui.common.FadeText
 import com.aakash.novafork.ui.model.PlayerActions
 import com.aakash.novafork.ui.model.PlayerUiState
 import com.aakash.novafork.ui.model.SubtitleSearchUi
@@ -62,7 +61,7 @@ internal fun TrackPanel(
     modifier: Modifier = Modifier,
 ) {
     val shownSection = rememberLatestNonNull(section) ?: PlayerPanel.AUDIO
-    PlayerSidePanel(visible = section != null, title = "Playback settings", onDismiss = onDismiss, modifier = modifier) {
+    PlayerSidePanel(visible = section != null, title = "Playback Settings", onDismiss = onDismiss, modifier = modifier) {
         TrackPanelList(section = shownSection, state = state, actions = actions, onDismiss = onDismiss)
     }
 }
@@ -142,7 +141,8 @@ private fun PlayerSidePanel(
                     .width(PanelWidth)
                     .fillMaxHeight(),
                 shape = RoundedCornerShape(topStart = 24.dp, bottomStart = 24.dp),
-                color = NovaColors.PlayerSurface,
+                // Solid: the controls it covers would show through as ghosts behind its rows.
+                color = NovaColors.PlayerSurface.copy(alpha = 1f),
                 contentColor = Color.White,
             ) {
                 Column(
@@ -153,14 +153,13 @@ private fun PlayerSidePanel(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(start = 20.dp, end = 8.dp, top = 8.dp, bottom = 4.dp),
+                            .padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text(
+                        FadeText(
                             text = title,
                             style = MaterialTheme.typography.titleLarge,
                             maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f),
                         )
                         PlayerIconButton(icon = R.drawable.ic_close, contentDescription = "Close", onClick = onDismiss)
@@ -194,7 +193,7 @@ private fun TrackPanelList(
         items(PlayerPanel.entries, key = { it.name }) { item ->
             when (item) {
                 PlayerPanel.AUDIO -> Column {
-                    OptionHeader("Audio")
+                    OptionHeader("Audio Track")
                     TrackOptions(
                         tracks = state.audioTracks,
                         emptyText = "No audio tracks",
@@ -226,11 +225,11 @@ private fun TrackPanelList(
                 }
                 PlayerPanel.SPEED -> Column {
                     QualityOptions(state, actions)
-                    OptionHeader("Speed")
+                    OptionHeader("Playback Speed")
                     SpeedChips(rate = state.rate, onSelect = actions::setRate)
                 }
                 PlayerPanel.ASPECT -> Column {
-                    OptionHeader("Aspect ratio")
+                    OptionHeader("Aspect Ratio")
                     AspectChips(aspect = state.aspect, onSelect = actions::setAspect)
                 }
             }

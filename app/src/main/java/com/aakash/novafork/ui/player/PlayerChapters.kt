@@ -42,7 +42,6 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
@@ -50,6 +49,7 @@ import coil.request.ImageRequest
 import coil.request.videoFrameMillis
 import com.aakash.novafork.R
 import com.aakash.novafork.core.format.Formats
+import com.aakash.novafork.ui.common.FadeText
 import com.aakash.novafork.ui.common.Motion
 import com.aakash.novafork.ui.common.playerGlass
 import com.aakash.novafork.ui.model.ChapterUi
@@ -110,12 +110,11 @@ private fun ChapterRow(chapter: ChapterUi, frameSource: String?, playing: Boolea
             ChapterPicture(frameSource, chapter.startMs)
             Spacer(Modifier.width(12.dp))
         }
-        Text(
+        FadeText(
             text = chapter.name,
             style = MaterialTheme.typography.bodyLarge,
             fontWeight = if (playing) FontWeight.SemiBold else FontWeight.Normal,
             maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
         Text(
